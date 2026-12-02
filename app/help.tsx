@@ -8,8 +8,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 const T = {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
-  accent: "#FFD700", purpleLight: "#A78BFA",
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
+  accent: "#4F46E5", purpleLight: "#4F46E5",
   text: "#E2E8F0", muted: "#94A3B8",
 };
 
@@ -54,7 +54,7 @@ export default function HelpScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>

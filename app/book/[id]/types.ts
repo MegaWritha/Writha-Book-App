@@ -38,9 +38,9 @@ export const THEMES: Record<string, ReaderTheme> = {
     uiText: "#A6ADC8", isDark: true, statusBar: "light-content",
   },
   paper: {
-    name: "paper", bg: "#FFFFF8", text: "#1A1A1A",
-    accent: "#6D28D9", ui: "#F0EEF8", ui2: "#DDD9F0",
-    uiText: "#4A4580", isDark: false, statusBar: "dark-content",
+    name: "paper", bg: "#F8FAFC", text: "#0F172A",
+    accent: "#4F46E5", ui: "#FFFFFF", ui2: "#E2E8F0",
+    uiText: "#475569", isDark: false, statusBar: "dark-content",
   },
   forest: {
     name: "forest", bg: "#0D1F0D", text: "#D4E6D4",
@@ -124,7 +124,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   fontSize:     18,
   lineSpacing:  1.8,
   alignment:    "justify",
-  themeName:    "void",
+    themeName:    "paper",
   fontKey:      "default",
   margins:      26,
   paragraphGap: 20,

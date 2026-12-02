@@ -16,15 +16,15 @@ import { LinearGradient } from "expo-linear-gradient";
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg:           "#0F071A",
-  ui:           "#1E1135",
-  ui2:          "#2D1B4D",
-  accent:       "#FFD700",
-  accentDim:    "rgba(255,215,0,0.08)",
-  purple:       "#6D28D9",
-  purpleLight:  "#A78BFA",
-  text:         "#EDE8F5",
-  textMuted:    "#7A6E8A",
+  bg:           "#F8FAFC",
+  ui:           "#FFFFFF",
+  ui2:          "#E2E8F0",
+  accent:       "#4F46E5",
+  accentDim:    "rgba(79,70,229,0.08)",
+  purple:       "#4F46E5",
+  purpleLight:  "#4F46E5",
+  text:         "#0F172A",
+  textMuted:    "#64748B",
   green:        "#22C55E",
   red:          "#EF4444",
   blue:         "#38BDF8",
@@ -167,7 +167,7 @@ export default function BookStatsList() {
     <SafeAreaView style={styles.container} edges={["top"]}>
 
       {/* HEADER */}
-      <LinearGradient colors={["#1A0B2E", THEME.bg]} style={styles.header}>
+      <LinearGradient colors={["#F1F5F9", THEME.bg]} style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="arrow-back" size={22} color={THEME.text} />
         </TouchableOpacity>
@@ -279,7 +279,7 @@ export default function BookStatsList() {
                 source={{
                   uri:
                     item.photo ||
-                    `https://ui-avatars.com/api/?name=${encodeURIComponent(item.name || "U")}&background=2D1B4D&color=FFD700`,
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(item.name || "U")}&background=F1F5F9&color=4F46E5`,
                 }}
                 style={styles.listAvatar}
               />
@@ -311,7 +311,7 @@ export default function BookStatsList() {
                   uri:
                     item.userImg ||
                     item.userPhoto ||
-                    `https://ui-avatars.com/api/?name=${encodeURIComponent(item.userName || "U")}&background=2D1B4D&color=FFD700`,
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(item.userName || "U")}&background=F1F5F9&color=4F46E5`,
                 }}
                 style={styles.listAvatar}
               />
@@ -346,7 +346,7 @@ export default function BookStatsList() {
                   source={{
                     uri:
                       item.creatorPhoto ||
-                      `https://ui-avatars.com/api/?name=${encodeURIComponent(item.creatorName || "U")}&background=2D1B4D&color=FFD700`,
+                      `https://ui-avatars.com/api/?name=${encodeURIComponent(item.creatorName || "U")}&background=F1F5F9&color=4F46E5`,
                   }}
                   style={styles.weaveAvatar}
                 />

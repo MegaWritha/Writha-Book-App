@@ -7,8 +7,8 @@ import { useRouter } from "expo-router";
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#000000", accent: "#D4AF37", purple: "#8E2DE2",
-  text: "#FFFFFF", textMuted: "#666666", border: "#1A1A1A",
+  bg: "#F8FAFC", accent: "#4F46E5", purple: "#8E2DE2",
+  text: "#0F172A", textMuted: "#666666", border: "#E2E8F0",
 };
 
 const GROUP_PHASE_COLORS: Record<string, string> = {
@@ -114,7 +114,7 @@ export default function GroupHeader({ groupId, groupData, onMenuPress }: HeaderP
 const styles = StyleSheet.create({
   header: {
     paddingTop: 60, paddingBottom: 32, paddingHorizontal: 25,
-    backgroundColor: "#000", borderBottomLeftRadius: 40,
+    backgroundColor: "#FFFFFF", borderBottomLeftRadius: 40,
     borderBottomRightRadius: 40, overflow: "hidden",
     borderBottomWidth: 1, borderColor: "#1A1A1A",
   },
@@ -124,24 +124,24 @@ const styles = StyleSheet.create({
   menuBtn: { position: "absolute", top: 52, right: 20, zIndex: 10 },
   infoContainer: { alignItems: "center", marginTop: 10 },
   goldBorder: { padding: 3, backgroundColor: THEME.accent, borderRadius: 32, marginBottom: 14 },
-  avatar: { width: 86, height: 86, borderRadius: 28, backgroundColor: "#0A0A0A", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#000" },
+  avatar: { width: 86, height: 86, borderRadius: 28, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#E2E8F0" },
   avatarText: { color: THEME.accent, fontSize: 36, fontWeight: "900" },
-  aiBadge: { position: "absolute", bottom: -2, right: -2, width: 20, height: 20, borderRadius: 10, backgroundColor: THEME.accent, justifyContent: "center", alignItems: "center", borderWidth: 1.5, borderColor: "#000" },
+  aiBadge: { position: "absolute", bottom: -2, right: -2, width: 20, height: 20, borderRadius: 10, backgroundColor: THEME.accent, justifyContent: "center", alignItems: "center", borderWidth: 1.5, borderColor: "#E2E8F0" },
   title: { fontSize: 26, fontWeight: "900", color: "#FFF", textAlign: "center", letterSpacing: -0.5 },
   tagsRow: { flexDirection: "row", gap: 8, marginTop: 10, alignItems: "center" },
   typeTag: { backgroundColor: THEME.purple, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10 },
   typeTagText: { color: "#FFF", fontSize: 9, fontWeight: "900", letterSpacing: 1 },
-  privacyTag: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#001A0A", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: 1, borderColor: "#22C55E30" },
-  privateTag: { backgroundColor: "#0D0020", borderColor: THEME.purple + "40" },
+  privacyTag: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#ECFDF5", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: 1, borderColor: "#22C55E30" },
+  privateTag: { backgroundColor: "#EEF2FF", borderColor: THEME.purple + "40" },
   privacyTagText: { fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   bio: { marginTop: 14, color: "#777", textAlign: "center", fontSize: 13, lineHeight: 20, paddingHorizontal: 12 },
   statsRow: { flexDirection: "row", gap: 10, marginTop: 18, alignItems: "center" },
-  statPill: { flexDirection: "row", alignItems: "center", backgroundColor: "#111", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: "#222", gap: 6 },
+  statPill: { flexDirection: "row", alignItems: "center", backgroundColor: "#F1F5F9", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: "#E2E8F0", gap: 6 },
   statText: { color: "#AAA", fontSize: 12, fontWeight: "600" },
   bold: { fontWeight: "900", color: THEME.accent },
-  phasePill: { flexDirection: "row", alignItems: "center", backgroundColor: "#0A0A0A", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1, gap: 6 },
+  phasePill: { flexDirection: "row", alignItems: "center", backgroundColor: "#FFFFFF", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1, gap: 6 },
   phaseDot: { width: 6, height: 6, borderRadius: 3 },
   phaseText: { fontSize: 9, fontWeight: "900", letterSpacing: 1 },
-  bookTag: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12, backgroundColor: "#0A0A0A", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, borderWidth: 1, borderColor: "#1A1A1A", maxWidth: width - 80 },
+  bookTag: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12, backgroundColor: "#FFFFFF", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, borderWidth: 1, borderColor: "#1A1A1A", maxWidth: width - 80 },
   bookTagText: { color: "#555", fontSize: 11, fontWeight: "600" },
 });

@@ -196,13 +196,13 @@ export default function LoginScreen() {
         style={[
           s.toast,
           { transform: [{ translateY: toastY }] },
-          { borderColor: toastType === "success" ? "#4ADE80" : "#FFD700" },
+          { borderColor: toastType === "success" ? "#4ADE80" : "#4F46E5" },
         ]}
       >
         <Ionicons
           name={toastType === "success" ? "checkmark-circle" : "alert-circle"}
           size={20}
-          color={toastType === "success" ? "#4ADE80" : "#FFD700"}
+          color={toastType === "success" ? "#4ADE80" : "#4F46E5"}
         />
         <Text style={s.toastText}>{toastMsg}</Text>
       </Animated.View>
@@ -228,7 +228,7 @@ export default function LoginScreen() {
             <View style={s.inputGroup}>
               <Ionicons
                 name="mail-outline" size={18}
-                color="rgba(255,215,0,0.5)"
+                color="rgba(79,70,229,0.50)"
                 style={s.inputIcon}
               />
               <TextInput
@@ -247,7 +247,7 @@ export default function LoginScreen() {
             <View style={s.inputGroup}>
               <Ionicons
                 name="lock-closed-outline" size={18}
-                color="rgba(255,215,0,0.5)"
+                color="rgba(79,70,229,0.50)"
                 style={s.inputIcon}
               />
               <TextInput
@@ -279,7 +279,7 @@ export default function LoginScreen() {
               disabled={resetLoading}
             >
               {resetLoading
-                ? <ActivityIndicator size="small" color="#FFD700" />
+                ? <ActivityIndicator size="small" color="#4F46E5" />
                 : <Text style={s.forgotText}>Forgot Password?</Text>
               }
             </TouchableOpacity>
@@ -337,7 +337,7 @@ export default function LoginScreen() {
             {isBiometricSupported && (
               <TouchableOpacity style={s.bioBtn} onPress={handleBiometricAuth}>
                 <View style={s.bioBtnInner}>
-                  <Ionicons name="finger-print" size={30} color="#FFD700" />
+                  <Ionicons name="finger-print" size={30} color="#4F46E5" />
                 </View>
                 <Text style={s.bioText}>BIOMETRIC LOGIN</Text>
               </TouchableOpacity>
@@ -382,13 +382,13 @@ const s = StyleSheet.create({
   card: {
     width: "88%", padding: 32,
     borderRadius: 40,
-    backgroundColor: "rgba(255,255,255,0.03)",
+    backgroundColor: "rgba(15,23,42,0.03)",
     alignItems: "center",
-    borderWidth: 1, borderColor: "rgba(255,215,0,0.1)",
+    borderWidth: 1, borderColor: "rgba(79,70,229,0.10)",
   },
 
   // Header
-  logoText:    { color: "#FFD700", fontSize: 30, fontWeight: "900", letterSpacing: 10, marginBottom: 12 },
+  logoText:    { color: "#4F46E5", fontSize: 30, fontWeight: "900", letterSpacing: 10, marginBottom: 12 },
   welcomeText: { color: "#FFF", fontSize: 20, fontWeight: "800", marginBottom: 4 },
   subText:     { color: "rgba(255,255,255,0.35)", fontSize: 13, marginBottom: 32 },
 
@@ -406,11 +406,11 @@ const s = StyleSheet.create({
 
   // Forgot password
   forgotRow: { alignSelf: "flex-end", marginBottom: 20, marginTop: -4 },
-  forgotText:{ color: "#FFD700", fontSize: 12, fontWeight: "700" },
+  forgotText:{ color: "#4F46E5", fontSize: 12, fontWeight: "700" },
 
   // Login button
   goldBtn: {
-    backgroundColor: "#FFD700", width: "100%",
+    backgroundColor: "#4F46E5", width: "100%",
     height: 58, borderRadius: 16,
     justifyContent: "center", alignItems: "center",
   },
@@ -418,8 +418,8 @@ const s = StyleSheet.create({
 
   // Divider
   dividerRow:  { flexDirection: "row", alignItems: "center", marginVertical: 28, width: "100%" },
-  dividerLine: { flex: 1, height: 1, backgroundColor: "rgba(255,215,0,0.1)" },
-  dividerText: { color: "rgba(255,215,0,0.4)", fontSize: 9, fontWeight: "900", marginHorizontal: 14, letterSpacing: 1 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: "rgba(79,70,229,0.10)" },
+  dividerText: { color: "rgba(79,70,229,0.40)", fontSize: 9, fontWeight: "900", marginHorizontal: 14, letterSpacing: 1 },
 
   // Social — FIX: gap replaced with marginRight
   socialRow: { flexDirection: "row", width: "100%", marginBottom: 24 },
@@ -431,21 +431,21 @@ const s = StyleSheet.create({
     marginRight: 10, position: "relative",
   },
   socialBtnTxt: { color: "rgba(255,255,255,0.3)", fontSize: 11, fontWeight: "700", marginTop: 4 },
-  soonBadge:    { position: "absolute", top: 6, right: 6, backgroundColor: "rgba(255,215,0,0.15)", paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5 },
-  soonTxt:      { color: "#FFD700", fontSize: 7, fontWeight: "900" },
+  soonBadge:    { position: "absolute", top: 6, right: 6, backgroundColor: "rgba(79,70,229,0.15)", paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5 },
+  soonTxt:      { color: "#4F46E5", fontSize: 7, fontWeight: "900" },
 
   // Signup
   signupLink: { marginTop: 4 },
   signupText: { color: "rgba(255,255,255,0.45)", fontSize: 13 },
-  goldText:   { color: "#FFD700", fontWeight: "900" },
+  goldText:   { color: "#4F46E5", fontWeight: "900" },
 
   // Biometric
   bioBtn:     { marginTop: 28, alignItems: "center" },
-  bioBtnInner:{ width: 66, height: 66, borderRadius: 33, backgroundColor: "rgba(255,215,0,0.06)", justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: "rgba(255,215,0,0.2)", marginBottom: 8 },
-  bioText:    { color: "rgba(255,215,0,0.6)", fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
+  bioBtnInner:{ width: 66, height: 66, borderRadius: 33, backgroundColor: "rgba(79,70,229,0.06)", justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: "rgba(79,70,229,0.20)", marginBottom: 8 },
+  bioText:    { color: "rgba(79,70,229,0.60)", fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
 
   // Success
-  successOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "#0F071A", justifyContent: "center", alignItems: "center" },
+  successOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "#F8FAFC", justifyContent: "center", alignItems: "center" },
   successTitle:   { color: "rgba(255,255,255,0.5)", fontSize: 16, fontWeight: "300", letterSpacing: 4 },
-  successSub:     { color: "#FFD700", fontSize: 42, fontWeight: "900", letterSpacing: 6, marginTop: 4 },
+  successSub:     { color: "#4F46E5", fontSize: 42, fontWeight: "900", letterSpacing: 6, marginTop: 4 },
 });

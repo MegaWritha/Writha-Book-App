@@ -27,9 +27,9 @@ import {
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#0F071A",
-  ui: "#1E1135",
-  accent: "#FFD700",
+  bg: "#F8FAFC",
+  ui: "#FFFFFF",
+  accent: "#4F46E5",
   text: "#E2E8F0",
   textMuted: "#94A3B8",
 };
@@ -171,13 +171,13 @@ export default function UserList() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg, paddingHorizontal: 20, paddingTop: 60 },
   brandTitle: { color: THEME.text, fontSize: 24, fontWeight: "900", letterSpacing: 3, marginBottom: 25 },
-  searchBar: { flexDirection: "row", alignItems: "center", backgroundColor: THEME.ui, borderRadius: 20, paddingHorizontal: 20, height: 60, marginBottom: 25, borderWidth: 1, borderColor: '#2D1B4D' },
+  searchBar: { flexDirection: "row", alignItems: "center", backgroundColor: THEME.ui, borderRadius: 20, paddingHorizontal: 20, height: 60, marginBottom: 25, borderWidth: 1, borderColor: '#E2E8F0' },
   input: { flex: 1, marginLeft: 15, color: THEME.text, fontWeight: "700", fontSize: 16 },
-  userCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: THEME.ui, padding: 15, borderRadius: 25, marginBottom: 12, borderWidth: 1, borderColor: '#2D1B4D' },
+  userCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: THEME.ui, padding: 15, borderRadius: 25, marginBottom: 12, borderWidth: 1, borderColor: '#E2E8F0' },
   userInfo: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   avatarContainer: { position: 'relative' },
   circularAvatar: { width: 55, height: 55, borderRadius: 27.5, borderWidth: 2, borderColor: THEME.accent },
-  avatarPlaceholder: { width: 55, height: 55, borderRadius: 27.5, backgroundColor: '#2D1B4D', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: THEME.accent },
+  avatarPlaceholder: { width: 55, height: 55, borderRadius: 27.5, backgroundColor: '#E2E8F0', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: THEME.accent },
   initials: { color: THEME.accent, fontWeight: '900', fontSize: 18 },
   textContainer: { marginLeft: 15, flex: 1 },
   userName: { color: THEME.text, fontWeight: '900', fontSize: 17 },

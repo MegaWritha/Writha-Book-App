@@ -211,7 +211,7 @@ export default function SettingsScreen() {
         <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
         <View style={[styles.header, { backgroundColor: colors.background }]}>
-          <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
+          <TouchableOpacity onPress={() => safeBack(router)} style={[styles.backBtn, { backgroundColor: colors.surfaceSecondary }]}>
             <Ionicons name="chevron-back" size={24} color={colors.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Settings</Text>
@@ -281,7 +281,7 @@ export default function SettingsScreen() {
 
           {/* Danger zone rendered directly */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>DANGER ZONE</Text>
+            <Text style={[styles.sectionTitle, { color: colors.primary }]}>DANGER ZONE</Text>
             <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <TouchableOpacity
                 style={[styles.row, styles.rowBorder]}
@@ -289,7 +289,7 @@ export default function SettingsScreen() {
                 activeOpacity={0.7}
               >
                 <View style={styles.rowLeft}>
-                  <View style={styles.iconDanger}>
+                    <View style={[styles.iconDanger, { backgroundColor: colors.surfaceSecondary }]}>
                     <Ionicons name="log-out-outline" size={18} color="#FF4444" />
                   </View>
                   <Text style={styles.dangerLabel}>Log Out</Text>
@@ -303,7 +303,7 @@ export default function SettingsScreen() {
                 activeOpacity={0.7}
               >
                 <View style={styles.rowLeft}>
-                  <View style={styles.iconDanger}>
+                    <View style={[styles.iconDanger, { backgroundColor: colors.surfaceSecondary }]}>
                     <Ionicons name="trash-outline" size={18} color="#FF4444" />
                   </View>
                   <Text style={styles.dangerLabel}>Delete Account</Text>
@@ -322,25 +322,25 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:       { flex: 1, backgroundColor: "#FDF8F3" },
-  loader:          { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#FDF8F3" },
+  container:       { flex: 1, backgroundColor: "#F8FAFC" },
+  loader:          { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" },
   header:          { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
-  backBtn:         { width: 40, height: 40, borderRadius: 20, backgroundColor: "#1E1135", justifyContent: "center", alignItems: "center" },
+  backBtn:         { width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center" },
   headerTitle:     { fontSize: 20, fontWeight: "800", color: "#FFF" },
-  profilePreview:  { flexDirection: "row", alignItems: "center", marginHorizontal: 20, marginBottom: 20, backgroundColor: "#FFFFFF", padding: 16, borderRadius: 16, gap: 14, borderWidth: 1, borderColor: "#E8E0D8" },
-  avatarCircle:    { width: 50, height: 50, borderRadius: 25, backgroundColor: "#4C1D95", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#FFD700" },
-  avatarLetter:    { fontSize: 22, fontWeight: "900", color: "#FFD700" },
+  profilePreview:  { flexDirection: "row", alignItems: "center", marginHorizontal: 20, marginBottom: 20, backgroundColor: "#FFFFFF", padding: 16, borderRadius: 16, gap: 14, borderWidth: 1, borderColor: "#E2E8F0" },
+  avatarCircle:    { width: 50, height: 50, borderRadius: 25, backgroundColor: "#4F46E5", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#4F46E5" },
+  avatarLetter:    { fontSize: 22, fontWeight: "900", color: "#4F46E5" },
   profileName:     { fontSize: 16, fontWeight: "800", color: "#FFF" },
-  profileUsername: { color: "#A78BFA", marginTop: 2, fontSize: 13 },
+  profileUsername: { color: "#4F46E5", marginTop: 2, fontSize: 13 },
   section:         { marginHorizontal: 20, marginBottom: 24 },
-  sectionTitle:    { fontSize: 11, fontWeight: "800", color: "#4C1D95", letterSpacing: 1.5, marginBottom: 8, marginLeft: 4 },
-  sectionCard:     { backgroundColor: "#FFFFFF", borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#E8E0D8" },
+  sectionTitle:    { fontSize: 11, fontWeight: "800", color: "#4F46E5", letterSpacing: 1.5, marginBottom: 8, marginLeft: 4 },
+  sectionCard:     { backgroundColor: "#FFFFFF", borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#E2E8F0" },
   row:             { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 16 },
-  rowBorder:       { borderBottomWidth: 1, borderBottomColor: "#2D1B4E" },
+  rowBorder:       { borderBottomWidth: 1, borderBottomColor: "#E2E8F0" },
   rowLeft:         { flexDirection: "row", alignItems: "center", gap: 12 },
-  iconWrap:        { width: 34, height: 34, borderRadius: 10, backgroundColor: "#F5EDE6", justifyContent: "center", alignItems: "center" },
+  iconWrap:        { width: 34, height: 34, borderRadius: 10, backgroundColor: "#F1F5F9", justifyContent: "center", alignItems: "center" },
   iconDanger:      { width: 34, height: 34, borderRadius: 10, backgroundColor: "#2D0A0A", justifyContent: "center", alignItems: "center" },
   rowLabel:        { fontSize: 15, color: "#1A1A1A", fontWeight: "600" },
   dangerLabel:     { fontSize: 15, color: "#FF4444", fontWeight: "600" },
-  version:         { textAlign: "center", color: "#2D1B4E", fontSize: 12, marginBottom: 10, fontWeight: "600" },
+  version:         { textAlign: "center", color: "#E2E8F0", fontSize: 12, marginBottom: 10, fontWeight: "600" },
 });

@@ -129,12 +129,12 @@ export default function UserListScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color="#FFD700" />
+          <Ionicons name="chevron-back" size={24} color="#4F46E5" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{title}</Text>
         <View style={{ width: 40 }} />
@@ -142,14 +142,14 @@ export default function UserListScreen() {
 
       {loading ? (
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color="#FFD700" />
+          <ActivityIndicator size="large" color="#4F46E5" />
         </View>
       ) : users.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons
             name={isFollowers ? "people-outline" : "person-add-outline"}
             size={64}
-            color="#2D1B4E"
+            color="#E2E8F0"
           />
           <Text style={styles.emptyTitle}>
             {isFollowers ? "No followers yet" : "Not following anyone yet"}
@@ -175,26 +175,26 @@ export default function UserListScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F071A" },
+  container: { flex: 1, backgroundColor: "#F8FAFC" },
   loader: { flex: 1, justifyContent: "center", alignItems: "center" },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#1E1135", justifyContent: "center", alignItems: "center" },
+  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center" },
   headerTitle: { fontSize: 20, fontWeight: "800", color: "#FFF" },
   list: { paddingHorizontal: 20, paddingBottom: 100 },
   userRow: { flexDirection: "row", alignItems: "center", paddingVertical: 14, gap: 12 },
-  separator: { height: 1, backgroundColor: "#1E1135" },
-  avatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: "#FFD700" },
-  avatarPlaceholder: { width: 52, height: 52, borderRadius: 26, backgroundColor: "#4C1D95", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#FFD700" },
-  avatarLetter: { fontSize: 20, fontWeight: "900", color: "#FFD700" },
+  separator: { height: 1, backgroundColor: "#FFFFFF" },
+  avatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: "#4F46E5" },
+  avatarPlaceholder: { width: 52, height: 52, borderRadius: 26, backgroundColor: "#4F46E5", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#4F46E5" },
+  avatarLetter: { fontSize: 20, fontWeight: "900", color: "#4F46E5" },
   userInfo: { flex: 1 },
   userName: { fontSize: 15, fontWeight: "800", color: "#FFF" },
-  userHandle: { color: "#A78BFA", fontSize: 13, marginTop: 2 },
-  userBio: { color: "#4C1D95", fontSize: 12, marginTop: 4 },
-  followBtn: { backgroundColor: "#FFD700", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
-  followingBtn: { backgroundColor: "transparent", borderWidth: 1, borderColor: "#4C1D95" },
-  followBtnText: { color: "#0F071A", fontWeight: "800", fontSize: 13 },
-  followingBtnText: { color: "#A78BFA" },
+  userHandle: { color: "#4F46E5", fontSize: 13, marginTop: 2 },
+  userBio: { color: "#4F46E5", fontSize: 12, marginTop: 4 },
+  followBtn: { backgroundColor: "#4F46E5", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
+  followingBtn: { backgroundColor: "transparent", borderWidth: 1, borderColor: "#4F46E5" },
+  followBtnText: { color: "#F8FAFC", fontWeight: "800", fontSize: 13 },
+  followingBtnText: { color: "#4F46E5" },
   empty: { flex: 1, justifyContent: "center", alignItems: "center", padding: 40 },
   emptyTitle: { color: "#FFF", fontSize: 18, fontWeight: "800", marginTop: 20, textAlign: "center" },
-  emptySubtext: { color: "#4C1D95", fontSize: 14, marginTop: 10, textAlign: "center", lineHeight: 22 },
+  emptySubtext: { color: "#4F46E5", fontSize: 14, marginTop: 10, textAlign: "center", lineHeight: 22 },
 });

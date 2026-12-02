@@ -12,15 +12,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
 const THEME = {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
-  accent: "#FFD700", purple: "#6D28D9", purpleLight: "#A78BFA",
-  text: "#EDE8F5", textMuted: "#7A6E8A", green: "#22C55E",
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
+  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
+  text: "#0F172A", textMuted: "#64748B", green: "#22C55E",
 };
 
 const CATEGORIES = [
-  { key: "insight",   label: "💡 Insight",     color: "#FFD700" },
+  { key: "insight",   label: "💡 Insight",     color: "#4F46E5" },
   { key: "critique",  label: "🔍 Critique",    color: "#38BDF8" },
-  { key: "question",  label: "❓ Question",    color: "#A78BFA" },
+  { key: "question",  label: "❓ Question",    color: "#4F46E5" },
   { key: "context",   label: "🌍 Context",     color: "#22C55E" },
   { key: "theory",    label: "🧠 Theory",      color: "#F59E0B" },
   { key: "personal",  label: "✍️ Personal",    color: "#EF4444" },
@@ -109,7 +109,7 @@ export default function PublishFinding() {
     >
       {/* HEADER */}
       <LinearGradient
-        colors={["#1A0B2E", THEME.bg]}
+        colors={["#F1F5F9", THEME.bg]}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>

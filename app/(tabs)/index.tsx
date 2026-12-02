@@ -18,13 +18,13 @@ import CommentsModal from "@/components/CommentsModal";
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#FDF8F3",
+  bg: "#F8FAFC",
   ui: "#FFFFFF",
-  ui2: "#F5EDE6",
-  accent: "#997500",
-  accentDim: "rgba(255,215,0,0.1)",
-  purple: "#6D28D9",
-  purpleLight: "#6D28D9",
+  ui2: "#F1F5F9",
+  accent: "#4F46E5",
+  accentDim: "rgba(79,70,229,0.10)",
+  purple: "#4F46E5",
+  purpleLight: "#4F46E5",
   text: "#1A1A1A",
   textMuted: "#6B6B6B",
   green: "#22C55E",
@@ -532,7 +532,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <View style={styles.header}>
         <View>

@@ -15,9 +15,9 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 const { width, height } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#000000", surface: "#0A0A0A", accent: "#D4AF37",
-  purple: "#8E2DE2", text: "#FFFFFF", textMuted: "#666666",
-  border: "#1A1A1A", success: "#22C55E", danger: "#FF3B30",
+  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#4F46E5",
+  purple: "#8E2DE2", text: "#0F172A", textMuted: "#666666",
+  border: "#E2E8F0", success: "#22C55E", danger: "#FF3B30",
 };
 
 const GROUP_TYPE_META: Record<string, { label: string; color: string }> = {
@@ -192,7 +192,7 @@ export default function GroupJoinScreen() {
   if (step === "role") {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" />
+        <StatusBar barStyle="dark-content" />
         <View style={styles.glowBg} />
 
         <TouchableOpacity style={styles.topBack} onPress={() => setStep("preview")}>
@@ -258,7 +258,7 @@ export default function GroupJoinScreen() {
   // --- PREVIEW STATE (default) ---
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Background glow */}
       <Animated.View style={[styles.glowBgAnimated, { opacity: glowOpacity }]} />
@@ -279,7 +279,7 @@ export default function GroupJoinScreen() {
             </View>
 
             {/* Visibility badge */}
-            <View style={[styles.visibilityBadge, isPrivate && { backgroundColor: "#1A0A2E", borderColor: THEME.purple }]}>
+            <View style={[styles.visibilityBadge, isPrivate && { backgroundColor: "#EEF2FF", borderColor: THEME.purple }]}>
               <Ionicons
                 name={isPrivate ? "lock-closed" : "earth"}
                 size={11}
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   stateScreen: { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center", padding: 30 },
   stateText: { color: THEME.accent, fontSize: 10, fontWeight: "900", letterSpacing: 3, marginTop: 20 },
   errorText: { color: THEME.purple, fontSize: 12, fontWeight: "900", letterSpacing: 2 },
-  backAction: { marginTop: 25, borderWidth: 1, borderColor: "#222", paddingHorizontal: 30, paddingVertical: 12, borderRadius: 12 },
+  backAction: { marginTop: 25, borderWidth: 1, borderColor: "#E2E8F0", paddingHorizontal: 30, paddingVertical: 12, borderRadius: 12 },
   backActionText: { color: "#FFF", fontWeight: "900", letterSpacing: 2, fontSize: 11 },
 
   glowBg: { position: "absolute", top: -60, alignSelf: "center", width: 300, height: 300, borderRadius: 150, backgroundColor: THEME.purple, opacity: 0.08 },
@@ -425,9 +425,9 @@ const styles = StyleSheet.create({
 
   avatarSection: { alignItems: "center", marginBottom: 20 },
   avatarGoldRing: { padding: 3, backgroundColor: THEME.accent, borderRadius: 36, marginBottom: 12 },
-  avatar: { width: 90, height: 90, borderRadius: 30, backgroundColor: "#0A0A0A", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#000" },
+  avatar: { width: 90, height: 90, borderRadius: 30, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#E2E8F0" },
   avatarText: { color: THEME.accent, fontSize: 38, fontWeight: "900" },
-  visibilityBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20, borderWidth: 1, borderColor: THEME.success + "40", backgroundColor: "#001A0A" },
+  visibilityBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20, borderWidth: 1, borderColor: THEME.success + "40", backgroundColor: "#ECFDF5" },
   visibilityText: { fontSize: 9, fontWeight: "900", letterSpacing: 1 },
 
   groupName: { fontSize: 30, fontWeight: "900", color: THEME.text, textAlign: "center", letterSpacing: -0.5 },
@@ -437,24 +437,24 @@ const styles = StyleSheet.create({
 
   statsRow: { flexDirection: "row", justifyContent: "center", gap: 12, marginTop: 28 },
   statCard: { backgroundColor: THEME.surface, padding: 16, borderRadius: 18, alignItems: "center", minWidth: 90, borderWidth: 1, borderColor: "#1A1A1A", gap: 4 },
-  statNum: { color: "#FFF", fontWeight: "900", fontSize: 16, marginTop: 4 },
+  statNum: { color: "#0F172A", fontWeight: "900", fontSize: 16, marginTop: 4 },
   statLabel: { color: THEME.textMuted, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
 
-  bookCard: { flexDirection: "row", alignItems: "center", backgroundColor: "#0A0A0A", borderRadius: 18, padding: 18, marginTop: 24, borderWidth: 1, borderColor: THEME.accent + "30" },
+  bookCard: { flexDirection: "row", alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 18, padding: 18, marginTop: 24, borderWidth: 1, borderColor: THEME.accent + "30" },
   bookCardLabel: { color: THEME.accent, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
-  bookCardTitle: { color: "#FFF", fontWeight: "800", fontSize: 16, marginTop: 2 },
+  bookCardTitle: { color: "#0F172A", fontWeight: "800", fontSize: 16, marginTop: 2 },
   bookCardAuthor: { color: "#666", fontSize: 12, marginTop: 2 },
 
-  divider: { height: 1, backgroundColor: "#111", marginVertical: 28 },
+  divider: { height: 1, backgroundColor: "#F1F5F9", marginVertical: 28 },
 
-  alreadyBadge: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#001A0A", padding: 16, borderRadius: 14, borderWidth: 1, borderColor: "#22C55E30", marginBottom: 16 },
+  alreadyBadge: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#ECFDF5", padding: 16, borderRadius: 14, borderWidth: 1, borderColor: "#22C55E30", marginBottom: 16 },
   alreadyText: { color: "#22C55E", fontWeight: "900", fontSize: 11, letterSpacing: 1 },
 
-  privateNotice: { flexDirection: "row", alignItems: "flex-start", backgroundColor: "#0D0020", padding: 18, borderRadius: 16, borderWidth: 1, borderColor: THEME.purple + "40", marginBottom: 20 },
+  privateNotice: { flexDirection: "row", alignItems: "flex-start", backgroundColor: "#EEF2FF", padding: 18, borderRadius: 16, borderWidth: 1, borderColor: THEME.purple + "40", marginBottom: 20 },
   privateTitle: { color: THEME.purple, fontWeight: "900", fontSize: 12, letterSpacing: 1 },
   privateSub: { color: "#666", fontSize: 12, lineHeight: 18, marginTop: 4 },
 
-  requestSentBadge: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: "#0A0800", borderWidth: 1, borderColor: THEME.accent + "40", padding: 18, borderRadius: 16 },
+  requestSentBadge: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: "#EEF2FF", borderWidth: 1, borderColor: THEME.accent + "40", padding: 18, borderRadius: 16 },
   requestSentText: { color: THEME.accent, fontWeight: "900", fontSize: 10, letterSpacing: 1 },
 
   requestBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: THEME.purple, padding: 20, borderRadius: 18 },
@@ -472,18 +472,18 @@ const styles = StyleSheet.create({
   // Success screen
   successRing: { width: 130, height: 130, borderRadius: 65, borderWidth: 2, borderColor: THEME.accent + "50", justifyContent: "center", alignItems: "center", marginBottom: 30 },
   successInner: { width: 100, height: 100, borderRadius: 50, backgroundColor: THEME.accent + "15", justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: THEME.accent },
-  successTitle: { color: "#FFF", fontSize: 28, fontWeight: "900", textAlign: "center", lineHeight: 36, letterSpacing: -0.5 },
+  successTitle: { color: "#0F172A", fontSize: 28, fontWeight: "900", textAlign: "center", lineHeight: 36, letterSpacing: -0.5 },
   successSub: { color: "#666", fontSize: 14, textAlign: "center", marginTop: 12, marginBottom: 40 },
 
   // Role selection
   roleScroll: { paddingTop: 100, paddingHorizontal: 24 },
-  roleTitle: { color: "#FFF", fontSize: 26, fontWeight: "900", marginBottom: 10 },
+  roleTitle: { color: "#0F172A", fontSize: 26, fontWeight: "900", marginBottom: 10 },
   roleSub: { color: "#666", fontSize: 13, lineHeight: 20, marginBottom: 30 },
   rolesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   roleCard: { width: (width - 60) / 2, backgroundColor: THEME.surface, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: "#1A1A1A" },
-  roleCardActive: { borderColor: THEME.accent, backgroundColor: "#0D0A00" },
-  roleIconCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#111", justifyContent: "center", alignItems: "center", marginBottom: 12 },
-  roleLabel: { color: "#FFF", fontWeight: "900", fontSize: 14, marginBottom: 4 },
+  roleCardActive: { borderColor: THEME.accent, backgroundColor: "#EEF2FF" },
+  roleIconCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#F1F5F9", justifyContent: "center", alignItems: "center", marginBottom: 12 },
+  roleLabel: { color: "#0F172A", fontWeight: "900", fontSize: 14, marginBottom: 4 },
   roleDesc: { color: "#555", fontSize: 11, lineHeight: 16 },
   roleCheck: { position: "absolute", top: 12, right: 12 },
   confirmJoinBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: THEME.accent, padding: 22, borderRadius: 18, marginTop: 28 },

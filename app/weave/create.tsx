@@ -43,14 +43,14 @@ const DARK_THEME = {
   mode:        "dark"  as const,
   bg:          "#080410",
   ui:          "#100820",
-  ui2:         "#1A0E30",
+  ui2:         "#0F172A",
   ui3:         "#251645",
-  accent:      "#FFD700",
-  accentDim:   "rgba(255,215,0,0.08)",
-  purple:      "#6D28D9",
-  purpleLight: "#A78BFA",
-  text:        "#EDE8F5",
-  textMuted:   "#6B6080",
+  accent:      "#4F46E5",
+  accentDim:   "rgba(79,70,229,0.08)",
+  purple:      "#4F46E5",
+  purpleLight: "#4F46E5",
+  text:        "#0F172A",
+  textMuted:   "#64748B",
   green:       "#22C55E",
   red:         "#EF4444",
   blue:        "#38BDF8",
@@ -60,16 +60,16 @@ const DARK_THEME = {
 
 const LIGHT_THEME = {
   mode:        "light" as const,
-  bg:          "#FAF8FF",
-  ui:          "#F0EBF8",
-  ui2:         "#E2D9F3",
-  ui3:         "#C9BBDF",
-  accent:      "#6D28D9",
-  accentDim:   "rgba(109,40,217,0.08)",
-  purple:      "#6D28D9",
-  purpleLight: "#A78BFA",
-  text:        "#1A0E30",
-  textMuted:   "#6B6080",
+  bg:          "#F8FAFC",
+  ui:          "#FFFFFF",
+  ui2:         "#F1F5F9",
+  ui3:         "#E2E8F0",
+  accent:      "#4F46E5",
+  accentDim:   "rgba(79,70,229,0.08)",
+  purple:      "#4F46E5",
+  purpleLight: "#4F46E5",
+  text:        "#0F172A",
+  textMuted:   "#64748B",
   green:       "#16A34A",
   red:         "#DC2626",
   blue:        "#0284C7",
@@ -89,14 +89,14 @@ const WEAVE_TYPES = [
   {
     key:   "Critique",
     icon:  "star-half-full",
-    color: "#FFD700",
+    color: "#4F46E5",
     desc:  "Critical evaluation with a rating",
     fields: ["title", "content", "rating", "quote", "tags"],
   },
   {
     key:   "Research",
     icon:  "book-search",
-    color: "#A78BFA",
+    color: "#4F46E5",
     desc:  "Academic or historical research with sources",
     fields: ["title", "content", "sources", "findings", "tags"],
   },
@@ -117,7 +117,7 @@ const WEAVE_TYPES = [
   {
     key:   "Discussion",
     icon:  "forum-outline",
-    color: "#6D28D9",
+    color: "#4F46E5",
     desc:  "An open question or debate starter for the community",
     fields: ["content", "tags"],
   },
@@ -346,7 +346,7 @@ if (isPublic) {
       <View style={s.container}>
         <StatusBar barStyle={T.statusBar} />
         <LinearGradient
-          colors={T.mode === "dark" ? ["#0F071A", T.bg] : ["#EDE8F8", T.bg]}
+          colors={T.mode === "dark" ? ["#F8FAFC", T.bg] : ["#EDE8F8", T.bg]}
           style={StyleSheet.absoluteFill}
         />
 

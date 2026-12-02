@@ -20,21 +20,21 @@ const { width } = Dimensions.get("window");
 const PAGE_SIZE = 15;
 
 const THEME = {
-  bg:          "#FDF8F3",
+  bg:          "#F8FAFC",
   ui:          "#FFFFFF",
-  ui2:         "#F5EDE6",
-  ui3:         "#E8E0D8",
-  accent:      "#997500",
-  accentDim:   "rgba(255,215,0,0.08)",
-  purple:      "#6D28D9",
-  purpleLight: "#6D28D9",
-  purpleDim:   "rgba(109,40,217,0.15)",
+  ui2:         "#F1F5F9",
+  ui3:         "#E2E8F0",
+  accent:      "#4F46E5",
+  accentDim:   "rgba(79,70,229,0.08)",
+  purple:      "#4F46E5",
+  purpleLight: "#4F46E5",
+  purpleDim:   "rgba(79,70,229,0.15)",
   text:        "#1A1A1A",
   textMuted:   "#6B6B6B",
   green:       "#22C55E",
   red:         "#EF4444",
   blue:        "#38BDF8",
-  border:      "#E8E0D8",
+  border:      "#E2E8F0",
 };
 
 const showAlert = (
@@ -63,17 +63,17 @@ const TYPE_CONFIG: Record<string, { label: string; color: string; icon: string; 
   book_update: { label: "BOOK UPDATE",  color: THEME.accent,      icon: "book-outline", bg: THEME.accentDim          },
   research:    { label: "RESEARCH",     color: "#00D1FF",         icon: "flask",        bg: "rgba(0,209,255,0.08)"   },
   admin:       { label: "ANNOUNCEMENT", color: THEME.purple,      icon: "megaphone",    bg: THEME.purpleDim          },
-  ad:          { label: "SPONSORED",    color: THEME.textMuted,   icon: "star-outline", bg: "rgba(255,255,255,0.03)" },
+  ad:          { label: "SPONSORED",    color: THEME.textMuted,   icon: "star-outline", bg: "rgba(15,23,42,0.03)" },
   weave:       { label: "WEAVE",        color: "#F59E0B",         icon: "feather",      bg: "rgba(245,158,11,0.1)"   },
 };
 
 const WEAVE_TYPE_COLOR: Record<string, string> = {
   Analysis:   "#38BDF8",
-  Critique:   "#FFD700",
-  Research:   "#A78BFA",
+  Critique:   "#4F46E5",
+  Research:   "#4F46E5",
   Memory:     "#F97316",
   Legacy:     "#22C55E",
-  Discussion: "#6D28D9",
+  Discussion: "#4F46E5",
 };
 
 const WEAVE_TYPE_ICON: Record<string, string> = {
@@ -111,7 +111,7 @@ const formatTime = (ts: any): string => {
 const StoryRing = memo(({ user, onPress }: { user: any; onPress: () => void }) => (
   <TouchableOpacity style={styles.storyItem} onPress={onPress} activeOpacity={0.8}>
     <LinearGradient
-      colors={["#FFD700", "#A78BFA", "#6D28D9"]}
+      colors={["#4F46E5", "#4F46E5", "#4F46E5"]}
       style={styles.storyRing}
       start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }}
     >
@@ -119,7 +119,7 @@ const StoryRing = memo(({ user, onPress }: { user: any; onPress: () => void }) =
         <Image
           source={{
             uri: user.photoURL ||
-              `https://ui-avatars.com/api/?name=${encodeURIComponent(user.displayName || "W")}&background=170D2E&color=FFD700&bold=true`,
+              `https://ui-avatars.com/api/?name=${encodeURIComponent(user.displayName || "W")}&background=F1F5F9&color=4F46E5&bold=true`,
           }}
           style={styles.storyAvatar}
         />
@@ -463,7 +463,7 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
   const authorName = item.userName || item.authorName || item.displayName || item.fullName || "Scholar";
   const authorHandle = item.userHandle || item.authorUsername || item.username || authorName.toLowerCase().replace(/\s/g, "");
   const authorPhoto = item.userPhoto || item.authorPhoto || item.photoURL ||
-    `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=170D2E&color=FFD700&bold=true`;
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=F1F5F9&color=4F46E5&bold=true`;
 
   if (item.type === "admin") {
     return (
@@ -934,7 +934,7 @@ export default function GlobalFeedTab() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <Animated.View style={[styles.header, { opacity: headerOpacity }]}>
@@ -967,7 +967,7 @@ export default function GlobalFeedTab() {
               <Image
                 source={{
                   uri: userData?.photoURL || userData?.profilePic ||
-                    `https://ui-avatars.com/api/?name=${encodeURIComponent(userData?.displayName || "W")}&background=170D2E&color=FFD700&bold=true`,
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(userData?.displayName || "W")}&background=F1F5F9&color=4F46E5&bold=true`,
                 }}
                 style={styles.headerAvatarImg}
               />
@@ -1000,7 +1000,7 @@ export default function GlobalFeedTab() {
                         <Image
                           source={{
                             uri: userData?.photoURL ||
-                              `https://ui-avatars.com/api/?name=${encodeURIComponent(userData?.displayName || "W")}&background=170D2E&color=FFD700`,
+                              `https://ui-avatars.com/api/?name=${encodeURIComponent(userData?.displayName || "W")}&background=F1F5F9&color=4F46E5`,
                           }}
                           style={styles.storyAvatar}
                         />

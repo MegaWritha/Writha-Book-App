@@ -10,9 +10,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
 const THEME = {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
-  accent: "#FFD700", purple: "#6D28D9", purpleLight: "#A78BFA",
-  text: "#EDE8F5", textMuted: "#7A6E8A", green: "#22C55E", red: "#EF4444",
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
+  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
+  text: "#0F172A", textMuted: "#64748B", green: "#22C55E", red: "#EF4444",
 };
 
 interface DictEntry {
@@ -60,7 +60,7 @@ export default function VanguardDictionary() {
 
   const POS_COLORS: Record<string, string> = {
     noun: "#38BDF8", verb: THEME.green, adjective: "#F59E0B",
-    adverb: "#A78BFA", pronoun: THEME.accent, default: THEME.purpleLight,
+    adverb: "#4F46E5", pronoun: THEME.accent, default: THEME.purpleLight,
   };
 
   const getPosColor = (pos: string) => POS_COLORS[pos.toLowerCase()] || POS_COLORS.default;
@@ -69,7 +69,7 @@ export default function VanguardDictionary() {
     <View style={styles.container}>
       {/* HEADER */}
       <LinearGradient
-        colors={["#1A0B2E", THEME.bg]}
+        colors={["#F1F5F9", THEME.bg]}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>

@@ -1,8 +1,8 @@
 import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useMemo } from 'react';
-import { 
-  View, Text, StyleSheet, Image, TouchableOpacity, 
-  ScrollView, ActivityIndicator, Dimensions, StatusBar, Alert 
+import {
+  View, Text, StyleSheet, Image, TouchableOpacity,
+  ScrollView, ActivityIndicator, Dimensions, StatusBar, Alert
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
@@ -11,13 +11,15 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { db } from "@/lib/firebase";
 import { doc, onSnapshot, collection, query, where } from "firebase/firestore";
 import { offlineBookKey } from './types';
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width } = Dimensions.get('window');
 
 export default function BookIndex() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  
+  const { isDark, colors } = useTheme();
+
   const bookId = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
 
   // --- STATE ---
@@ -52,8 +54,8 @@ export default function BookIndex() {
     const unsubBook = onSnapshot(doc(db, "books", bookId), (snap) => {
       if (snap.exists()) {
         const data = snap.data();
-        setBook({ 
-          id: snap.id, 
+        setBook({
+          id: snap.id,
           ...data,
           displayTitle: data.title || "Untitled Manuscript",
           displayAuthor: data.authorName || data.author || "Writha Author",
@@ -114,109 +116,109 @@ export default function BookIndex() {
   };
 
   if (loading) return (
-    <View style={styles.center}><ActivityIndicator color="#FFD700" size="large" /></View>
+    <View style={[styles.center, { backgroundColor: colors.background }]}><ActivityIndicator color={colors.primary} size="large" /></View>
   );
 
   const displayReads = book?.readsCount || 0;
   const activeReaders = displayReads > 0 ? Math.floor(displayReads / 8) + 1 : 0;
 
   return (
-    <ScrollView style={styles.container} bounces={false} showsVerticalScrollIndicator={false}>
-      <StatusBar barStyle="light-content" />
-      
+    <ScrollView style={[styles.container, { backgroundColor: colors.background }]} bounces={false} showsVerticalScrollIndicator={false}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
+
       {/* HERO SECTION */}
-      <View style={styles.hero}>
-        <TouchableOpacity style={styles.back} onPress={() => safeBack(router)}>
-          <Ionicons name="chevron-back" size={28} color="#FFF" />
+      <View style={[styles.hero, { backgroundColor: colors.surface }]}>
+        <TouchableOpacity style={[styles.back, { backgroundColor: colors.surfaceSecondary }]} onPress={() => safeBack(router)}>
+          <Ionicons name="chevron-back" size={28} color={colors.text} />
         </TouchableOpacity>
 
         {/* TOP RIGHT ACTIONS */}
         <View style={styles.topRightActions}>
-          <TouchableOpacity style={styles.actionCircle} onPress={toggleBookmark}>
-            <Ionicons 
-              name={isBookmarked ? "bookmark" : "bookmark-outline"} 
-              size={22} 
-              color={isBookmarked ? "#FFD700" : "#FFF"} 
+          <TouchableOpacity style={[styles.actionCircle, { backgroundColor: colors.surfaceSecondary }]} onPress={toggleBookmark}>
+            <Ionicons
+              name={isBookmarked ? "bookmark" : "bookmark-outline"}
+              size={22}
+              color={isBookmarked ? colors.primary : colors.text}
             />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionCircle} onPress={handleDownload}>
+          <TouchableOpacity style={[styles.actionCircle, { backgroundColor: colors.surfaceSecondary }]} onPress={handleDownload}>
             {downloading ? (
-              <ActivityIndicator size="small" color="#FFD700" />
+              <ActivityIndicator size="small" color={colors.primary} />
             ) : (
-              <Feather name="download" size={20} color="#FFF" />
+              <Feather name="download" size={20} color={colors.text} />
             )}
           </TouchableOpacity>
         </View>
-        
+
         {book?.cover ? (
-          <Image source={{ uri: book.cover }} style={styles.cover} resizeMode="cover" />
+          <Image source={{ uri: book.cover }} style={[styles.cover, { borderColor: colors.primary }]} resizeMode="cover" />
         ) : (
-          <View style={[styles.cover, styles.placeholderCover]}>
-            <MaterialCommunityIcons name="book-open-variant" size={80} color="#FFD700" />
+          <View style={[styles.cover, styles.placeholderCover, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
+            <MaterialCommunityIcons name="book-open-variant" size={80} color={colors.primary} />
           </View>
         )}
 
         {book?.premium && (
-          <View style={styles.premiumBadge}><Text style={styles.premiumText}>PREMIUM</Text></View>
+          <View style={[styles.premiumBadge, { backgroundColor: colors.primary }]}><Text style={[styles.premiumText, { color: isDark ? "#0B1220" : "#FFFFFF" }]}>PREMIUM</Text></View>
         )}
       </View>
 
       {/* CONTENT SECTION */}
-      <View style={styles.details}>
-        <Text style={styles.title}>{book?.displayTitle}</Text>
-        <Text style={styles.author}>{book?.displayAuthor}</Text>
-        
-        {book?.genre && <Text style={styles.genreTag}>{book.genre.toUpperCase()}</Text>}
+      <View style={[styles.details, { backgroundColor: colors.background }]}>
+        <Text style={[styles.title, { color: colors.text }]}>{book?.displayTitle}</Text>
+        <Text style={[styles.author, { color: colors.primary }]}>{book?.displayAuthor}</Text>
+
+        {book?.genre && <Text style={[styles.genreTag, { color: colors.primary }]}>{book.genre.toUpperCase()}</Text>}
 
         {/* STATS GRID */}
-        <View style={styles.statsRow}>
+          <View style={[styles.statsRow, { borderColor: colors.border }]}>
           <View style={styles.stat}>
-            <Text style={styles.statVal}>{activeReaders}</Text>
-            <Text style={styles.statLab}>Active Now</Text>
+              <Text style={[styles.statVal, { color: colors.text }]}>{activeReaders}</Text>
+              <Text style={[styles.statLab, { color: colors.textSecondary }]}>Active Now</Text>
           </View>
           <View style={styles.stat}>
-            <Text style={styles.statVal}>{displayReads}</Text>
-            <Text style={styles.statLab}>Total Reads</Text>
+              <Text style={[styles.statVal, { color: colors.text }]}>{displayReads}</Text>
+              <Text style={[styles.statLab, { color: colors.textSecondary }]}>Total Reads</Text>
           </View>
           <View style={styles.stat}>
-            <Text style={styles.statVal}>{stats.weaves}</Text>
-            <Text style={styles.statLab}>Weaves</Text>
+              <Text style={[styles.statVal, { color: colors.text }]}>{stats.weaves}</Text>
+              <Text style={[styles.statLab, { color: colors.textSecondary }]}>Weaves</Text>
           </View>
         </View>
 
-        <Text style={styles.desc}>{book?.description}</Text>
+        <Text style={[styles.desc, { color: colors.textSecondary }]}>{book?.description}</Text>
 
         {/* PRIMARY ACTIONS */}
-        <TouchableOpacity 
-          style={styles.readBtn} 
+        <TouchableOpacity
+          style={[styles.readBtn, { backgroundColor: colors.primary }]}
           onPress={() => router.push({ pathname: "/book/[id]/read", params: { id: bookId } })}
         >
-          <Text style={styles.readTxt}>START READING</Text>
+          <Text style={[styles.readTxt, { color: isDark ? "#0B1220" : "#FFFFFF" }]}>START READING</Text>
         </TouchableOpacity>
         {offlineSaved && (
           <TouchableOpacity
-            style={[styles.readBtn, styles.offlineReadBtn]}
+            style={[styles.readBtn, styles.offlineReadBtn, { backgroundColor: colors.surface, borderColor: colors.primary }]}
             onPress={() => router.push({ pathname: "/book/[id]/read", params: { id: bookId, mode: "offline" } })}
           >
-            <Text style={styles.readTxt}>READ OFFLINE COPY</Text>
+            <Text style={[styles.readTxt, { color: colors.primary }]}>READ OFFLINE COPY</Text>
           </TouchableOpacity>
         )}
 
         {/* SECONDARY NAVIGATION */}
         <View style={styles.secondaryActions}>
-          <TouchableOpacity style={styles.actionItem} onPress={() => router.push({ pathname: "/book/[id]/findings", params: { id: bookId } })}>
-            <MaterialCommunityIcons name="book-open-variant" size={24} color="#FFD700" />
-            <Text style={styles.actionText}>FINDINGS</Text>
+          <TouchableOpacity style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => router.push({ pathname: "/book/[id]/findings", params: { id: bookId } })}>
+            <MaterialCommunityIcons name="book-open-variant" size={24} color={colors.primary} />
+            <Text style={[styles.actionText, { color: colors.text }]}>FINDINGS</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.actionItem} onPress={() => router.push({ pathname: "/book/[id]/dictionary", params: { id: bookId } })}>
-            <MaterialCommunityIcons name="translate" size={24} color="#FFD700" />
-            <Text style={styles.actionText}>DICTIONARY</Text>
+          <TouchableOpacity style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => router.push({ pathname: "/book/[id]/dictionary", params: { id: bookId } })}>
+            <MaterialCommunityIcons name="translate" size={24} color={colors.primary} />
+            <Text style={[styles.actionText, { color: colors.text }]}>DICTIONARY</Text>
           </TouchableOpacity>
         </View>
 
         <TouchableOpacity style={styles.commBtn} onPress={() => router.push({ pathname: "/book/[id]/comments", params: { id: bookId } })}>
-          <Text style={styles.commTxt}>JOIN THE DISCUSSION</Text>
+          <Text style={[styles.commTxt, { color: colors.primary }]}>JOIN THE DISCUSSION</Text>
         </TouchableOpacity>
       </View>
       <View style={{ height: 60 }} />
@@ -225,31 +227,31 @@ export default function BookIndex() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0F071A' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0F071A' },
-  hero: { height: 450, backgroundColor: '#1E1135', justifyContent: 'center', alignItems: 'center' },
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F8FAFC' },
+  hero: { height: 450, backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center' },
   back: { position: 'absolute', top: 55, left: 20, zIndex: 10, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20, padding: 5 },
   topRightActions: { position: 'absolute', top: 55, right: 20, zIndex: 10, flexDirection: 'row' },
   actionCircle: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20, padding: 8, marginLeft: 10, width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  cover: { width: 220, height: 320, borderRadius: 15, borderWidth: 3, borderColor: '#FFD700' },
-  placeholderCover: { backgroundColor: '#1E1135', justifyContent: 'center', alignItems: 'center', borderStyle: 'dashed' },
-  premiumBadge: { position: 'absolute', bottom: 60, right: 30, backgroundColor: '#FFD700', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  cover: { width: 220, height: 320, borderRadius: 15, borderWidth: 3, borderColor: '#4F46E5' },
+  placeholderCover: { backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center', borderStyle: 'dashed' },
+  premiumBadge: { position: 'absolute', bottom: 60, right: 30, backgroundColor: '#4F46E5', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   premiumText: { color: '#000', fontWeight: '900', fontSize: 10 },
-  details: { padding: 30, backgroundColor: '#0F071A', borderTopLeftRadius: 35, borderTopRightRadius: 35, marginTop: -40, minHeight: 500 },
-  title: { color: '#FFF', fontSize: 26, fontWeight: '900', textAlign: 'center' },
-  author: { color: '#A78BFA', fontSize: 16, textAlign: 'center', marginTop: 8, fontWeight: '700', letterSpacing: 1 },
-  genreTag: { color: '#FFD700', fontSize: 10, fontWeight: '900', textAlign: 'center', marginTop: 12, letterSpacing: 2 },
-  statsRow: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 30, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#1E1135', paddingVertical: 20 },
+  details: { padding: 30, backgroundColor: '#F8FAFC', borderTopLeftRadius: 35, borderTopRightRadius: 35, marginTop: -40, minHeight: 500 },
+  title: { color: '#0F172A', fontSize: 26, fontWeight: '900', textAlign: 'center' },
+  author: { color: '#4F46E5', fontSize: 16, textAlign: 'center', marginTop: 8, fontWeight: '700', letterSpacing: 1 },
+  genreTag: { color: '#4F46E5', fontSize: 10, fontWeight: '900', textAlign: 'center', marginTop: 12, letterSpacing: 2 },
+  statsRow: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 30, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E2E8F0', paddingVertical: 20 },
   stat: { alignItems: 'center' },
-  statVal: { color: '#FFF', fontWeight: '900', fontSize: 20 },
-  statLab: { color: '#6D28D9', fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', marginTop: 4 },
-  desc: { color: '#A78BFA', textAlign: 'center', lineHeight: 24, marginBottom: 35, fontSize: 15 },
-  readBtn: { backgroundColor: '#FFD700', padding: 22, borderRadius: 18, alignItems: 'center' },
-  offlineReadBtn: { marginTop: 12, backgroundColor: '#2A1B42', borderWidth: 1, borderColor: '#FFD700' },
+  statVal: { color: '#0F172A', fontWeight: '900', fontSize: 20 },
+  statLab: { color: '#4F46E5', fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', marginTop: 4 },
+  desc: { color: '#4F46E5', textAlign: 'center', lineHeight: 24, marginBottom: 35, fontSize: 15 },
+  readBtn: { backgroundColor: '#4F46E5', padding: 22, borderRadius: 18, alignItems: 'center' },
+  offlineReadBtn: { marginTop: 12, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#4F46E5' },
   readTxt: { fontWeight: '900', letterSpacing: 2, color: '#000', fontSize: 16 },
   secondaryActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 },
-  actionItem: { flex: 0.48, backgroundColor: '#1E1135', padding: 15, borderRadius: 15, alignItems: 'center', borderWidth: 1, borderColor: '#4C1D95' },
-  actionText: { color: '#FFF', fontSize: 10, fontWeight: 'bold', marginTop: 8 },
+  actionItem: { flex: 0.48, backgroundColor: '#FFFFFF', padding: 15, borderRadius: 15, alignItems: 'center', borderWidth: 1, borderColor: '#C7D2FE' },
+  actionText: { color: '#0F172A', fontSize: 10, fontWeight: 'bold', marginTop: 8 },
   commBtn: { padding: 20, alignItems: 'center', marginTop: 15 },
-  commTxt: { color: '#A78BFA', fontWeight: 'bold', fontSize: 14, textDecorationLine: 'underline' }
+  commTxt: { color: '#4F46E5', fontWeight: 'bold', fontSize: 14, textDecorationLine: 'underline' }
 });

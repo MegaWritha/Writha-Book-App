@@ -74,7 +74,7 @@ const getPasswordStrength = (password: string): {
     /[A-Z]/.test(password) &&
     /[0-9]/.test(password)
   )                           return { label: "Strong", color: "#4ADE80",     width: "100%" };
-  return                             { label: "Good",   color: "#FFD700",     width: "75%"  };
+  return                             { label: "Good",   color: "#4F46E5",     width: "75%"  };
 };
 
 export default function SignupScreen() {
@@ -316,13 +316,13 @@ export default function SignupScreen() {
         style={[
           s.toast,
           { transform: [{ translateY: toastY }] },
-          { borderColor: toastType === "success" ? "#4ADE80" : "#FFD700" },
+          { borderColor: toastType === "success" ? "#4ADE80" : "#4F46E5" },
         ]}
       >
         <Ionicons
           name={toastType === "success" ? "checkmark-circle" : "alert-circle"}
           size={18}
-          color={toastType === "success" ? "#4ADE80" : "#FFD700"}
+          color={toastType === "success" ? "#4ADE80" : "#4F46E5"}
         />
         <Text style={s.toastText}>{toastMsg}</Text>
       </Animated.View>
@@ -355,7 +355,7 @@ export default function SignupScreen() {
             <>
               {/* First name */}
               <View style={s.inputGroup}>
-                <Ionicons name="person-outline" size={17} color="rgba(255,215,0,0.45)" style={s.inputIcon} />
+                <Ionicons name="person-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="First Name"
@@ -368,7 +368,7 @@ export default function SignupScreen() {
 
               {/* Last name */}
               <View style={s.inputGroup}>
-                <Ionicons name="person-outline" size={17} color="rgba(255,215,0,0.45)" style={s.inputIcon} />
+                <Ionicons name="person-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="Last Name"
@@ -414,7 +414,7 @@ export default function SignupScreen() {
                   style={s.inputGroup}
                   onPress={() => setShowDatePicker(true)}
                 >
-                  <Ionicons name="calendar-outline" size={17} color="rgba(255,215,0,0.45)" style={s.inputIcon} />
+                  <Ionicons name="calendar-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
                   <Text style={{ color: form.birthDate ? "#FFF" : "rgba(255,255,255,0.25)", fontSize: 15 }}>
                     {formatDisplayDate(form.birthDate)}
                   </Text>
@@ -436,7 +436,7 @@ export default function SignupScreen() {
                   style={{ alignSelf: "flex-end", marginBottom: 12 }}
                   onPress={() => setShowDatePicker(false)}
                 >
-                  <Text style={{ color: "#FFD700", fontWeight: "bold" }}>Done</Text>
+                  <Text style={{ color: "#4F46E5", fontWeight: "bold" }}>Done</Text>
                 </TouchableOpacity>
               )}
             </>
@@ -447,7 +447,7 @@ export default function SignupScreen() {
             <>
               {/* Email */}
               <View style={s.inputGroup}>
-                <Ionicons name="mail-outline" size={17} color="rgba(255,215,0,0.45)" style={s.inputIcon} />
+                <Ionicons name="mail-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="Email Address"
@@ -466,7 +466,7 @@ export default function SignupScreen() {
 
               {/* Phone */}
               <View style={s.inputGroup}>
-                <Ionicons name="call-outline" size={17} color="rgba(255,215,0,0.45)" style={s.inputIcon} />
+                <Ionicons name="call-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="Phone (e.g. +2348012345678)"
@@ -483,7 +483,7 @@ export default function SignupScreen() {
 
               {/* Password */}
               <View style={s.inputGroup}>
-                <Ionicons name="lock-closed-outline" size={17} color="rgba(255,215,0,0.45)" style={s.inputIcon} />
+                <Ionicons name="lock-closed-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="Password"
@@ -541,7 +541,7 @@ export default function SignupScreen() {
                       <Ionicons
                         name={item.icon as any}
                         size={14}
-                        color={selected ? "#000" : "rgba(255,215,0,0.7)"}
+                        color={selected ? "#000" : "rgba(79,70,229,0.70)"}
                         style={{ marginRight: 5 }}
                       />
                       <Text style={[
@@ -647,14 +647,14 @@ const s = StyleSheet.create({
     marginBottom: 28,
   },
   appName: {
-    color: "#FFD700",
+    color: "#4F46E5",
     fontSize: 13,
     fontWeight: "900",
     letterSpacing: 6,
     marginBottom: 14,
   },
   stepLabel: {
-    color: "rgba(255,215,0,0.45)",
+    color: "rgba(79,70,229,0.45)",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 3,
@@ -690,7 +690,7 @@ const s = StyleSheet.create({
     fontSize: 15,
   },
   atSign: {
-    color: "rgba(255,215,0,0.45)",
+    color: "rgba(79,70,229,0.45)",
     fontSize: 17,
     fontWeight: "800",
     marginRight: 10,
@@ -756,16 +756,16 @@ const s = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "rgba(255,215,0,0.25)",
-    backgroundColor: "rgba(255,215,0,0.05)",
+    borderColor: "rgba(79,70,229,0.25)",
+    backgroundColor: "rgba(79,70,229,0.05)",
     margin: 4,
   },
   interestPillActive: {
-    backgroundColor: "#FFD700",
-    borderColor: "#FFD700",
+    backgroundColor: "#4F46E5",
+    borderColor: "#4F46E5",
   },
   interestPillTxt: {
-    color: "rgba(255,215,0,0.8)",
+    color: "rgba(79,70,229,0.80)",
     fontSize: 12,
     fontWeight: "600",
   },
@@ -776,13 +776,13 @@ const s = StyleSheet.create({
 
   // Buttons
   mainBtn: {
-    backgroundColor: "#FFD700",
+    backgroundColor: "#4F46E5",
     borderRadius: 16,
     height: 58,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 14,
-    shadowColor: "#FFD700",
+    shadowColor: "#4F46E5",
     shadowOpacity: 0.3,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 4 },
@@ -815,14 +815,14 @@ const s = StyleSheet.create({
     fontSize: 13,
   },
   goldTxt: {
-    color: "#FFD700",
+    color: "#4F46E5",
     fontWeight: "900",
   },
 
   // Success overlay — matches login screen pattern
   successOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#0F071A",
+    backgroundColor: "#F8FAFC",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -833,7 +833,7 @@ const s = StyleSheet.create({
     letterSpacing: 4,
   },
   successSub: {
-    color: "#FFD700",
+    color: "#4F46E5",
     fontSize: 42,
     fontWeight: "900",
     letterSpacing: 6,

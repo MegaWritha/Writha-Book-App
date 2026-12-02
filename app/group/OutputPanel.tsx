@@ -10,9 +10,9 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#000000", surface: "#0A0A0A", accent: "#D4AF37",
-  purple: "#8E2DE2", text: "#FFFFFF", textMuted: "#555555",
-  border: "#1A1A1A", success: "#22C55E", danger: "#FF3B30",
+  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#4F46E5",
+  purple: "#8E2DE2", text: "#0F172A", textMuted: "#555555",
+  border: "#E2E8F0", success: "#22C55E", danger: "#FF3B30",
 };
 
 const ROLE_COLORS: Record<string, string> = {
@@ -394,16 +394,16 @@ const styles = StyleSheet.create({
   docLabel: { color: THEME.accent, fontSize: 9, fontWeight: "900", letterSpacing: 2, flex: 1 },
   publishedBadge: {
     flexDirection: "row", alignItems: "center", gap: 4,
-    backgroundColor: "#001A0A", paddingHorizontal: 10, paddingVertical: 4,
+    backgroundColor: "#ECFDF5", paddingHorizontal: 10, paddingVertical: 4,
     borderRadius: 10, borderWidth: 1, borderColor: THEME.success + "40",
   },
   publishedText: { color: THEME.success, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
-  docTitle: { color: "#FFF", fontSize: 22, fontWeight: "900", letterSpacing: -0.5 },
+  docTitle: { color: "#0F172A", fontSize: 22, fontWeight: "900", letterSpacing: -0.5 },
   docSubtitle: { color: THEME.accent, fontSize: 14, fontStyle: "italic" },
   docMeta: { color: "#444", fontSize: 10, fontWeight: "700", letterSpacing: 1 },
 
   progressBar: { marginBottom: 24, gap: 8 },
-  progressTrack: { height: 4, backgroundColor: "#0A0A0A", borderRadius: 2, overflow: "hidden" },
+  progressTrack: { height: 4, backgroundColor: "#FFFFFF", borderRadius: 2, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 2 },
   progressLabel: { color: "#333", fontSize: 10, fontWeight: "700" },
 
@@ -419,14 +419,14 @@ const styles = StyleSheet.create({
   contribSectionHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
   contribAvatar: { width: 40, height: 40, borderRadius: 12, justifyContent: "center", alignItems: "center" },
   contribInitial: { fontSize: 18, fontWeight: "900" },
-  contribName: { color: "#FFF", fontWeight: "800", fontSize: 15 },
+  contribName: { color: "#0F172A", fontWeight: "800", fontSize: 15 },
   contribRole: { fontSize: 9, fontWeight: "900", letterSpacing: 1, marginTop: 2 },
   sealBadge: {
     flexDirection: "row", alignItems: "center", gap: 4,
     paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: 1,
   },
   sealText: { fontSize: 8, fontWeight: "900", letterSpacing: 1 },
-  outputField: { borderTopWidth: 1, borderColor: "#111", paddingTop: 14, gap: 6 },
+  outputField: { borderTopWidth: 1, borderColor: "#E2E8F0", paddingTop: 14, gap: 6 },
   outputFieldLabel: { color: "#333", fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   outputFieldValue: { color: "#888", fontSize: 14, lineHeight: 22 },
 
@@ -435,15 +435,15 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: THEME.border, marginTop: 10, gap: 16,
   },
   approvalHeader: { gap: 4 },
-  approvalTitle: { color: "#FFF", fontSize: 16, fontWeight: "900" },
+  approvalTitle: { color: "#0F172A", fontSize: 16, fontWeight: "900" },
   approvalSub: { color: "#444", fontSize: 12 },
   approvalAvatars: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   approvalThumb: {
     width: 36, height: 36, borderRadius: 10,
-    backgroundColor: "#111", borderWidth: 1, borderColor: "#1A1A1A",
+    backgroundColor: "#F1F5F9", borderWidth: 1, borderColor: "#1A1A1A",
     justifyContent: "center", alignItems: "center",
   },
-  approvalThumbDone: { backgroundColor: "#001A0A", borderColor: THEME.success + "60" },
+  approvalThumbDone: { backgroundColor: "#ECFDF5", borderColor: THEME.success + "60" },
   approvalThumbText: { color: "#333", fontWeight: "900", fontSize: 13 },
   approveBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center",
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   approveBtnText: { color: "#000", fontWeight: "900", fontSize: 13, letterSpacing: 1 },
   approvedBadge: {
     flexDirection: "row", alignItems: "center", justifyContent: "center",
-    gap: 8, backgroundColor: "#001A0A", padding: 14, borderRadius: 14,
+    gap: 8, backgroundColor: "#ECFDF5", padding: 14, borderRadius: 14,
     borderWidth: 1, borderColor: THEME.success + "40",
   },
   approvedText: { color: THEME.success, fontWeight: "900", fontSize: 11, letterSpacing: 1 },
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
   publishHint: { color: "#333", fontSize: 11, textAlign: "center" },
 
   publishedCard: {
-    alignItems: "center", backgroundColor: "#001A0A", borderRadius: 20,
+    alignItems: "center", backgroundColor: "#ECFDF5", borderRadius: 20,
     padding: 30, borderWidth: 1, borderColor: THEME.success + "30",
     marginTop: 10, gap: 12,
   },

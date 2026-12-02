@@ -17,14 +17,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { countBookWords } from "@/lib/bookWorkflow";
 
 const THEME = {
-  bg: "#FDF8F3",
+  bg: "#F8FAFC",
   ui: "#FFFFFF",
-  ui2: "#F5EDE6",
-  ui3: "#E8E0D8",
-  accent: "#997500",
-  accentDim: "rgba(255,215,0,0.1)",
-  purple: "#6D28D9",
-  purpleLight: "#6D28D9",
+  ui2: "#F1F5F9",
+  ui3: "#E2E8F0",
+  accent: "#4F46E5",
+  accentDim: "rgba(79,70,229,0.10)",
+  purple: "#4F46E5",
+  purpleLight: "#4F46E5",
   text: "#1A1A1A",
   textMuted: "#6B6B6B",
   green: "#22C55E",
@@ -342,7 +342,7 @@ export default function DraftsScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#FDF8F3", "#F5EDE6"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={["#F8FAFC", "#F1F5F9"]} style={StyleSheet.absoluteFill} />
 
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>

@@ -14,10 +14,10 @@ import {
 } from "firebase/firestore";
 
 const THEME = {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
-  accent: "#FFD700", text: "#E2E8F0", textMuted: "#94A3B8",
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
+  accent: "#4F46E5", text: "#E2E8F0", textMuted: "#94A3B8",
   green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
-  purple: "#A78BFA", cyan: "#00D1FF", orange: "#F97316",
+  purple: "#4F46E5", cyan: "#00D1FF", orange: "#F97316",
 };
 
 const showAlert = (title: string, message: string, buttons: any[]) => {
@@ -41,13 +41,13 @@ type StatusFilter = "pending" | "published" | "rejected";
 type InquiryStatus = "pending" | "approved" | "declined";
 
 const PLAN_COLORS: Record<string, string> = {
-  featured: "#FFD700",
+  featured: "#4F46E5",
   banner: "#38BDF8",
-  launch: "#A78BFA",
+  launch: "#4F46E5",
 };
 
 const CONTENT_TABS = [
-  { key: "books",     label: "Books",        icon: "book-outline",      color: "#FFD700" },
+  { key: "books",     label: "Books",        icon: "book-outline",      color: "#4F46E5" },
   { key: "articles",  label: "Articles",     icon: "newspaper-outline", color: "#38BDF8" },
   { key: "research",  label: "Research",     icon: "flask-outline",     color: "#00D1FF" },
   { key: "inquiries", label: "Ad Inquiries", icon: "megaphone-outline", color: "#F97316" },
@@ -455,7 +455,7 @@ export default function ApprovalsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={22} color={THEME.accent} />

@@ -305,7 +305,7 @@ export default function VerifyEmail() {
     return (
       <LinearGradient colors={["#4A00E0", "#2D0081"]} style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#FFD700" />
+          <ActivityIndicator size="large" color="#4F46E5" />
           <Text style={styles.loadingText}>Loading...</Text>
         </View>
       </LinearGradient>
@@ -318,10 +318,10 @@ export default function VerifyEmail() {
       <View style={styles.glassCard}>
         {/* Icon with auto-check indicator */}
         <View style={styles.iconContainer}>
-          <Ionicons name="mail-open-outline" size={80} color="#FFD700" />
+          <Ionicons name="mail-open-outline" size={80} color="#4F46E5" />
           {autoChecking && (
             <View style={styles.checkingIndicator}>
-              <ActivityIndicator size="small" color="#FFD700" />
+              <ActivityIndicator size="small" color="#4F46E5" />
             </View>
           )}
         </View>
@@ -335,7 +335,7 @@ export default function VerifyEmail() {
         {/* Auto-checking status */}
         {autoChecking && (
           <View style={styles.statusBanner}>
-            <Ionicons name="checkmark-circle-outline" size={16} color="#FFD700" />
+            <Ionicons name="checkmark-circle-outline" size={16} color="#4F46E5" />
             <Text style={styles.statusText}>
               Checking automatically... ({pollingAttemptsRef.current}/{MAX_POLLING_ATTEMPTS})
             </Text>
@@ -376,7 +376,7 @@ export default function VerifyEmail() {
 
         {/* Help section */}
         <View style={styles.helpBox}>
-          <Ionicons name="bulb-outline" size={16} color="#FFD700" />
+          <Ionicons name="bulb-outline" size={16} color="#4F46E5" />
           <Text style={styles.helpText}>
             Didn't receive the email? Check your spam folder or request a new link.
           </Text>
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   },
   title: { color: "#fff", fontSize: 24, fontWeight: "bold", marginTop: 20, textAlign: "center" },
   subtitle: { color: "rgba(255,255,255,0.7)", textAlign: "center", marginTop: 15, lineHeight: 22, fontSize: 15 },
-  emailText: { color: "#FFD700", fontWeight: "bold" },
+  emailText: { color: "#4F46E5", fontWeight: "bold" },
   statusBanner: {
     flexDirection: "row",
     backgroundColor: "rgba(255, 215, 0, 0.15)",
@@ -427,18 +427,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     borderLeftWidth: 3,
-    borderLeftColor: "#FFD700",
+    borderLeftColor: "#4F46E5",
   },
   statusText: { color: "rgba(255,255,255,0.8)", fontSize: 12, fontWeight: "600", flex: 1 },
   goldBtn: {
-    backgroundColor: "#FFD700",
+    backgroundColor: "#4F46E5",
     width: "100%",
     padding: 20,
     borderRadius: 15,
     alignItems: "center",
     marginTop: 30,
     elevation: 5,
-    shadowColor: "#FFD700",
+    shadowColor: "#4F46E5",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,

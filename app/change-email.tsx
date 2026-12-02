@@ -12,8 +12,8 @@ import {
 } from "firebase/auth";
 
 const T = {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
-  accent: "#FFD700", text: "#E2E8F0", muted: "#94A3B8",
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
+  accent: "#4F46E5", text: "#E2E8F0", muted: "#94A3B8",
   red: "#EF4444", green: "#22C55E", blue: "#38BDF8",
 };
 
@@ -65,7 +65,7 @@ export default function ChangeEmailScreen() {
   if (sent) {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" />
+        <StatusBar barStyle="dark-content" />
         <View style={styles.header}>
           <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={24} color={T.accent} />
@@ -96,7 +96,7 @@ export default function ChangeEmailScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>

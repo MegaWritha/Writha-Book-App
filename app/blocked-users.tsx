@@ -10,8 +10,8 @@ import { auth, db } from "@/lib/firebase";
 import { doc, onSnapshot, updateDoc, arrayRemove, getDoc } from "firebase/firestore";
 
 const T = {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
-  accent: "#FFD700", purple: "#6D28D9",
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
+  accent: "#4F46E5", purple: "#4F46E5",
   text: "#E2E8F0", muted: "#94A3B8", red: "#EF4444",
 };
 
@@ -82,7 +82,7 @@ export default function BlockedUsersScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>

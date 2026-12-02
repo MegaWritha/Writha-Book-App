@@ -800,7 +800,7 @@ const s = StyleSheet.create({
   // Scroll content
   scrollContent:    {},
   bookHeader:       { alignItems: "center", paddingTop: 20, paddingBottom: 32 },
-  heroCover:        { width: 150, height: 220, borderRadius: 16, marginBottom: 20, borderWidth: 1, borderColor: "rgba(255,215,0,0.2)" },
+  heroCover:        { width: 150, height: 220, borderRadius: 16, marginBottom: 20, borderWidth: 1, borderColor: "rgba(79,70,229,0.20)" },
   placeholderCover: { width: 150, height: 220, borderRadius: 16, marginBottom: 20, justifyContent: "center", alignItems: "center" },
   heroTitle:        { fontSize: 24, fontWeight: "900", textAlign: "center", marginBottom: 6 },
   heroAuthor:       { fontSize: 12, letterSpacing: 3, textAlign: "center", marginBottom: 10 },

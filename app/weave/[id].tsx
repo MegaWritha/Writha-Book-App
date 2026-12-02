@@ -44,14 +44,14 @@ const DARK_THEME = {
   mode:        "dark"  as const,
   bg:          "#080410",
   ui:          "#100820",
-  ui2:         "#1A0E30",
+  ui2:         "#0F172A",
   ui3:         "#251645",
-  accent:      "#FFD700",
-  accentDim:   "rgba(255,215,0,0.08)",
-  purple:      "#6D28D9",
-  purpleLight: "#A78BFA",
-  text:        "#EDE8F5",
-  textMuted:   "#6B6080",
+  accent:      "#4F46E5",
+  accentDim:   "rgba(79,70,229,0.08)",
+  purple:      "#4F46E5",
+  purpleLight: "#4F46E5",
+  text:        "#0F172A",
+  textMuted:   "#64748B",
   green:       "#22C55E",
   red:         "#EF4444",
   blue:        "#38BDF8",
@@ -61,16 +61,16 @@ const DARK_THEME = {
 
 const LIGHT_THEME = {
   mode:        "light" as const,
-  bg:          "#FAF8FF",
-  ui:          "#F0EBF8",
-  ui2:         "#E2D9F3",
-  ui3:         "#C9BBDF",
-  accent:      "#6D28D9",
-  accentDim:   "rgba(109,40,217,0.08)",
-  purple:      "#6D28D9",
-  purpleLight: "#A78BFA",
-  text:        "#1A0E30",
-  textMuted:   "#6B6080",
+  bg:          "#F8FAFC",
+  ui:          "#FFFFFF",
+  ui2:         "#F1F5F9",
+  ui3:         "#E2E8F0",
+  accent:      "#4F46E5",
+  accentDim:   "rgba(79,70,229,0.08)",
+  purple:      "#4F46E5",
+  purpleLight: "#4F46E5",
+  text:        "#0F172A",
+  textMuted:   "#64748B",
   green:       "#16A34A",
   red:         "#DC2626",
   blue:        "#0284C7",
@@ -81,11 +81,11 @@ const LIGHT_THEME = {
 // ── TYPE CONFIGS ─────────────────────────────────────────────────────────
 const TYPE_CONFIG: Record<string, { color: string; icon: string; label: string }> = {
   Analysis:   { color: "#38BDF8", icon: "microscope",       label: "Analysis"   },
-  Critique:   { color: "#FFD700", icon: "star-half-full",   label: "Critique"   },
-  Research:   { color: "#A78BFA", icon: "book-search",      label: "Research"   },
+  Critique:   { color: "#4F46E5", icon: "star-half-full",   label: "Critique"   },
+  Research:   { color: "#4F46E5", icon: "book-search",      label: "Research"   },
   Memory:     { color: "#F97316", icon: "heart-outline",    label: "Memory"     },
   Legacy:     { color: "#22C55E", icon: "trophy-outline",   label: "Legacy"     },
-  Discussion: { color: "#6D28D9", icon: "forum-outline",    label: "Discussion" },
+  Discussion: { color: "#4F46E5", icon: "forum-outline",    label: "Discussion" },
 };
 
 interface Comment {
@@ -344,7 +344,7 @@ export default function WeaveDetail() {
       <View style={s.container}>
         <StatusBar barStyle={T.statusBar} />
         <LinearGradient
-          colors={T.mode === "dark" ? ["#0F071A", T.bg] : ["#EDE8F8", T.bg]}
+          colors={T.mode === "dark" ? ["#F8FAFC", T.bg] : ["#EDE8F8", T.bg]}
           style={StyleSheet.absoluteFill}
         />
 

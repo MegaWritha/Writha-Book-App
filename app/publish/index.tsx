@@ -14,13 +14,13 @@ const { width, height } = Dimensions.get("window");
 const THEME = {
   bg:          "#080410",
   ui:          "#100820",
-  ui2:         "#1A0E30",
-  accent:      "#FFD700",
-  accentDim:   "rgba(255,215,0,0.08)",
-  purple:      "#6D28D9",
-  purpleLight: "#A78BFA",
-  text:        "#EDE8F5",
-  textMuted:   "#6B6080",
+  ui2:         "#0F172A",
+  accent:      "#4F46E5",
+  accentDim:   "rgba(79,70,229,0.08)",
+  purple:      "#4F46E5",
+  purpleLight: "#4F46E5",
+  text:        "#0F172A",
+  textMuted:   "#64748B",
   green:       "#22C55E",
   blue:        "#38BDF8",
 };
@@ -50,7 +50,7 @@ export default function PublishLanding() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <LinearGradient
         colors={["#1A0533", "#080410"]}
         style={StyleSheet.absoluteFill}
@@ -92,12 +92,12 @@ export default function PublishLanding() {
             activeOpacity={0.9}
           >
             <LinearGradient
-              colors={["#1E1135", "#2D1B4D"]}
+              colors={["#FFFFFF", "#E2E8F0"]}
               style={styles.cardGradient}
             >
               <View style={styles.cardIconWrap}>
                 <LinearGradient
-                  colors={[THEME.purple, "#4C1D95"]}
+                  colors={[THEME.purple, "#4F46E5"]}
                   style={styles.cardIcon}
                 >
                   <Ionicons name="pencil" size={28} color="#fff" />
@@ -142,7 +142,7 @@ export default function PublishLanding() {
             >
               <View style={styles.cardIconWrap}>
                 <LinearGradient
-                  colors={[THEME.accent, "#B8860B"]}
+                  colors={[THEME.accent, "#4338CA"]}
                   style={styles.cardIcon}
                 >
                   <Ionicons name="cloud-upload" size={28} color="#000" />

@@ -7,15 +7,15 @@ import { MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#000000",
-  accent: "#D4AF37", // Writha Gold
-  purple: "#8E2DE2",
-  text: "#FFFFFF",
-  textMuted: "#666666"
+  bg: "#F8FAFC",
+  accent: "#4F46E5",
+  purple: "#4F46E5",
+  text: "#0F172A",
+  textMuted: "#64748B"
 };
 
 export default function ShareModal({ visible, onClose, postData }: any) {
-  
+
   const handleReWeave = async () => {
     if (!auth.currentUser) return;
     try {
@@ -40,7 +40,7 @@ export default function ShareModal({ visible, onClose, postData }: any) {
         {/* THE GOLD FRAME WRAPPER */}
         <View style={styles.goldFrame}>
           <View style={styles.innerBox}>
-            
+
             <View style={styles.iconHeader}>
               <MaterialCommunityIcons name="molecule" size={40} color={THEME.purple} />
             </View>
@@ -73,12 +73,12 @@ export default function ShareModal({ visible, onClose, postData }: any) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { 
-    flex: 1, 
-    backgroundColor: 'rgba(0,0,0,0.95)', 
-    justifyContent: 'center', 
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.95)',
+    justifyContent: 'center',
     alignItems: 'center',
-    padding: 25 
+    padding: 25
   },
   goldFrame: {
     width: '100%',
@@ -86,26 +86,26 @@ const styles = StyleSheet.create({
     padding: 1, // The 1px Gold Border
     borderRadius: 30,
   },
-  innerBox: { 
-    backgroundColor: "#0A0A0A", 
-    padding: 30, 
-    borderRadius: 29, 
-    alignItems: 'center' 
+  innerBox: {
+    backgroundColor: "#FFFFFF",
+    padding: 30,
+    borderRadius: 29,
+    alignItems: 'center'
   },
   iconHeader: {
     marginBottom: 20,
     padding: 15,
-    backgroundColor: '#111',
+    backgroundColor: '#F1F5F9',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#222'
+    borderColor: '#E2E8F0'
   },
-  title: { 
-    color: THEME.text, 
-    fontSize: 20, 
-    fontWeight: "900", 
-    letterSpacing: 3, 
-    marginBottom: 10 
+  title: {
+    color: THEME.text,
+    fontSize: 20,
+    fontWeight: "900",
+    letterSpacing: 3,
+    marginBottom: 10
   },
   description: {
     color: THEME.textMuted,
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   },
   previewCard: {
     width: '100%',
-    backgroundColor: '#000',
+    backgroundColor: '#F8FAFC',
     padding: 15,
     borderRadius: 15,
     borderLeftWidth: 3,
@@ -125,15 +125,15 @@ const styles = StyleSheet.create({
   },
   previewTitle: { color: THEME.text, fontWeight: '700', fontSize: 14 },
   previewType: { color: THEME.accent, fontSize: 9, fontWeight: '900', marginTop: 4, letterSpacing: 1 },
-  
-  confirmBtn: { 
-    backgroundColor: THEME.accent, 
-    width: '100%', 
-    padding: 18, 
-    borderRadius: 15, 
-    alignItems: 'center' 
+
+  confirmBtn: {
+    backgroundColor: THEME.accent,
+    width: '100%',
+    padding: 18,
+    borderRadius: 15,
+    alignItems: 'center'
   },
   confirmBtnTxt: { color: "#000", fontWeight: "900", letterSpacing: 1 },
   cancelBtn: { marginTop: 20 },
-  cancelBtnTxt: { color: "#444", fontWeight: "800", fontSize: 12, letterSpacing: 1 }
+  cancelBtnTxt: { color: "#475569", fontWeight: "800", fontSize: 12, letterSpacing: 1 }
 });

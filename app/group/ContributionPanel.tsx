@@ -10,9 +10,9 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 const { width, height } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#000000", surface: "#0A0A0A", accent: "#D4AF37",
-  purple: "#8E2DE2", text: "#FFFFFF", textMuted: "#555555",
-  border: "#1A1A1A", success: "#22C55E", danger: "#FF3B30",
+  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#4F46E5",
+  purple: "#8E2DE2", text: "#0F172A", textMuted: "#555555",
+  border: "#E2E8F0", success: "#22C55E", danger: "#FF3B30",
 };
 
 // Every role has its own fields
@@ -194,7 +194,7 @@ export default function ContributionPanel({ groupId, groupData }: ContributionPa
           if (!contrib?.submitted) {
             return (
               <View key={memberUid} style={styles.pendingCard}>
-                <View style={[styles.pendingDot, { backgroundColor: "#1A1A1A" }]} />
+                <View style={[styles.pendingDot, { backgroundColor: "#E2E8F0" }]} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.pendingName}>{memberName}</Text>
                   <Text style={styles.pendingRole}>{memberRole.toUpperCase()} — pending</Text>
@@ -304,7 +304,7 @@ export default function ContributionPanel({ groupId, groupData }: ContributionPa
             return (
               <TouchableOpacity
                 key={r.id}
-                style={[styles.bigReactionBtn, myReaction && { borderColor: THEME.accent, backgroundColor: "#0D0A00" }]}
+                style={[styles.bigReactionBtn, myReaction && { borderColor: THEME.accent, backgroundColor: "#EEF2FF" }]}
                 onPress={() => addReaction(viewingMember, r.id)}
               >
                 <Text style={styles.bigReactionEmoji}>{r.emoji}</Text>
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
   sealedStamp: { width: 72, height: 72, borderRadius: 36, borderWidth: 2, justifyContent: "center", alignItems: "center", marginBottom: 8 },
   sealedTitle: { fontSize: 16, fontWeight: "900", letterSpacing: 1 },
   sealedSub: { color: "#555", fontSize: 12, textAlign: "center" },
-  sealedField: { width: "100%", borderTopWidth: 1, borderColor: "#111", paddingTop: 14, marginTop: 6 },
+  sealedField: { width: "100%", borderTopWidth: 1, borderColor: "#E2E8F0", paddingTop: 14, marginTop: 6 },
   sealedFieldLabel: { color: "#444", fontSize: 9, fontWeight: "900", letterSpacing: 1, marginBottom: 6 },
   sealedFieldValue: { color: "#888", fontSize: 13, lineHeight: 20 },
 
@@ -464,22 +464,22 @@ const styles = StyleSheet.create({
   memberContribHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
   memberContribAvatar: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, justifyContent: "center", alignItems: "center" },
   memberContribInitial: { fontSize: 16, fontWeight: "900" },
-  memberContribName: { color: "#FFF", fontWeight: "800", fontSize: 14 },
+  memberContribName: { color: "#0F172A", fontWeight: "800", fontSize: 14 },
   memberContribRole: { fontSize: 9, fontWeight: "900", letterSpacing: 1, marginTop: 2 },
   sealedMini: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, justifyContent: "center", alignItems: "center" },
   memberContribPreview: { color: "#444", fontSize: 12, lineHeight: 18 },
   reactionsRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  reactionChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: "#111", borderWidth: 1, borderColor: "#1A1A1A" },
-  reactionChipActive: { borderColor: THEME.accent + "60", backgroundColor: "#0D0A00" },
+  reactionChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: "#F1F5F9", borderWidth: 1, borderColor: "#1A1A1A" },
+  reactionChipActive: { borderColor: THEME.accent + "60", backgroundColor: "#EEF2FF" },
   reactionEmoji: { fontSize: 12 },
   reactionCount: { color: "#666", fontSize: 10, fontWeight: "700" },
-  addReactionBtn: { width: 28, height: 28, borderRadius: 8, backgroundColor: "#0A0A0A", borderWidth: 1, borderColor: "#1A1A1A", justifyContent: "center", alignItems: "center" },
+  addReactionBtn: { width: 28, height: 28, borderRadius: 8, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#1A1A1A", justifyContent: "center", alignItems: "center" },
 
-  pendingCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: THEME.surface, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: "#111", marginBottom: 10 },
+  pendingCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: THEME.surface, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: "#E2E8F0", marginBottom: 10 },
   pendingDot: { width: 10, height: 10, borderRadius: 5 },
   pendingName: { color: "#444", fontWeight: "700", fontSize: 13 },
   pendingRole: { color: "#2A2A2A", fontSize: 9, fontWeight: "900", letterSpacing: 1, marginTop: 2 },
-  pendingBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: "#0A0A0A", borderWidth: 1, borderColor: "#1A1A1A" },
+  pendingBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#1A1A1A" },
   pendingBadgeText: { color: "#2A2A2A", fontSize: 8, fontWeight: "900", letterSpacing: 1 },
 
   // Viewing member
@@ -488,10 +488,10 @@ const styles = StyleSheet.create({
   viewingHeader: { alignItems: "center", backgroundColor: THEME.surface, padding: 24, borderRadius: 20, borderWidth: 1, marginBottom: 20, gap: 10 },
   viewingAvatar: { width: 64, height: 64, borderRadius: 20, justifyContent: "center", alignItems: "center" },
   viewingInitial: { fontSize: 28, fontWeight: "900" },
-  viewingName: { color: "#FFF", fontSize: 20, fontWeight: "900" },
+  viewingName: { color: "#0F172A", fontSize: 20, fontWeight: "900" },
   viewingRoleTag: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 10, borderWidth: 1 },
   viewingRoleText: { fontSize: 10, fontWeight: "900", letterSpacing: 1 },
-  viewingField: { backgroundColor: THEME.surface, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: "#111", marginBottom: 12 },
+  viewingField: { backgroundColor: THEME.surface, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: "#E2E8F0", marginBottom: 12 },
   viewingFieldLabel: { color: "#444", fontSize: 9, fontWeight: "900", letterSpacing: 1, marginBottom: 10 },
   viewingFieldValue: { color: "#AAA", fontSize: 14, lineHeight: 22 },
   allReactionsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },

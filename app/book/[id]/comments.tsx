@@ -1,27 +1,27 @@
 import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState } from "react";
-import { 
-  View, Text, StyleSheet, FlatList, TextInput, 
-  TouchableOpacity, Image, ActivityIndicator, 
+import {
+  View, Text, StyleSheet, FlatList, TextInput,
+  TouchableOpacity, Image, ActivityIndicator,
   KeyboardAvoidingView, Platform, Alert, Modal, Share, Clipboard
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 // Using @ alias for absolute path safety
-import { db, auth } from "@/lib/firebase"; 
-import { 
-  collection, addDoc, query, orderBy, 
-  onSnapshot, serverTimestamp, getDocs, doc, updateDoc, arrayUnion, 
+import { db, auth } from "@/lib/firebase";
+import {
+  collection, addDoc, query, orderBy,
+  onSnapshot, serverTimestamp, getDocs, doc, updateDoc, arrayUnion,
   increment,
   deleteDoc,
   getDoc
 } from "firebase/firestore";
 
 export default function DiscussionComments() {
-  const { id } = useLocalSearchParams(); 
+  const { id } = useLocalSearchParams();
   const router = useRouter();
-  
+
   const [comments, setComments] = useState<any[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
@@ -31,7 +31,7 @@ export default function DiscussionComments() {
   const [currentUsername, setCurrentUsername] = useState("Writha User");
   const [menuVisible, setMenuVisible] = useState(false);
   const [selectedComment, setSelectedComment] = useState<any>(null);
-  const [isReplyMenu, setIsReplyMenu] = useState(false); 
+  const [isReplyMenu, setIsReplyMenu] = useState(false);
   const [parentOfSelected, setParentOfSelected] = useState<string | null>(null);
 
   // --- FETCH CURRENT USER REAL USERNAME ---
@@ -59,12 +59,12 @@ export default function DiscussionComments() {
   // --- FETCH COMMENTS & SUB-COMMENTS ---
   useEffect(() => {
     if (!id) {
-      setLoading(false); 
+      setLoading(false);
       return;
     }
 
     const q = query(collection(db, "feed", id as string, "comments"), orderBy("createdAt", "desc"));
-    
+
     const unsub = onSnapshot(q, async (snap) => {
       if (snap.empty) {
         setComments([]);
@@ -77,7 +77,7 @@ export default function DiscussionComments() {
           const data = d.data();
           const subSnap = await getDocs(query(collection(db, "feed", id as string, "comments", d.id, "replies"), orderBy("createdAt", "asc")));
           const replies = subSnap.docs.map(sd => ({ id: sd.id, ...sd.data() }));
-          
+
           return { id: d.id, ...data, replies };
         }));
 
@@ -112,7 +112,7 @@ export default function DiscussionComments() {
     const payload = {
       text: text.trim(),
       userId: user.uid,
-      userName: finalName, 
+      userName: finalName,
       userImg: user.photoURL || "https://picsum.photos/200",
       createdAt: serverTimestamp()
     };
@@ -122,7 +122,7 @@ export default function DiscussionComments() {
         await addDoc(collection(db, "feed", id as string, "comments", replyTo.id, "replies"), payload);
       } else {
         await addDoc(collection(db, "feed", id as string, "comments"), payload);
-        await updateDoc(doc(db, "feed", id as string), { commentsCount: increment(1) }); 
+        await updateDoc(doc(db, "feed", id as string), { commentsCount: increment(1) });
       }
       setText("");
       setReplyTo(null);
@@ -144,12 +144,12 @@ export default function DiscussionComments() {
 
   const handleDeleteComment = async () => {
     if (!selectedComment) return;
-    
+
     Alert.alert("Delete", "This cannot be undone. Delete anyway?", [
       { text: "Cancel", style: "cancel" },
-      { 
-        text: "Delete", 
-        style: "destructive", 
+      {
+        text: "Delete",
+        style: "destructive",
         onPress: async () => {
           try {
             if (isReplyMenu && parentOfSelected) {
@@ -163,7 +163,7 @@ export default function DiscussionComments() {
           } catch (e) {
             console.error("Delete Error:", e);
           }
-        } 
+        }
       }
     ]);
   };
@@ -184,14 +184,14 @@ export default function DiscussionComments() {
   };
 
   return (
-    <KeyboardAvoidingView 
-      behavior={Platform.OS === "ios" ? "padding" : undefined} 
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={styles.main}
       keyboardVerticalOffset={100}
     >
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={28} color="#FFD700" />
+          <Ionicons name="chevron-back" size={28} color="#4F46E5" />
         </TouchableOpacity>
         <View>
           <Text style={styles.title}>Comments</Text>
@@ -200,9 +200,9 @@ export default function DiscussionComments() {
       </View>
 
       {loading ? (
-        <View style={styles.center}><ActivityIndicator color="#FFD700" size="large" /></View>
+        <View style={styles.center}><ActivityIndicator color="#4F46E5" size="large" /></View>
       ) : (
-        <FlatList 
+        <FlatList
           data={comments}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{padding: 20, paddingBottom: 150}}
@@ -223,27 +223,27 @@ export default function DiscussionComments() {
                         </TouchableOpacity>
                         )}
                     </View>
-                    
+
                     {/* Ellipsis positioned top-right */}
-                    <TouchableOpacity 
-                      onPress={() => { 
-                        setSelectedComment(item); 
+                    <TouchableOpacity
+                      onPress={() => {
+                        setSelectedComment(item);
                         setIsReplyMenu(false);
                         setParentOfSelected(null);
-                        setMenuVisible(true); 
-                      }} 
+                        setMenuVisible(true);
+                      }}
                     >
-                      <Ionicons name="ellipsis-horizontal" size={20} color="#A78BFA" />
+                      <Ionicons name="ellipsis-horizontal" size={20} color="#4F46E5" />
                     </TouchableOpacity>
                   </View>
 
                   <Text style={styles.uText}>{item.text}</Text>
-                  
+
                   <View style={styles.actionRow}>
                     <TouchableOpacity onPress={() => setReplyTo(item)} style={styles.action}>
                       <Text style={styles.actionText}>Reply</Text>
                     </TouchableOpacity>
-                    
+
                     {/* Send Request only for others */}
                     {item.userId !== auth.currentUser?.uid && (
                         <TouchableOpacity style={styles.action}>
@@ -261,18 +261,18 @@ export default function DiscussionComments() {
                   <TouchableOpacity onPress={() => router.push(`/profile/${reply.userId}`)}>
                     <Image source={{uri: reply.userImg}} style={styles.replyPfp} />
                   </TouchableOpacity>
-                  <View style={[styles.bubble, {backgroundColor: '#130B21'}]}>
+                  <View style={[styles.bubble, {backgroundColor: '#FFFFFF'}]}>
                     <View style={styles.bubbleTop}>
                        <Text style={styles.uName}>{reply.userName}</Text>
-                       <TouchableOpacity 
-                        onPress={() => { 
-                          setSelectedComment(reply); 
+                       <TouchableOpacity
+                        onPress={() => {
+                          setSelectedComment(reply);
                           setIsReplyMenu(true);
                           setParentOfSelected(item.id);
-                          setMenuVisible(true); 
+                          setMenuVisible(true);
                         }}
                        >
-                         <Ionicons name="ellipsis-horizontal" size={14} color="#A78BFA" />
+                         <Ionicons name="ellipsis-horizontal" size={14} color="#4F46E5" />
                        </TouchableOpacity>
                     </View>
                     <Text style={styles.uText}>{reply.text}</Text>
@@ -296,16 +296,16 @@ export default function DiscussionComments() {
           <View style={styles.replyingBar}>
             <Text style={styles.replyingText}>Replying to {replyTo.userName}</Text>
             <TouchableOpacity onPress={() => setReplyTo(null)}>
-              <Ionicons name="close-circle" size={18} color="#FFD700" />
+              <Ionicons name="close-circle" size={18} color="#4F46E5" />
             </TouchableOpacity>
           </View>
         )}
         <View style={styles.inputRow}>
-          <TextInput 
-            style={styles.input} 
-            placeholder="Write a thought..." 
-            placeholderTextColor="#6D28D9" 
-            value={text} 
+          <TextInput
+            style={styles.input}
+            placeholder="Write a thought..."
+            placeholderTextColor="#4F46E5"
+            value={text}
             onChangeText={setText}
             multiline
           />
@@ -319,7 +319,7 @@ export default function DiscussionComments() {
         <TouchableOpacity style={styles.modalOverlay} onPress={() => setMenuVisible(false)}>
           <View style={styles.menuContainer}>
             <View style={styles.menuIndicator} />
-            
+
             <TouchableOpacity style={styles.menuItem} onPress={() => handleShare(selectedComment?.text)}>
               <Ionicons name="share-outline" size={20} color="#FFF" />
               <Text style={styles.menuText}>Share Thought</Text>
@@ -337,11 +337,11 @@ export default function DiscussionComments() {
                   <Text style={styles.menuText}>Edit Comment</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity 
-                  style={styles.menuItem} 
-                  onPress={() => { 
-                    handleDeleteComment(); 
-                    setMenuVisible(false); 
+                <TouchableOpacity
+                  style={styles.menuItem}
+                  onPress={() => {
+                    handleDeleteComment();
+                    setMenuVisible(false);
                   }}
                 >
                   <Ionicons name="trash-outline" size={20} color="#EF4444" />
@@ -357,38 +357,38 @@ export default function DiscussionComments() {
 }
 
 const styles = StyleSheet.create({
-  main: { flex: 1, backgroundColor: "#0F071A" },
+  main: { flex: 1, backgroundColor: "#F8FAFC" },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: { marginTop: 50, padding: 20, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#1E1135' },
+  header: { marginTop: 50, padding: 20, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#FFFFFF' },
   backBtn: { marginRight: 15 },
   title: { color: "#FFF", fontSize: 22, fontWeight: "900" },
-  subTitle: { color: '#FFD700', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1 },
+  subTitle: { color: '#4F46E5', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1 },
   commentContainer: { marginBottom: 25 },
   row: { flexDirection: 'row' },
-  pfp: { width: 45, height: 45, borderRadius: 22.5, borderWidth: 1.5, borderColor: '#FFD700' },
-  bubble: { flex: 1, marginLeft: 12, backgroundColor: '#1E1135', padding: 15, borderRadius: 20, borderWidth: 1, borderColor: '#333' },
+  pfp: { width: 45, height: 45, borderRadius: 22.5, borderWidth: 1.5, borderColor: '#4F46E5' },
+  bubble: { flex: 1, marginLeft: 12, backgroundColor: '#FFFFFF', padding: 15, borderRadius: 20, borderWidth: 1, borderColor: '#333' },
   bubbleTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 5 },
   nameRow: { flexDirection: 'row', alignItems: 'center' },
-  uName: { color: '#FFD700', fontWeight: 'bold', fontSize: 13, marginRight: 8 },
-  followBadge: { backgroundColor: '#4C1D95', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  uName: { color: '#4F46E5', fontWeight: 'bold', fontSize: 13, marginRight: 8 },
+  followBadge: { backgroundColor: '#4F46E5', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   followTxt: { color: '#FFF', fontSize: 10, fontWeight: 'bold' },
   uText: { color: '#EEE', fontSize: 14, lineHeight: 20 },
   actionRow: { flexDirection: 'row', marginTop: 12, alignItems: 'center' },
   action: { marginRight: 20 },
-  actionText: { color: '#A78BFA', fontSize: 11, fontWeight: 'bold' },
+  actionText: { color: '#4F46E5', fontSize: 11, fontWeight: 'bold' },
   replyRow: { flexDirection: 'row', marginLeft: 45, marginTop: 10 },
   replyLine: { width: 2, backgroundColor: '#333', marginRight: 10, marginBottom: 15 },
-  replyPfp: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#A78BFA' },
+  replyPfp: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#4F46E5' },
   empty: { alignItems: 'center', marginTop: 100 },
   emptyTxt: { color: '#444', marginTop: 10, fontStyle: 'italic' },
-  inputWrapper: { backgroundColor: '#1E1135', borderTopWidth: 1, borderTopColor: '#4C1D95' },
-  replyingBar: { backgroundColor: '#2D1B4D', padding: 8, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
-  replyingText: { color: '#FFD700', fontSize: 11 },
+  inputWrapper: { backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#4F46E5' },
+  replyingBar: { backgroundColor: '#E2E8F0', padding: 8, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
+  replyingText: { color: '#4F46E5', fontSize: 11 },
   inputRow: { flexDirection: 'row', padding: 15, alignItems: 'center', paddingBottom: Platform.OS === 'ios' ? 40 : 15 },
   input: { flex: 1, color: '#FFF', fontSize: 15, maxHeight: 100 },
-  sendBtn: { backgroundColor: '#FFD700', width: 45, height: 45, borderRadius: 22.5, justifyContent: 'center', alignItems: 'center', marginLeft: 10 },
+  sendBtn: { backgroundColor: '#4F46E5', width: 45, height: 45, borderRadius: 22.5, justifyContent: 'center', alignItems: 'center', marginLeft: 10 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
-  menuContainer: { backgroundColor: '#1E1135', borderTopLeftRadius: 25, borderTopRightRadius: 25, padding: 20, paddingBottom: 40, borderTopWidth: 1, borderTopColor: '#4C1D95' },
+  menuContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 25, borderTopRightRadius: 25, padding: 20, paddingBottom: 40, borderTopWidth: 1, borderTopColor: '#4F46E5' },
   menuIndicator: { width: 40, height: 5, backgroundColor: '#333', borderRadius: 3, alignSelf: 'center', marginBottom: 20 },
   menuItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, borderBottomWidth: 0.5, borderBottomColor: '#333' },
   menuText: { color: '#FFF', marginLeft: 15, fontSize: 16, fontWeight: '500' },

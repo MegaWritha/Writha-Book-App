@@ -7,7 +7,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { FeedbackProvider } from "@/components/FeedbackProvider";
 import { queryClient } from "@/lib/query-client";
-import { ThemeProvider } from "@/contexts/ThemeContext";
+import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth, db } from "@/lib/firebase"; 
 import { doc, getDoc } from "firebase/firestore";
@@ -20,6 +20,33 @@ import {
 } from "@expo-google-fonts/inter";
 
 SplashScreen.preventAutoHideAsync();
+
+function ThemedStack() {
+  const { colors } = useTheme();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.primary,
+        headerTitleStyle: {
+          fontFamily: 'Inter_700Bold',
+          fontSize: 14,
+          ...({ letterSpacing: 2, textTransform: 'uppercase' } as any),
+        },
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen name="login" />
+      <Stack.Screen name="signup" />
+      <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="weave/[id]" options={{ headerShown: true, title: 'THE WEAVE', headerBackTitle: 'Back' }} />
+      <Stack.Screen name="group/[id]" options={{ headerShown: true, title: 'GROUP WEAVES', headerBackTitle: 'Back' }} />
+      <Stack.Screen name="create" options={{ headerShown: true, title: 'DISCUSSION', headerBackTitle: 'Back' }} />
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   const segments = useSegments();
@@ -93,56 +120,7 @@ export default function RootLayout() {
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <ThemeProvider>
-                <Stack 
-                  screenOptions={{ 
-                    headerShown: false,
-                    headerStyle: { backgroundColor: '#000' },
-                    headerTintColor: '#D4AF37', // Writha Gold
-                    headerTitleStyle: {
-                      fontFamily: 'Inter_700Bold',
-                      fontSize: 14, 
-                      ...({
-                      letterSpacing: 2,
-                      textTransform: 'uppercase',
-                      } as any),
-                    },
-                    headerShadowVisible: false,
-                    contentStyle: { backgroundColor: '#FDF8F3' }
-                  }}
-                >
-                  {/* Auth Screens */}
-                  <Stack.Screen name="login" />
-                  <Stack.Screen name="signup" />
-
-                  {/* Main Tab App */}
-                  <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
-                  
-                  {/* Dynamic Feed Content - Headers enabled for these */}
-                  <Stack.Screen 
-                    name="weave/[id]" 
-                    options={{ 
-                      headerShown: true, 
-                      title: 'THE WEAVE',
-                      headerBackTitle: 'Back' 
-                    }} 
-                  />
-                  <Stack.Screen 
-                    name="group/[id]" 
-                    options={{ 
-                      headerShown: true, 
-                      title: 'GROUP WEAVES',
-                      headerBackTitle: 'Back' 
-                    }} 
-                  />
-                  <Stack.Screen 
-                    name="create" 
-                    options={{ 
-                      headerShown: true, 
-                      title: 'DISCUSSION',
-                      headerBackTitle: 'Back' 
-                    }} 
-                  />
-                </Stack>
+                <ThemedStack />
               </ThemeProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useTheme as useAppTheme } from "@/contexts/ThemeContext";
 import {
   THEMES, ReaderTheme, FONTS, FontOption,
   SETTINGS_KEY, DEFAULT_SETTINGS, ReaderSettings, debounce,
@@ -37,11 +38,13 @@ const LINE_SPACING_STEPS = [1.4, 1.6, 1.8, 2.0, 2.2, 2.5];
 const MARGIN_STEPS       = [16, 20, 26, 32, 40];
 
 export function useReaderSettings(): UseReaderSettingsReturn {
+  const { isDark: appIsDark } = useAppTheme();
+  const previousAppTheme = useRef(appIsDark);
   const [loaded,       setLoaded]          = useState(false);
   const [fontSize,     setFontSizeRaw]     = useState(DEFAULT_SETTINGS.fontSize);
   const [lineSpacing,  setLineSpacingRaw]  = useState(DEFAULT_SETTINGS.lineSpacing);
   const [alignment,    setAlignmentRaw]    = useState<"left" | "center" | "justify">(DEFAULT_SETTINGS.alignment);
-  const [theme,        setThemeRaw]        = useState<ReaderTheme>(THEMES[DEFAULT_SETTINGS.themeName]);
+  const [theme,        setThemeRaw]        = useState<ReaderTheme>(THEMES[appIsDark ? "slate" : "paper"]);
   const [fontKey,      setFontKeyRaw]      = useState(DEFAULT_SETTINGS.fontKey);
   const [margins,      setMarginsRaw]      = useState(DEFAULT_SETTINGS.margins);
   const [paragraphGap, setParagraphGapRaw] = useState(DEFAULT_SETTINGS.paragraphGap);
@@ -74,8 +77,12 @@ export function useReaderSettings(): UseReaderSettingsReturn {
             valuesRef.current.alignment = s.alignment;
           }
           if (s.themeName && THEMES[s.themeName]) {
-            setThemeRaw(THEMES[s.themeName]);
-            valuesRef.current.themeName = s.themeName;
+            // Migrate the previous out-of-box reader theme to the app appearance.
+            const savedThemeName = s.themeName === "void"
+              ? (appIsDark ? "slate" : "paper")
+              : s.themeName;
+            setThemeRaw(THEMES[savedThemeName]);
+            valuesRef.current.themeName = savedThemeName;
           }
           if (s.fontKey && FONTS.find((f) => f.key === s.fontKey)) {
             setFontKeyRaw(s.fontKey);
@@ -107,6 +114,14 @@ export function useReaderSettings(): UseReaderSettingsReturn {
     valuesRef.current = { ...valuesRef.current, ...updates };
     debouncedPersist();
   }, [debouncedPersist]);
+
+  useEffect(() => {
+    if (previousAppTheme.current === appIsDark) return;
+    previousAppTheme.current = appIsDark;
+    const nextTheme = THEMES[appIsDark ? "slate" : "paper"];
+    setThemeRaw(nextTheme);
+    persist({ themeName: nextTheme.name });
+  }, [appIsDark, persist]);
 
   // ── SETTERS ───────────────────────────────────────────────────────
   const setFontSize = useCallback((n: number) => {
@@ -172,7 +187,8 @@ export function useReaderSettings(): UseReaderSettingsReturn {
     setFontSizeRaw(DEFAULT_SETTINGS.fontSize);
     setLineSpacingRaw(DEFAULT_SETTINGS.lineSpacing);
     setAlignmentRaw(DEFAULT_SETTINGS.alignment);
-    setThemeRaw(THEMES[DEFAULT_SETTINGS.themeName]);
+    const defaultTheme = THEMES[appIsDark ? "slate" : "paper"];
+    setThemeRaw(defaultTheme);
     setFontKeyRaw(DEFAULT_SETTINGS.fontKey);
     setMarginsRaw(DEFAULT_SETTINGS.margins);
     setParagraphGapRaw(DEFAULT_SETTINGS.paragraphGap);
@@ -180,13 +196,13 @@ export function useReaderSettings(): UseReaderSettingsReturn {
       fontSize:     DEFAULT_SETTINGS.fontSize,
       lineSpacing:  DEFAULT_SETTINGS.lineSpacing,
       alignment:    DEFAULT_SETTINGS.alignment,
-      themeName:    DEFAULT_SETTINGS.themeName,
+      themeName:    defaultTheme.name,
       fontKey:      DEFAULT_SETTINGS.fontKey,
       margins:      DEFAULT_SETTINGS.margins,
       paragraphGap: DEFAULT_SETTINGS.paragraphGap,
     };
     AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(valuesRef.current)).catch(() => {});
-  }, []);
+  }, [appIsDark]);
 
   const currentFont = FONTS.find((f) => f.key === fontKey) || FONTS[0];
 

@@ -30,5 +30,5 @@ export default function GroupTabs({ groupId, groupData, activeTab: ext, setActiv
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#000", minHeight: 600 },
+  container: { flex: 1, backgroundColor: "#FFFFFF", minHeight: 600 },
 });

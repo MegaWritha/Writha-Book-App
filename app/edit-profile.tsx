@@ -94,18 +94,18 @@ export default function EditProfileScreen() {
 
   if (loading) return (
     <View style={styles.loader}>
-      <ActivityIndicator size="large" color="#FFD700" />
+      <ActivityIndicator size="large" color="#4F46E5" />
     </View>
   );
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color="#FFD700" />
+          <Ionicons name="chevron-back" size={24} color="#4F46E5" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit Profile</Text>
         <TouchableOpacity
@@ -114,7 +114,7 @@ export default function EditProfileScreen() {
           disabled={saving}
         >
           {saving
-            ? <ActivityIndicator size="small" color="#0F071A" />
+            ? <ActivityIndicator size="small" color="#F8FAFC" />
             : <Text style={styles.saveBtnText}>Save</Text>
           }
         </TouchableOpacity>
@@ -128,7 +128,7 @@ export default function EditProfileScreen() {
             <Image source={{ uri: coverPic }} style={styles.coverImg} />
           ) : (
             <View style={styles.coverPlaceholder}>
-              <Ionicons name="image-outline" size={32} color="#4C1D95" />
+              <Ionicons name="image-outline" size={32} color="#4F46E5" />
               <Text style={styles.coverPlaceholderText}>Cover Photo</Text>
             </View>
           )}
@@ -168,7 +168,7 @@ export default function EditProfileScreen() {
                 value={firstName}
                 onChangeText={setFirstName}
                 placeholder="First name"
-                placeholderTextColor="#4C1D95"
+                placeholderTextColor="#4F46E5"
                 autoCapitalize="words"
               />
             </View>
@@ -179,7 +179,7 @@ export default function EditProfileScreen() {
                 value={lastName}
                 onChangeText={setLastName}
                 placeholder="Last name"
-                placeholderTextColor="#4C1D95"
+                placeholderTextColor="#4F46E5"
                 autoCapitalize="words"
               />
             </View>
@@ -194,7 +194,7 @@ export default function EditProfileScreen() {
                 value={username}
                 onChangeText={setUsername}
                 placeholder="username"
-                placeholderTextColor="#4C1D95"
+                placeholderTextColor="#4F46E5"
                 autoCapitalize="none"
                 autoCorrect={false}
               />
@@ -208,7 +208,7 @@ export default function EditProfileScreen() {
               value={bio}
               onChangeText={setBio}
               placeholder="Tell the world about yourself..."
-              placeholderTextColor="#4C1D95"
+              placeholderTextColor="#4F46E5"
               multiline
               maxLength={200}
               textAlignVertical="top"
@@ -223,7 +223,7 @@ export default function EditProfileScreen() {
               value={website}
               onChangeText={setWebsite}
               placeholder="https://yourwebsite.com"
-              placeholderTextColor="#4C1D95"
+              placeholderTextColor="#4F46E5"
               autoCapitalize="none"
               keyboardType="url"
             />
@@ -249,37 +249,37 @@ export default function EditProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F071A" },
-  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#0F071A" },
+  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#1E1135", justifyContent: "center", alignItems: "center" },
+  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center" },
   headerTitle: { fontSize: 20, fontWeight: "800", color: "#FFF" },
-  saveBtn: { backgroundColor: "#FFD700", paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
-  saveBtnText: { color: "#0F071A", fontWeight: "800", fontSize: 14 },
-  coverWrap: { marginHorizontal: 20, height: 160, borderRadius: 16, overflow: "hidden", borderWidth: 2, borderColor: "#4C1D95", marginBottom: 0 },
+  saveBtn: { backgroundColor: "#4F46E5", paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
+  saveBtnText: { color: "#F8FAFC", fontWeight: "800", fontSize: 14 },
+  coverWrap: { marginHorizontal: 20, height: 160, borderRadius: 16, overflow: "hidden", borderWidth: 2, borderColor: "#4F46E5", marginBottom: 0 },
   coverImg: { width: "100%", height: "100%" },
-  coverPlaceholder: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#1E1135" },
-  coverPlaceholderText: { color: "#4C1D95", marginTop: 8, fontWeight: "600" },
+  coverPlaceholder: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#FFFFFF" },
+  coverPlaceholderText: { color: "#4F46E5", marginTop: 8, fontWeight: "600" },
   coverEditBtn: { position: "absolute", bottom: 12, right: 12, flexDirection: "row", alignItems: "center", backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, gap: 6 },
   coverEditText: { color: "#FFF", fontSize: 13, fontWeight: "600" },
   avatarSection: { alignItems: "center", marginTop: -40, marginBottom: 20 },
   avatarWrap: { position: "relative" },
-  avatar: { width: 90, height: 90, borderRadius: 45, borderWidth: 4, borderColor: "#0F071A" },
-  avatarPlaceholder: { width: 90, height: 90, borderRadius: 45, backgroundColor: "#4C1D95", justifyContent: "center", alignItems: "center", borderWidth: 4, borderColor: "#0F071A" },
-  avatarLetter: { fontSize: 36, fontWeight: "900", color: "#FFD700" },
-  avatarEditBtn: { position: "absolute", bottom: 2, right: 2, backgroundColor: "#FFD700", padding: 8, borderRadius: 16, borderWidth: 3, borderColor: "#0F071A" },
-  changePhotoText: { color: "#FFD700", fontWeight: "700", marginTop: 10, fontSize: 13 },
+  avatar: { width: 90, height: 90, borderRadius: 45, borderWidth: 4, borderColor: "#F8FAFC" },
+  avatarPlaceholder: { width: 90, height: 90, borderRadius: 45, backgroundColor: "#4F46E5", justifyContent: "center", alignItems: "center", borderWidth: 4, borderColor: "#F8FAFC" },
+  avatarLetter: { fontSize: 36, fontWeight: "900", color: "#4F46E5" },
+  avatarEditBtn: { position: "absolute", bottom: 2, right: 2, backgroundColor: "#4F46E5", padding: 8, borderRadius: 16, borderWidth: 3, borderColor: "#F8FAFC" },
+  changePhotoText: { color: "#4F46E5", fontWeight: "700", marginTop: 10, fontSize: 13 },
   form: { paddingHorizontal: 20 },
   row: { flexDirection: "row" },
   inputGroup: { marginBottom: 20 },
-  label: { color: "#A78BFA", fontSize: 12, fontWeight: "700", letterSpacing: 1, marginBottom: 8, textTransform: "uppercase" },
-  input: { backgroundColor: "#1E1135", color: "#FFF", borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, borderWidth: 1, borderColor: "#2D1B4E" },
-  usernameWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#1E1135", borderRadius: 12, borderWidth: 1, borderColor: "#2D1B4E", paddingLeft: 16 },
-  atSign: { color: "#FFD700", fontWeight: "800", fontSize: 16 },
+  label: { color: "#4F46E5", fontSize: 12, fontWeight: "700", letterSpacing: 1, marginBottom: 8, textTransform: "uppercase" },
+  input: { backgroundColor: "#FFFFFF", color: "#FFF", borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, borderWidth: 1, borderColor: "#E2E8F0" },
+  usernameWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: "#E2E8F0", paddingLeft: 16 },
+  atSign: { color: "#4F46E5", fontWeight: "800", fontSize: 16 },
   usernameInput: { flex: 1, backgroundColor: "transparent", borderWidth: 0, paddingLeft: 4 },
   bioInput: { height: 100, paddingTop: 14 },
-  charCount: { color: "#4C1D95", fontSize: 11, textAlign: "right", marginTop: 6 },
-  readOnlyWrap: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#1E1135", borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: "#2D1B4E" },
-  readOnlyText: { color: "#A78BFA", fontSize: 15 },
-  changeLink: { color: "#FFD700", fontWeight: "700", fontSize: 13 },
+  charCount: { color: "#4F46E5", fontSize: 11, textAlign: "right", marginTop: 6 },
+  readOnlyWrap: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#FFFFFF", borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: "#E2E8F0" },
+  readOnlyText: { color: "#4F46E5", fontSize: 15 },
+  changeLink: { color: "#4F46E5", fontWeight: "700", fontSize: 13 },
 });

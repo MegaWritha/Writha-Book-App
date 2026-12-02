@@ -5,7 +5,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platfo
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
-const T = { bg: "#0F071A", ui: "#1E1135", accent: "#FFD700", text: "#E2E8F0", muted: "#94A3B8" };
+const T = { bg: "#F8FAFC", ui: "#FFFFFF", accent: "#4F46E5", text: "#E2E8F0", muted: "#94A3B8" };
 
 const SECTIONS = [
   { title: "Information We Collect", body: "We collect information you provide directly: name, email address, profile photo, and content you create. We also collect usage data such as pages viewed and features used to improve the app." },
@@ -22,7 +22,7 @@ export default function PrivacyPolicyScreen() {
   const router = useRouter();
   return (
     <View style={s.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={s.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={s.backBtn}>
           <Ionicons name="chevron-back" size={24} color={T.accent} />

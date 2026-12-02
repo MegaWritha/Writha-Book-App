@@ -14,8 +14,8 @@ import {
 } from "firebase/firestore";
 
 const THEME = {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
-  accent: "#FFD700", purple: "#6D28D9", purpleLight: "#A78BFA",
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
+  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
   text: "#E2E8F0", textMuted: "#94A3B8",
   green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
   orange: "#F97316",
@@ -168,7 +168,7 @@ export default function AnnouncementsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* HEADER */}
       <View style={styles.header}>

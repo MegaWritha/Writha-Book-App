@@ -5,9 +5,9 @@ import { Ionicons, Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 const THEME = {
-  bg: "#0F071A",
-  ui: "#1E1135",
-  accent: "#FFD700",
+  bg: "#F8FAFC",
+  ui: "#FFFFFF",
+  accent: "#4F46E5",
   text: "#E2E8F0",
   textMuted: "#94A3B8"
 };

@@ -51,21 +51,21 @@ type GroupType = "reading" | "research" | "discussion" | "study";
 type TabType = "Chats" | "Friends" | "Groups";
 
 const THEME = {
-  bg: "#FDF8F3",
+  bg: "#F8FAFC",
   ui: "#FFFFFF",
-  ui2: "#F5EDE6",
-  ui3: "#E8E0D8",
-  accent: "#997500",
-  accentDim: "rgba(255,215,0,0.12)",
-  purple: "#6D28D9",
+  ui2: "#F1F5F9",
+  ui3: "#E2E8F0",
+  accent: "#4F46E5",
+  accentDim: "rgba(79,70,229,0.12)",
+  purple: "#4F46E5",
   purpleBright: "#8E2DE2",
-  purpleLight: "#6D28D9",
+  purpleLight: "#4F46E5",
   text: "#1A1A1A",
   textMuted: "#6B6B6B",
   online: "#22C55E",
   red: "#EF4444",
   blue: "#38BDF8",
-  border: "#2D1B4D",
+  border: "#E2E8F0",
 };
 
 const GROUP_ICONS: Record<GroupType, any> = {
@@ -113,7 +113,7 @@ const Avatar = ({
 }) => {
   const fallbackUri = `https://ui-avatars.com/api/?name=${encodeURIComponent(
     name || "W"
-  )}&background=2D1B4D&color=FFD700&bold=true&size=128`;
+  )}&background=F1F5F9&color=4F46E5&bold=true&size=128`;
   return (
     <Image
       source={{ uri: uri || fallbackUri }}
@@ -611,7 +611,7 @@ export default function SocialScreen() {
 
   return (
     <View style={s.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <View style={s.glow1} />
@@ -972,7 +972,7 @@ export default function SocialScreen() {
                 onPress={() => setModalVisible(true)}
               >
                 <LinearGradient
-                  colors={["#FFFFFF", "#F5EDE6"]}
+                  colors={["#FFFFFF", "#F1F5F9"]}
                   style={s.createGroupCTAGradient}
                 >
                   <Ionicons

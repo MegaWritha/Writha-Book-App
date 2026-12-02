@@ -31,13 +31,13 @@ import {
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#FDF8F3",
+  bg: "#F8FAFC",
   card: "#FFFFFF",
-  card2: "#F5EDE6",
-  gold: "#FFD700",
-  goldText: "#997500",
-  goldDim: "rgba(255,215,0,0.12)",
-  purple: "#6D28D9",
+  card2: "#F1F5F9",
+  gold: "#4F46E5",
+  goldText: "#4F46E5",
+  goldDim: "rgba(79,70,229,0.12)",
+  purple: "#4F46E5",
   purpleBright: "#8B5CF6",
   text: "#1A1A1A",
   textMuted: "#6B6B6B",
@@ -278,7 +278,7 @@ export default function WalletScreen() {
         {/* BALANCE CARD */}
         <View style={styles.balanceCardOuter}>
           <LinearGradient
-            colors={["#2D1B4D", "#1E1135", "#0F071A"]}
+            colors={["#E2E8F0", "#FFFFFF", "#F8FAFC"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.balanceCard}

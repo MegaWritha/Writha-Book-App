@@ -95,13 +95,13 @@ export default function FollowButton({ targetUserId }: { targetUserId: string })
     >
       <View style={styles.inner}>
         {loading ? (
-          <ActivityIndicator size="small" color={isFollowing ? "#FFD700" : "#0F071A"} />
+          <ActivityIndicator size="small" color={isFollowing ? "#4F46E5" : "#F8FAFC"} />
         ) : (
           <>
             <Ionicons
               name={isFollowing ? "checkmark-circle" : "person-add"}
               size={18}
-              color={isFollowing ? "#FFD700" : "#0F071A"}
+              color={isFollowing ? "#4F46E5" : "#F8FAFC"}
             />
             <Text style={[styles.text, isFollowing ? styles.textActive : styles.textInactive]}>
               {isFollowing ? "Following" : "Follow"}
@@ -128,12 +128,12 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   btnInactive: {
-    backgroundColor: "#FFD700",
+    backgroundColor: "#4F46E5",
   },
   btnActive: {
-    backgroundColor: "#1E1135",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1.5,
-    borderColor: "#FFD700",
+    borderColor: "#4F46E5",
   },
   inner: {
     flexDirection: "row",
@@ -147,9 +147,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   textInactive: {
-    color: "#0F071A",
+    color: "#F8FAFC",
   },
   textActive: {
-    color: "#FFD700",
+    color: "#4F46E5",
   },
 });

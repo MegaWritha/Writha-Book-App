@@ -14,9 +14,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
-  accent: "#FFD700", purple: "#6D28D9", purpleLight: "#A78BFA",
-  text: "#EDE8F5", textMuted: "#7A6E8A", green: "#22C55E",
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
+  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
+  text: "#0F172A", textMuted: "#64748B", green: "#22C55E",
 };
 
 interface Section {
@@ -155,11 +155,11 @@ export default function ChaptersScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* HEADER */}
       <LinearGradient
-        colors={["#1A0B2E", THEME.bg]}
+        colors={["#F1F5F9", THEME.bg]}
         style={[styles.header, { paddingTop: insets.top + 16 }]}
       >
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
@@ -219,7 +219,7 @@ export default function ChaptersScreen() {
                   </View>
                 ) : (
                   <LinearGradient
-                    colors={["#FFD700", "#B8860B"]}
+                    colors={["#4F46E5", "#4338CA"]}
                     style={styles.numCircle}
                   >
                     <Text style={styles.numText}>{idx + 1}</Text>
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   sectionLeft: {},
   numCircle: { width: 40, height: 40, borderRadius: 13, justifyContent: "center", alignItems: "center" },
   numText: { color: "#000", fontWeight: "900", fontSize: 15 },
-  iconCircle: { width: 40, height: 40, borderRadius: 13, backgroundColor: "rgba(255,215,0,0.1)", justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: THEME.accent + "40" },
+  iconCircle: { width: 40, height: 40, borderRadius: 13, backgroundColor: "rgba(79,70,229,0.10)", justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: THEME.accent + "40" },
   sectionCenter: { flex: 1 },
   sectionTypeLabel: { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1.5, marginBottom: 3 },
   sectionTitle: { color: THEME.text, fontSize: 16, fontWeight: "800", lineHeight: 22 },

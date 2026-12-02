@@ -18,20 +18,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg:          "#0F071A",
-  ui:          "#1E1135",
-  ui2:         "#2D1B4D",
-  accent:      "#FFD700",
-  accentDim:   "rgba(255,215,0,0.1)",
-  purple:      "#6D28D9",
-  purpleLight: "#A78BFA",
+  bg:          "#F8FAFC",
+  ui:          "#FFFFFF",
+  ui2:         "#E2E8F0",
+  accent:      "#4F46E5",
+  accentDim:   "rgba(79,70,229,0.10)",
+  purple:      "#4F46E5",
+  purpleLight: "#4F46E5",
   text:        "#E2E8F0",
   textMuted:   "#94A3B8",
   green:       "#22C55E",
   red:         "#EF4444",
   blue:        "#38BDF8",
   cyan:        "#00D1FF",
-  border:      "#2D1B4D",
+  border:      "#E2E8F0",
 };
 
 const formatTime = (ts: any): string => {
@@ -255,7 +255,7 @@ export default function ResearchDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* FLOATING HEADER */}
       <Animated.View style={[

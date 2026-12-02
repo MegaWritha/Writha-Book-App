@@ -16,13 +16,13 @@ import {
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#0F071A",
-  ui: "#1E1135",
-  ui2: "#2D1B4D",
-  accent: "#FFD700",
-  accentDim: "rgba(255,215,0,0.1)",
-  purple: "#6D28D9",
-  purpleLight: "#A78BFA",
+  bg: "#F8FAFC",
+  ui: "#FFFFFF",
+  ui2: "#E2E8F0",
+  accent: "#4F46E5",
+  accentDim: "rgba(79,70,229,0.10)",
+  purple: "#4F46E5",
+  purpleLight: "#4F46E5",
   text: "#E2E8F0",
   textMuted: "#94A3B8",
   green: "#22C55E",
@@ -290,7 +290,7 @@ export default function CheckoutScreen() {
   // ── RENDER ────────────────────────────────────────────────────────────
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* HEADER */}
       <View style={styles.header}>
@@ -311,7 +311,7 @@ export default function CheckoutScreen() {
 
         {/* ITEM PREVIEW CARD */}
         <LinearGradient
-          colors={["#2D1B4D", "#1E1135", "#0F071A"]}
+          colors={["#E2E8F0", "#FFFFFF", "#F8FAFC"]}
           style={styles.previewCard}
         >
           {/* Cover */}

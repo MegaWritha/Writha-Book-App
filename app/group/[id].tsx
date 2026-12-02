@@ -14,9 +14,9 @@ import GroupTabs from "./GroupTabs";
 const { width, height } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#000000", surface: "#0A0A0A", accent: "#D4AF37",
-  purple: "#8E2DE2", text: "#FFFFFF", textMuted: "#555555",
-  border: "#1A1A1A", success: "#22C55E", danger: "#FF3B30",
+  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#4F46E5",
+  purple: "#8E2DE2", text: "#0F172A", textMuted: "#555555",
+  border: "#E2E8F0", success: "#22C55E", danger: "#FF3B30",
 };
 
 const PHASE_META: Record<string, { color: string; icon: string; label: string; desc: string }> = {
@@ -110,7 +110,7 @@ export default function GroupScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Ambient background glow tied to phase color */}
       <Animated.View style={[styles.ambientGlow, {
@@ -231,7 +231,7 @@ export default function GroupScreen() {
                       styles.phaseDot,
                       isDone && { backgroundColor: meta.color },
                       isCurrent && { backgroundColor: meta.color, transform: [{ scale: 1.3 }] },
-                      !isDone && !isCurrent && { backgroundColor: "#111", borderColor: "#222" },
+                      !isDone && !isCurrent && { backgroundColor: "#F1F5F9", borderColor: "#E2E8F0" },
                     ]}>
                       {isDone && <Ionicons name="checkmark" size={8} color="#000" />}
                     </View>
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   loadingScreen: { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center", gap: 16 },
   loadingText: { color: THEME.accent, fontSize: 10, fontWeight: "900", letterSpacing: 3 },
   errorText: { color: THEME.purple, fontSize: 12, fontWeight: "900", letterSpacing: 2 },
-  backBtn: { marginTop: 20, borderWidth: 1, borderColor: "#222", paddingHorizontal: 30, paddingVertical: 12, borderRadius: 12 },
+  backBtn: { marginTop: 20, borderWidth: 1, borderColor: "#E2E8F0", paddingHorizontal: 30, paddingVertical: 12, borderRadius: 12 },
   backBtnText: { color: "#FFF", fontWeight: "900", letterSpacing: 2, fontSize: 11 },
 
   ambientGlow: { position: "absolute", top: -100, alignSelf: "center", width: width * 1.5, height: 400, borderRadius: width, },
@@ -381,8 +381,8 @@ const styles = StyleSheet.create({
   },
   bookSpine: { width: 18, height: "100%" },
   bookFace: {
-    flex: 1, backgroundColor: "#0D0D0D",
-    borderWidth: 1, borderColor: "#222",
+    flex: 1, backgroundColor: "#F8FAFC",
+    borderWidth: 1, borderColor: "#E2E8F0",
     justifyContent: "center", alignItems: "center",
     padding: 10, gap: 8,
   },
@@ -396,11 +396,11 @@ const styles = StyleSheet.create({
   bookTagAuthor: { color: "#555", fontSize: 11 },
 
   badgeRow: { flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "center" },
-  moodBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, backgroundColor: "#0A0A0A" },
+  moodBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, backgroundColor: "#FFFFFF" },
   moodEmoji: { fontSize: 12 },
   moodLabel: { fontSize: 9, fontWeight: "900", letterSpacing: 1 },
-  privacyBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: "#22C55E30", backgroundColor: "#001A0A" },
-  privateBadgeStyle: { backgroundColor: "#0D0020", borderColor: "#8E2DE240" },
+  privacyBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: "#22C55E30", backgroundColor: "#ECFDF5" },
+  privateBadgeStyle: { backgroundColor: "#EEF2FF", borderColor: "#8E2DE240" },
   privacyText: { fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   aiBadge: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: THEME.accent, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 10 },
   aiLabel: { fontSize: 9, fontWeight: "900", color: "#000" },
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   // PROGRESS
   progressSection: { alignItems: "center", marginBottom: 24 },
   progressRingOuter: { width: 100, height: 100, borderRadius: 50, borderWidth: 1, justifyContent: "center", alignItems: "center", marginBottom: 8 },
-  progressRingInner: { width: 82, height: 82, borderRadius: 41, borderWidth: 3, justifyContent: "center", alignItems: "center", backgroundColor: "#050505" },
+  progressRingInner: { width: 82, height: 82, borderRadius: 41, borderWidth: 3, justifyContent: "center", alignItems: "center", backgroundColor: "#FFFFFF" },
   progressPct: { fontSize: 22, fontWeight: "900" },
   progressLabel: { color: "#333", fontSize: 7, fontWeight: "900", letterSpacing: 1 },
   progressSub: { color: "#444", fontSize: 11, fontWeight: "700" },
@@ -418,15 +418,15 @@ const styles = StyleSheet.create({
   phaseStep: { alignItems: "center", gap: 5 },
   phaseDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: "#333", justifyContent: "center", alignItems: "center" },
   phaseStepLabel: { color: "#333", fontSize: 6, fontWeight: "700", letterSpacing: 0.5, textAlign: "center", maxWidth: 44 },
-  phaseConnector: { flex: 1, height: 1, backgroundColor: "#1A1A1A", marginBottom: 12 },
+  phaseConnector: { flex: 1, height: 1, backgroundColor: "#E2E8F0", marginBottom: 12 },
 
   // MEMBER STRIP
   memberStrip: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, marginBottom: 24 },
   memberAvatars: { flexDirection: "row" },
-  memberThumb: { width: 32, height: 32, borderRadius: 10, backgroundColor: "#1A1A1A", borderWidth: 2, borderColor: "#000", justifyContent: "center", alignItems: "center" },
+  memberThumb: { width: 32, height: 32, borderRadius: 10, backgroundColor: "#E2E8F0", borderWidth: 2, borderColor: "#E2E8F0", justifyContent: "center", alignItems: "center" },
   memberThumbText: { color: THEME.accent, fontSize: 12, fontWeight: "900" },
   aiThumb: { backgroundColor: THEME.accent },
-  memberThumbMore: { width: 32, height: 32, borderRadius: 10, backgroundColor: "#111", borderWidth: 2, borderColor: "#000", justifyContent: "center", alignItems: "center" },
+  memberThumbMore: { width: 32, height: 32, borderRadius: 10, backgroundColor: "#F1F5F9", borderWidth: 2, borderColor: "#E2E8F0", justifyContent: "center", alignItems: "center" },
   memberThumbMoreText: { color: "#555", fontSize: 9, fontWeight: "900" },
   memberStripLabel: { color: "#444", fontSize: 12, fontWeight: "700" },
 
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
   quickActions: { flexDirection: "row", gap: 10, marginBottom: 10 },
   primaryAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16 },
   primaryActionText: { color: "#000", fontWeight: "900", fontSize: 12, letterSpacing: 1 },
-  secondaryAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, backgroundColor: "#0A0A0A", borderWidth: 1, borderColor: THEME.accent + "40" },
+  secondaryAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: THEME.accent + "40" },
   secondaryActionText: { color: THEME.accent, fontWeight: "900", fontSize: 12, letterSpacing: 1 },
 
   // TAB BAR

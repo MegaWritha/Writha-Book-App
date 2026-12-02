@@ -11,14 +11,15 @@ import { auth, db } from "@/lib/firebase";
 import { collection, query, onSnapshot, doc, where, getDoc } from "firebase/firestore";
 import FollowButton from "../user/FollowButton";
 import { WeaveCard } from "@/components/WeaveCard";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width } = Dimensions.get("window");
 const TABS = ["Posts", "Discussions", "Books Read"];
 
 const THEME = {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
-  accent: "#FFD700", purple: "#6D28D9", purpleLight: "#A78BFA",
-  text: "#E2E8F0", textMuted: "#94A3B8",
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9",
+  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
+  text: "#0F172A", textMuted: "#64748B",
 };
 
 interface BookItem {
@@ -59,7 +60,7 @@ const BookActionGrid = ({
 // FIX #7: onError fallback works on both iOS and Android (defaultSource is iOS-only)
 const BookCoverImage = ({ uri, title }: { uri: string; title: string }) => {
   const [src, setSrc] = useState(uri);
-  const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(title)}&size=200&background=1E1135&color=FFD700`;
+  const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(title)}&size=200&background=F1F5F9&color=4F46E5`;
   return <Image source={{ uri: src }} style={styles.bookCover} onError={() => setSrc(fallback)} />;
 };
 
@@ -67,6 +68,7 @@ export default function ScholarProfileScreen() {
   const params = useLocalSearchParams();
   const id = (params.id || params.uid) as string;
   const router = useRouter();
+  const { colors, isDark } = useTheme();
 
   // ✅ FIX: Wait for Firebase auth to confirm who is logged in before computing isMe
   const [authReady, setAuthReady] = useState(false);
@@ -226,16 +228,16 @@ export default function ScholarProfileScreen() {
 
   const getAvatar = () =>
     profile?.profilePic || profile?.photoURL || profile?.photo ||
-    `https://ui-avatars.com/api/?name=${encodeURIComponent(getDisplayName())}&background=1E1135&color=FFD700`;
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(getDisplayName())}&background=F1F5F9&color=4F46E5`;
 
   if (profileError) {
     return (
-      <View style={styles.errorScreen}>
+      <View style={[styles.errorScreen, { backgroundColor: colors.background }]}>
         <Ionicons name="person-circle-outline" size={64} color={THEME.purpleLight} />
-        <Text style={styles.errorTitle}>Profile Not Found</Text>
-        <Text style={styles.errorSub}>This scholar may have deleted their account.</Text>
-        <TouchableOpacity style={styles.errorBackBtn} onPress={() => safeBack(router)}>
-          <Text style={styles.errorBackTxt}>← Go Back</Text>
+        <Text style={[styles.errorTitle, { color: colors.text }]}>Profile Not Found</Text>
+        <Text style={[styles.errorSub, { color: colors.textSecondary }]}>This person may have deleted their account.</Text>
+        <TouchableOpacity style={[styles.errorBackBtn, { backgroundColor: colors.surface }]} onPress={() => safeBack(router)}>
+          <Text style={[styles.errorBackTxt, { color: colors.primary }]}>← Go Back</Text>
         </TouchableOpacity>
       </View>
     );
@@ -244,9 +246,9 @@ export default function ScholarProfileScreen() {
   if (loading || !authReady) {
     // ✅ FIX: also wait for auth before rendering — avoids Edit button flash
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color={THEME.accent} />
-        <Text style={{ color: THEME.textMuted, marginTop: 12 }}>Loading profile...</Text>
+      <View style={[styles.loader, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={{ color: colors.textMuted, marginTop: 12 }}>Loading profile...</Text>
       </View>
     );
   }
@@ -257,27 +259,27 @@ export default function ScholarProfileScreen() {
   const weavesCount = profile?.weavesCount ?? allWeaves.length;
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <StatusBar barStyle="light-content" />
+    <ScrollView style={[styles.container, { backgroundColor: colors.background }]} showsVerticalScrollIndicator={false}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       <View style={styles.headerWrapper}>
         <View style={styles.coverFrame}>
           {profile?.coverPic ? (
             <Image source={{ uri: profile.coverPic }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
-            <LinearGradient colors={["#8B5CF6", "#4C1D95", "#0F071A"]} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={isDark ? ["#1F2937", "#111827", colors.background] : ["#DBEAFE", "#E0E7FF", colors.background]} style={StyleSheet.absoluteFill} />
           )}
           <View style={styles.coverOverlay} />
         </View>
 
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
-          <Ionicons name="arrow-back" size={22} color="#FFF" />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.shareBtn}
           onPress={() => Share.share({ message: `Check out ${getDisplayName()} on Writha!` })}
         >
-          <Ionicons name="share-outline" size={22} color="#FFF" />
+          <Ionicons name="share-outline" size={22} color={colors.text} />
         </TouchableOpacity>
 
         <View style={styles.avatarWrap}>
@@ -289,19 +291,19 @@ export default function ScholarProfileScreen() {
         </View>
       </View>
 
-      <View style={styles.identity}>
-        <Text style={styles.name}>{getDisplayName()}</Text>
-        <Text style={styles.username}>@{getUsername()}</Text>
+      <View style={[styles.identity, { backgroundColor: colors.background }]}>
+        <Text style={[styles.name, { color: colors.text }]}>{getDisplayName()}</Text>
+        <Text style={[styles.username, { color: colors.primary }]}>@{getUsername()}</Text>
         {profile?.bio ? (
-          <Text style={styles.bio}>{profile.bio}</Text>
+          <Text style={[styles.bio, { color: colors.textSecondary }]}>{profile.bio}</Text>
         ) : (
-          <Text style={[styles.bio, { fontStyle: "italic", opacity: 0.5 }]}>A silent observer of great works.</Text>
+          <Text style={[styles.bio, { color: colors.textSecondary, fontStyle: "italic", opacity: 0.7 }]}>A quiet reader and writer.</Text>
         )}
         {profile?.genres && profile.genres.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagsRow}>
             {profile.genres.map((g: string) => (
-              <View key={g} style={styles.genreTag}>
-                <Text style={styles.genreTagTxt}>{g}</Text>
+              <View key={g} style={[styles.genreTag, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
+                <Text style={[styles.genreTagTxt, { color: colors.textSecondary }]}>{g}</Text>
               </View>
             ))}
           </ScrollView>
@@ -317,15 +319,15 @@ export default function ScholarProfileScreen() {
           ) : (
             <View style={styles.otherActions}>
               <FollowButton targetUserId={id} />
-              <TouchableOpacity style={styles.msgBtn} onPress={() => router.push(`/chat/${id}` as any)}>
-                <Ionicons name="chatbubble-ellipses" size={18} color="#000" />
+              <TouchableOpacity style={[styles.msgBtn, { backgroundColor: colors.primary }]} onPress={() => router.push(`/chat/${id}` as any)}>
+                <Ionicons name="chatbubble-ellipses" size={18} color={isDark ? "#0B1220" : "#FFFFFF"} />
               </TouchableOpacity>
             </View>
           )}
         </View>
       </View>
 
-      <View style={styles.statsRow}>
+      <View style={[styles.statsRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {[
           { label: "Followers", value: profile?.followersCount || 0 },
           { label: "Following", value: profile?.followingCount || 0 },
@@ -333,16 +335,16 @@ export default function ScholarProfileScreen() {
           { label: "Books", value: libraryBooks.length },
         ].map((s, i) => (
           <View key={s.label} style={[styles.statBox, i < 3 && styles.statBorder]}>
-            <Text style={styles.statValue}>{s.value}</Text>
-            <Text style={styles.statLabel}>{s.label.toUpperCase()}</Text>
+            <Text style={[styles.statValue, { color: colors.text }]}>{s.value}</Text>
+            <Text style={[styles.statLabel, { color: colors.textMuted }]}>{s.label.toUpperCase()}</Text>
           </View>
         ))}
       </View>
 
-      <View style={styles.tabs}>
+      <View style={[styles.tabs, { borderBottomColor: colors.border }]}>
         {TABS.map((tab) => (
-          <TouchableOpacity key={tab} onPress={() => setActiveTab(tab)} style={[styles.tab, activeTab === tab && styles.activeTab]}>
-            <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>{tab}</Text>
+          <TouchableOpacity key={tab} onPress={() => setActiveTab(tab)} style={[styles.tab, activeTab === tab && styles.activeTab, activeTab === tab && { borderBottomColor: colors.primary }]}>
+            <Text style={[styles.tabText, { color: colors.textMuted }, activeTab === tab && { color: colors.primary }]}>{tab}</Text>
             {tab === "Posts" && posts.length > 0 && <View style={styles.tabBadge}><Text style={styles.tabBadgeTxt}>{posts.length}</Text></View>}
             {tab === "Discussions" && discussions.length > 0 && <View style={styles.tabBadge}><Text style={styles.tabBadgeTxt}>{discussions.length}</Text></View>}
           </TouchableOpacity>
@@ -356,8 +358,8 @@ export default function ScholarProfileScreen() {
             ? posts.map((item) => <WeaveCard key={item.id} item={item} onMenuPress={() => handleMoreOptions(item)} />)
             : <View style={styles.emptyState}>
                 <Text style={{ fontSize: 40 }}>✍️</Text>
-                <Text style={styles.emptyTitle}>No Posts Yet</Text>
-                <Text style={styles.emptySub}>{isMe ? "Share your first weave!" : "This scholar hasn't posted yet."}</Text>
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>No Posts Yet</Text>
+                <Text style={[styles.emptySub, { color: colors.textMuted }]}>{isMe ? "Share your first weave!" : "This person hasn't posted yet."}</Text>
               </View>
         )}
 
@@ -366,8 +368,8 @@ export default function ScholarProfileScreen() {
             ? discussions.map((item) => <WeaveCard key={item.id} item={item} onMenuPress={() => handleMoreOptions(item)} />)
             : <View style={styles.emptyState}>
                 <Text style={{ fontSize: 40 }}>💬</Text>
-                <Text style={styles.emptyTitle}>No Discussions Yet</Text>
-                <Text style={styles.emptySub}>{isMe ? "Start an intellectual discussion!" : "No discussions from this scholar."}</Text>
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>No Discussions Yet</Text>
+                <Text style={[styles.emptySub, { color: colors.textMuted }]}>{isMe ? "Start an intellectual discussion!" : "No discussions from this person."}</Text>
               </View>
         )}
 
@@ -381,7 +383,7 @@ export default function ScholarProfileScreen() {
                     <TouchableOpacity style={styles.bookCoverFrame} onPress={() => router.push(`/book/${item.id}` as any)} activeOpacity={0.85}>
                       <BookCoverImage uri={item.cover} title={item.title} />
                     </TouchableOpacity>
-                    <Text style={styles.bookTitle} numberOfLines={2}>{item.title}</Text>
+                    <Text style={[styles.bookTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
                     <BookActionGrid
                       item={item}
                       likedIds={likedIds}
@@ -393,8 +395,8 @@ export default function ScholarProfileScreen() {
             )
             : <View style={styles.emptyState}>
                 <Text style={{ fontSize: 40 }}>📚</Text>
-                <Text style={styles.emptyTitle}>No Books Yet</Text>
-                <Text style={styles.emptySub}>{isMe ? "Like books to add them to your library!" : "No books in this scholar's library."}</Text>
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>No Books Yet</Text>
+                <Text style={[styles.emptySub, { color: colors.textMuted }]}>{isMe ? "Like books to add them to your library!" : "No books in this person's library."}</Text>
               </View>
         )}
       </View>

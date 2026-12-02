@@ -17,13 +17,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const THEME = {
-  bg:          "#0F071A",
-  ui:          "#1E1135",
-  ui2:         "#2D1B4D",
-  accent:      "#FFD700",
-  accentDim:   "rgba(255,215,0,0.08)",
-  purple:      "#6D28D9",
-  purpleLight: "#A78BFA",
+  bg:          "#F8FAFC",
+  ui:          "#FFFFFF",
+  ui2:         "#E2E8F0",
+  accent:      "#4F46E5",
+  accentDim:   "rgba(79,70,229,0.08)",
+  purple:      "#4F46E5",
+  purpleLight: "#4F46E5",
   text:        "#E2E8F0",
   textMuted:   "#94A3B8",
   green:       "#22C55E",
@@ -109,7 +109,7 @@ export default function ChangePasswordScreen() {
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={[styles.container, { paddingTop: insets.top }]}>
 
         {/* HEADER */}
