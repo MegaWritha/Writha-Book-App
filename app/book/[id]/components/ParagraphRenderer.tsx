@@ -45,13 +45,10 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
         <Text style={[s.chapterHeading, {
           color:       theme.accent,
           fontFamily:  fontFamily as any,
-          letterSpacing: p.text.length < 15 ? 8 : p.text.length < 30 ? 5 : 3,
-          fontSize:    fontSize + 2,
-          textShadowColor: theme.accent + "30",
-          textShadowOffset: { width: 0, height: 0 },
-          textShadowRadius: 12,
+          letterSpacing: 0.5,
+          fontSize:    fontSize + 1,
         }]}>
-          {p.text.toUpperCase()}
+          {p.text}
         </Text>
 
         {/* Bottom accent divider */}
@@ -161,8 +158,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
       ]}
       selectable
     >
-      {/* First-line indent using em spaces */}
-      {"    "}{p.text}
+      {p.text}
     </Text>
   );
 }, (prev, next) => {
@@ -186,12 +182,12 @@ export default ParagraphRenderer;
 
 const s = StyleSheet.create({
   // Chapter
-  chapterWrapper:     { marginTop: 40, marginBottom: 8, alignItems: "center", paddingHorizontal: 16 },
-  chapterLineRow:     { flexDirection: "row", alignItems: "center", width: "70%", marginBottom: 20 },
+  chapterWrapper:     { marginTop: 28, marginBottom: 12, alignItems: "center", paddingHorizontal: 16 },
+  chapterLineRow:     { flexDirection: "row", alignItems: "center", width: "58%", marginBottom: 14 },
   chapterLineSide:    { flex: 1, height: 1 },
   chapterDiamond:     { marginHorizontal: 10, fontSize: 10 },
-  chapterHeading:     { fontWeight: "900", textAlign: "center", textTransform: "uppercase" },
-  chapterDividerRow:  { flexDirection: "row", alignItems: "center", marginTop: 16, gap: 6 },
+  chapterHeading:     { fontWeight: "800", textAlign: "center", lineHeight: 30 },
+  chapterDividerRow:  { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 6 },
   chapterDividerLine: { width: 40, height: 2, borderRadius: 1 },
   chapterDividerDot:  { width: 5, height: 5, borderRadius: 3 },
 

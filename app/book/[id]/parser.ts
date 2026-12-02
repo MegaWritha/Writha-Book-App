@@ -1,4 +1,6 @@
-import { Paragraph, ParagraphType } from "./types";
+import { Paragraph } from "./types";
+
+const STRUCTURED_CHAPTER_PREFIX = "\u0000WRITHA_CHAPTER:";
 
 // ── DIALOGUE DETECTION ───────────────────────────────────────────────────
 // Detects lines that are primarily spoken dialogue
@@ -12,34 +14,8 @@ function isDialogue(text: string): boolean {
 }
 
 // ── CHAPTER DETECTION ────────────────────────────────────────────────────
-function isChapterHeading(trimmed: string, words: string[]): boolean {
-  // Explicit chapter keywords
-  if (/^(chapter|prologue|epilogue|part|act|scene|book|volume|section)\s+[\w\d\-]+/i.test(trimmed)) {
-    return true;
-  }
-
-  // ALL CAPS heading (min 2 words to avoid false positives like "I")
-  if (
-    trimmed === trimmed.toUpperCase() &&
-    trimmed.length >= 4 &&
-    trimmed.length <= 80 &&
-    /[A-Z]/.test(trimmed) &&
-    words.length >= 2
-  ) {
-    return true;
-  }
-
-  // Roman numeral chapters: I, II, III, IV etc (standalone)
-  if (/^(I{1,3}|IV|VI{0,3}|IX|X{0,3}|XL|L|XC|C)\b\.?$/.test(trimmed)) {
-    return true;
-  }
-
-  // Numbered chapters: "1.", "Chapter 1", "1 —", "01."
-  if (/^(\d{1,3}\.?\s*[—–]?\s*)$/.test(trimmed)) {
-    return true;
-  }
-
-  return false;
+function isChapterHeading(trimmed: string): boolean {
+  return /^(chapter|prologue|epilogue|part|book|volume)\s+[\w\d\-]+/i.test(trimmed);
 }
 
 // ── SUBHEADING DETECTION ─────────────────────────────────────────────────
@@ -67,63 +43,88 @@ function isSectionBreak(trimmed: string): boolean {
 }
 
 // ── MAIN CLASSIFIER ──────────────────────────────────────────────────────
-export function classifyParagraphs(raw: string): Paragraph[] {
-  // Normalise line endings
+export function classifyParagraphs(raw: string, joinWrappedLines = false): Paragraph[] {
   const normalised = raw
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
-    // Collapse 3+ consecutive blank lines into 2
-    .replace(/\n{3,}/g, "\n\n");
-
-  const lines  = normalised.split("\n");
+    .replace(/\u00a0/g, " ");
+  const lines = normalised.split("\n").map((line) => line.trim());
   const result: Paragraph[] = [];
-  let   idx    = 0;
+  let idx = 0;
+  let bodyLines: string[] = [];
+
+  const flushBody = () => {
+    if (!bodyLines.length) return;
+    const text = bodyLines.reduce((joined, line) => {
+      if (!joined) return line;
+      return /[-\u2010\u00ad]$/.test(joined) && /^[a-z]/.test(line)
+        ? `${joined.slice(0, -1)}${line}`
+        : `${joined} ${line}`;
+    }, "").replace(/\s+/g, " ").trim();
+    if (text) result.push({ type: isDialogue(text) ? "dialogue" : "body", text, index: idx++ });
+    bodyLines = [];
+  };
 
   for (let i = 0; i < lines.length; i++) {
-    const line    = lines[i];
-    const trimmed = line.trim();
-
-    // ── BLANK ──────────────────────────────────────────────────────────
+    const trimmed = lines[i];
     if (!trimmed) {
-      // Only add blank if previous wasn't already blank (deduplicate)
-      if (result.length === 0 || result[result.length - 1].type !== "blank") {
-        result.push({ type: "blank", text: "", index: idx++ });
-      }
+      flushBody();
       continue;
     }
 
-    // ── SECTION BREAK ──────────────────────────────────────────────────
     if (isSectionBreak(trimmed)) {
+      flushBody();
       result.push({ type: "section_break", text: "✦ ✦ ✦", index: idx++ });
       continue;
     }
 
-    const words     = trimmed.split(/\s+/);
-    const prevBlank = i === 0 || lines[i - 1].trim() === "";
-    const nextBlank = i === lines.length - 1 || lines[i + 1].trim() === "";
+    const words = trimmed.split(/\s+/);
+    const prevBlank = i === 0 || !lines[i - 1];
+    const nextBlank = i === lines.length - 1 || !lines[i + 1];
+    const structuredChapter = trimmed.startsWith(STRUCTURED_CHAPTER_PREFIX);
+    const sectionHeading = /^(act|scene|section)\s+[\w\d\-]+/i.test(trimmed);
+    const standaloneChapterNumber =
+      (/^(I{1,3}|IV|VI{0,3}|IX|X{0,3}|XL|L|XC|C)\b\.?$/.test(trimmed) ||
+        /^(\d{1,3}\.?)$/.test(trimmed)) && prevBlank && nextBlank;
+    const allCapsChapter =
+      trimmed === trimmed.toUpperCase() &&
+      /^[A-Z0-9\s'’:-]+$/.test(trimmed) &&
+      trimmed.length <= 56 && words.length >= 2 && words.length <= 7 &&
+      !/^(ACT|SCENE|SECTION)\b/.test(trimmed) &&
+      !/[.!?]$/.test(trimmed) && prevBlank && nextBlank;
 
-    // ── CHAPTER ────────────────────────────────────────────────────────
-    if (isChapterHeading(trimmed, words)) {
-      result.push({ type: "chapter", text: trimmed, index: idx++ });
+    if (structuredChapter || isChapterHeading(trimmed) || standaloneChapterNumber || allCapsChapter) {
+      flushBody();
+      const title = structuredChapter
+        ? trimmed.slice(STRUCTURED_CHAPTER_PREFIX.length).trim()
+        : trimmed;
+      result.push({ type: "chapter", text: title, index: idx++ });
       continue;
     }
 
-    // ── SUB HEADING ────────────────────────────────────────────────────
-    if (isSubHeading(trimmed, words, prevBlank, nextBlank)) {
+    if (sectionHeading) {
+      flushBody();
       result.push({ type: "sub_heading", text: trimmed, index: idx++ });
       continue;
     }
 
-    // ── DIALOGUE ───────────────────────────────────────────────────────
+    if (isSubHeading(trimmed, words, prevBlank, nextBlank)) {
+      flushBody();
+      result.push({ type: "sub_heading", text: trimmed, index: idx++ });
+      continue;
+    }
+
     if (isDialogue(trimmed)) {
+      flushBody();
       result.push({ type: "dialogue", text: trimmed, index: idx++ });
       continue;
     }
 
-    // ── BODY ───────────────────────────────────────────────────────────
-    result.push({ type: "body", text: trimmed, index: idx++ });
+    if (!joinWrappedLines) flushBody();
+    bodyLines.push(trimmed);
   }
 
+  flushBody();
   return result;
 }
 
@@ -146,45 +147,36 @@ export function buildPages(
   margins:    number    = 26,
 ): Paragraph[][] {
   const pages:   Paragraph[][] = [];
-  let   current: Paragraph[]   = [];
-  let   lineCount               = 0;
-
-  // Adjust lines per page based on font size
-  // Bigger font = fewer lines fit on screen
-  const linesPerPage = Math.max(
-    8,
-    Math.round(28 - (fontSize - 16) * 0.8)
-  );
+  let current: Paragraph[] = [];
+  let lineCount = 0;
+  const contentWidth = Math.max(180, 360 - margins * 2);
+  const charactersPerLine = Math.max(18, Math.floor(contentWidth / (fontSize * 0.52)));
+  const linesPerPage = Math.max(10, Math.floor(570 / (fontSize * 1.65)));
 
   for (const p of paragraphs) {
     if (p.type === "blank") continue;
 
-    // Visual weight per paragraph type
-    const weight =
-      p.type === "chapter"       ? 7  :
-      p.type === "sub_heading"   ? 3  :
-      p.type === "section_break" ? 2  :
-      p.type === "dialogue"      ? 1.5 : 2;
+    const textLines = Math.max(1, Math.ceil(p.text.length / charactersPerLine));
+    const weight = p.type === "chapter" ? 4 : p.type === "sub_heading" ? 2 :
+      p.type === "section_break" ? 1.5 : textLines + 0.75;
 
-    // Chapter always starts a fresh page (if we have content)
     if (p.type === "chapter" && current.length > 0) {
       pages.push(current);
       current   = [];
       lineCount = 0;
     }
 
-    current.push(p);
-    lineCount += weight;
-
-    // Only break at body or dialogue — never mid-chapter or mid-heading
-    if (
-      lineCount >= linesPerPage &&
-      (p.type === "body" || p.type === "dialogue")
-    ) {
+    const previousParagraph = current[current.length - 1];
+    const keepHeadingWithFollowingText =
+      previousParagraph?.type === "chapter" || previousParagraph?.type === "sub_heading";
+    if (current.length > 0 && lineCount + weight > linesPerPage && !keepHeadingWithFollowingText) {
       pages.push(current);
-      current   = [];
+      current = [];
       lineCount = 0;
     }
+
+    current.push(p);
+    lineCount += weight;
   }
 
   if (current.length > 0) pages.push(current);
@@ -193,19 +185,21 @@ export function buildPages(
 
 // ── EXTRACT CONTENT ──────────────────────────────────────────────────────
 export function extractContent(data: any): string {
+  const hasChapters = Array.isArray(data.chapters) && data.chapters.length > 0;
+  const fromChapters = () => data.chapters
+    .map((ch: any) => {
+      const title = ch.title ? `${STRUCTURED_CHAPTER_PREFIX}${String(ch.title).trim()}\n` : "";
+      const content = ch.content || ch.text || ch.body || "";
+      return title + content;
+    })
+    .join("\n\n");
+
+  if (data.manuscriptMode === "chapters" && hasChapters) return fromChapters();
   if (typeof data.content === "string" && data.content.trim()) return data.content;
   if (typeof data.text    === "string" && data.text.trim())    return data.text;
   if (typeof data.body    === "string" && data.body.trim())    return data.body;
 
-  if (Array.isArray(data.chapters) && data.chapters.length > 0) {
-    return data.chapters
-      .map((ch: any) => {
-        const title   = ch.title   ? `${ch.title}\n\n`   : "";
-        const content = ch.content || ch.text || ch.body || "";
-        return title + content;
-      })
-      .join("\n\n\n");
-  }
+  if (hasChapters) return fromChapters();
 
   return "";
 }

@@ -67,7 +67,8 @@ export function useReaderBook(
         return;
       }
 
-      const classified = classifyParagraphs(content);
+      const joinWrappedLines = Boolean(data.fileName) || data.manuscriptProcessingStatus === "ready";
+      const classified = classifyParagraphs(content, joinWrappedLines);
       const stripped   = stripLeadingBlanks(classified);
       const builtPages = buildPages(stripped, fontSize, margins);
       const chapters   = buildChapterMap(builtPages);

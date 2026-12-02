@@ -122,12 +122,12 @@ export interface ReaderSettings {
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   fontSize:     18,
-  lineSpacing:  1.8,
-  alignment:    "justify",
+  lineSpacing:  1.65,
+  alignment:    "left",
     themeName:    "paper",
   fontKey:      "default",
   margins:      26,
-  paragraphGap: 20,
+  paragraphGap: 16,
 };
 
 // ── READING STATS ────────────────────────────────────────────────────────

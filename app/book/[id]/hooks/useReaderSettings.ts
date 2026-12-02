@@ -34,7 +34,7 @@ export interface UseReaderSettingsReturn {
   resetToDefaults:  () => void;
 }
 
-const LINE_SPACING_STEPS = [1.4, 1.6, 1.8, 2.0, 2.2, 2.5];
+const LINE_SPACING_STEPS = [1.4, 1.6, 1.65, 1.8, 2.0, 2.2, 2.5];
 const MARGIN_STEPS       = [16, 20, 26, 32, 40];
 
 export function useReaderSettings(): UseReaderSettingsReturn {
@@ -69,12 +69,14 @@ export function useReaderSettings(): UseReaderSettingsReturn {
             valuesRef.current.fontSize = s.fontSize;
           }
           if (s.lineSpacing && s.lineSpacing >= 1.0 && s.lineSpacing <= 3.0) {
-            setLineSpacingRaw(s.lineSpacing);
-            valuesRef.current.lineSpacing = s.lineSpacing;
+            const lineSpacing = s.lineSpacing === 1.8 ? DEFAULT_SETTINGS.lineSpacing : s.lineSpacing;
+            setLineSpacingRaw(lineSpacing);
+            valuesRef.current.lineSpacing = lineSpacing;
           }
           if (s.alignment && ["left", "center", "justify"].includes(s.alignment)) {
-            setAlignmentRaw(s.alignment as any);
-            valuesRef.current.alignment = s.alignment;
+            const alignment = s.alignment === "justify" ? "left" : s.alignment;
+            setAlignmentRaw(alignment as any);
+            valuesRef.current.alignment = alignment;
           }
           if (s.themeName && THEMES[s.themeName]) {
             // Migrate the previous out-of-box reader theme to the app appearance.
@@ -93,8 +95,9 @@ export function useReaderSettings(): UseReaderSettingsReturn {
             valuesRef.current.margins = s.margins;
           }
           if (s.paragraphGap && s.paragraphGap >= 8 && s.paragraphGap <= 40) {
-            setParagraphGapRaw(s.paragraphGap);
-            valuesRef.current.paragraphGap = s.paragraphGap;
+            const paragraphGap = s.paragraphGap === 20 ? DEFAULT_SETTINGS.paragraphGap : s.paragraphGap;
+            setParagraphGapRaw(paragraphGap);
+            valuesRef.current.paragraphGap = paragraphGap;
           }
         } catch {}
       })

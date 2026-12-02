@@ -9,8 +9,8 @@ import { ReaderTheme, FONTS, FontOption } from "../types";
 const { width } = Dimensions.get("window");
 
 const MARGIN_OPTIONS     = [16, 20, 26, 32, 40];
-const PARA_GAP_OPTIONS   = [10, 14, 18, 22, 28];
-const SPACING_OPTIONS    = [1.4, 1.6, 1.8, 2.0, 2.2, 2.5];
+const PARA_GAP_OPTIONS   = [10, 14, 16, 18, 22, 28];
+const SPACING_OPTIONS    = [1.4, 1.6, 1.65, 1.8, 2.0, 2.2, 2.5];
 
 interface Props {
   visible:      boolean;
@@ -45,6 +45,7 @@ export default function FontPanel({
   const [activeSection, setActiveSection] = useState<"font" | "spacing" | "layout">("font");
 
   const T = theme;
+  const accentText = T.isDark ? "#11091A" : "#FFFFFF";
 
   const sectionTabs = [
     { key: "font",    label: "Font",    icon: "format-font" },
@@ -78,9 +79,9 @@ export default function FontPanel({
                 <MaterialCommunityIcons
                   name={tab.icon as any}
                   size={16}
-                  color={activeSection === tab.key ? "#000" : T.uiText}
+                  color={activeSection === tab.key ? accentText : T.uiText}
                 />
-                <Text style={[s.sectionTabTxt, { color: activeSection === tab.key ? "#000" : T.uiText }]}>
+                <Text style={[s.sectionTabTxt, { color: activeSection === tab.key ? accentText : T.uiText }]}>
                   {tab.label}
                 </Text>
               </TouchableOpacity>
@@ -107,13 +108,13 @@ export default function FontPanel({
                         onPress={() => setFontKey(f.key)}
                       >
                         <Text style={[s.fontPillName, {
-                          color:      active ? "#000" : T.text,
+                          color:      active ? accentText : T.text,
                           fontFamily: f.family as any,
                         }]}>
                           {f.label}
                         </Text>
                         <Text style={[s.fontPillSample, {
-                          color:      active ? "#00000070" : T.text + "55",
+                          color:      active ? accentText + "B3" : T.text + "55",
                           fontFamily: f.family as any,
                         }]}>
                           Aa Bb Cc
@@ -145,7 +146,7 @@ export default function FontPanel({
                           }]}
                           onPress={() => setFontSize(n)}
                         >
-                          <Text style={[s.sizePillTxt, { color: fontSize === n ? "#000" : T.text }]}>
+                          <Text style={[s.sizePillTxt, { color: fontSize === n ? accentText : T.text }]}>
                             {n}
                           </Text>
                         </TouchableOpacity>
@@ -178,7 +179,7 @@ export default function FontPanel({
                       }]}
                       onPress={() => setLineSpacing(n)}
                     >
-                      <Text style={[s.pillTxt, { color: lineSpacing === n ? "#000" : T.text }]}>
+                      <Text style={[s.pillTxt, { color: lineSpacing === n ? accentText : T.text }]}>
                         {n}×
                       </Text>
                     </TouchableOpacity>
@@ -197,7 +198,7 @@ export default function FontPanel({
                       }]}
                       onPress={() => setParagraphGap(n)}
                     >
-                      <Text style={[s.pillTxt, { color: paragraphGap === n ? "#000" : T.text }]}>
+                      <Text style={[s.pillTxt, { color: paragraphGap === n ? accentText : T.text }]}>
                         {n}px
                       </Text>
                     </TouchableOpacity>
@@ -207,7 +208,7 @@ export default function FontPanel({
                 {/* Alignment */}
                 <Text style={[s.label, { color: T.uiText }]}>TEXT ALIGNMENT</Text>
                 <View style={s.pillRow}>
-                  {(["left", "center", "justify"] as const).map((a) => (
+                  {(["left", "center"] as const).map((a) => (
                     <TouchableOpacity
                       key={a}
                       style={[s.pill, {
@@ -222,9 +223,9 @@ export default function FontPanel({
                       <MaterialCommunityIcons
                         name={`format-align-${a}` as any}
                         size={14}
-                        color={alignment === a ? "#000" : T.text}
+                        color={alignment === a ? accentText : T.text}
                       />
-                      <Text style={[s.pillTxt, { color: alignment === a ? "#000" : T.text }]}>
+                      <Text style={[s.pillTxt, { color: alignment === a ? accentText : T.text }]}>
                         {a.charAt(0).toUpperCase() + a.slice(1)}
                       </Text>
                     </TouchableOpacity>
@@ -248,7 +249,7 @@ export default function FontPanel({
                       }]}
                       onPress={() => setMargins(n)}
                     >
-                      <Text style={[s.pillTxt, { color: margins === n ? "#000" : T.text }]}>
+                      <Text style={[s.pillTxt, { color: margins === n ? accentText : T.text }]}>
                         {n === 16 ? "Narrow" : n === 20 ? "Small" : n === 26 ? "Normal" : n === 32 ? "Wide" : "Max"}
                       </Text>
                     </TouchableOpacity>
@@ -268,13 +269,13 @@ export default function FontPanel({
                 textAlign:   alignment,
                 paddingHorizontal: margins / 2,
               }}>
-                {"    "}The rain had been falling since morning, soft and relentless, the kind that seeps into old books and makes the ink run like memories. She turned the page without looking up.
+                The rain had been falling since morning, soft and relentless, the kind that seeps into old books and makes the ink run like memories. She turned the page without looking up.
               </Text>
             </View>
           </ScrollView>
 
           <TouchableOpacity style={[s.done, { backgroundColor: T.accent }]} onPress={onClose}>
-            <Text style={s.doneTxt}>DONE</Text>
+            <Text style={[s.doneTxt, { color: accentText }]}>DONE</Text>
           </TouchableOpacity>
         </Pressable>
       </Pressable>

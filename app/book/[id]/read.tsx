@@ -63,6 +63,7 @@ export default function ReaderScreen() {
   const hasRecordedView = useRef(false);
 
   const T = settings.theme;
+  const accentText = T.isDark ? "#11091A" : "#FFFFFF";
   const pageStartIndices = useMemo(
     () => new Set(pages.map((page) => page[0]?.index).filter((index): index is number => index != null)),
     [pages],
@@ -195,7 +196,7 @@ export default function ReaderScreen() {
         )}
 
         {/* Content */}
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, width: "100%", maxWidth: 680, alignSelf: "center" }}>
           {item.map((p, i) => renderParagraph(p, `pg${index}-p${i}`, index))}
         </View>
 
@@ -249,7 +250,7 @@ export default function ReaderScreen() {
           style={[s.errorBtn, { backgroundColor: T.accent }]}
           onPress={() => safeBack(router)}
         >
-          <Text style={s.errorBtnTxt}>GO BACK</Text>
+          <Text style={[s.errorBtnTxt, { color: accentText }]}>GO BACK</Text>
         </TouchableOpacity>
       </View>
     );
@@ -337,7 +338,7 @@ export default function ReaderScreen() {
               setShowResumeBar(false);
             }}
           >
-            <Text style={s.resumeBtnTxt}>RESUME</Text>
+            <Text style={[s.resumeBtnTxt, { color: accentText }]}>RESUME</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setShowResumeBar(false)}>
             <Ionicons name="close" size={16} color={T.uiText} />
@@ -544,7 +545,7 @@ export default function ReaderScreen() {
             />
             {bm.bookmarks.length > 0 && (
               <View style={[s.tabBadge, { backgroundColor: T.accent }]}>
-                <Text style={s.tabBadgeTxt}>{bm.bookmarks.length}</Text>
+                <Text style={[s.tabBadgeTxt, { color: accentText }]}>{bm.bookmarks.length}</Text>
               </View>
             )}
             <Text style={[s.tabLabel, { color: T.uiText }]}>SAVED</Text>
@@ -576,7 +577,7 @@ export default function ReaderScreen() {
             borderColor:     T.accent + "25",
             backgroundColor: T.bg,
           }]}>
-            {(["left", "center", "justify"] as const).map((a) => (
+            {(["left", "center"] as const).map((a) => (
               <TouchableOpacity
                 key={a}
                 onPress={() => settings.setAlignment(a)}
@@ -640,9 +641,9 @@ export default function ReaderScreen() {
             <MaterialCommunityIcons
               name="fountain-pen-tip"
               size={16}
-              color="#000"
+              color={accentText}
             />
-            <Text style={s.weaveBtnTxt}>WEAVE</Text>
+            <Text style={[s.weaveBtnTxt, { color: accentText }]}>WEAVE</Text>
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -685,7 +686,7 @@ export default function ReaderScreen() {
                         backgroundColor: isCurrent ? T.accent : T.bg,
                       }]}>
                         <Text style={[s.chapterNumTxt, {
-                          color: isCurrent ? "#000" : T.uiText,
+                          color: isCurrent ? accentText : T.uiText,
                         }]}>
                           {i + 1}
                         </Text>
@@ -798,7 +799,7 @@ const s = StyleSheet.create({
   resumeBtnTxt:     { color: "#000", fontWeight: "900", fontSize: 10, letterSpacing: 1 },
 
   // Scroll content
-  scrollContent:    {},
+  scrollContent:    { width: "100%", maxWidth: 680, alignSelf: "center" },
   bookHeader:       { alignItems: "center", paddingTop: 20, paddingBottom: 32 },
   heroCover:        { width: 150, height: 220, borderRadius: 16, marginBottom: 20, borderWidth: 1, borderColor: "rgba(79,70,229,0.20)" },
   placeholderCover: { width: 150, height: 220, borderRadius: 16, marginBottom: 20, justifyContent: "center", alignItems: "center" },
