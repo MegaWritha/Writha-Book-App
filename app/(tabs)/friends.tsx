@@ -312,7 +312,7 @@ export default function SocialScreen() {
   // ── RENDER: CHAT CARD ────────────────────────────────────────────
   const renderChatCard = ({ item }: { item: any }) => {
     const otherId = item.participants?.find((p: string) => p !== userId);
-    const user = chatUserData[otherId && chatUserData[otherId]] || {};
+    const user = otherId ? chatUserData[otherId] || {} : {};
     const unread = item.unreadCount?.[userId!] || 0;
 
     return (

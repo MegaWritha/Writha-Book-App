@@ -112,6 +112,7 @@ export default function ChatScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [showStarredModal, setShowStarredModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [selectedMsg, setSelectedMsg] = useState<Message | null>(null);
@@ -390,16 +391,7 @@ export default function ChatScreen() {
   };
 
   // ── SETTINGS ──────────────────────────────────────────────────────────────
-  const openSettings = () => {
-    Alert.alert("Chat Settings", "", [
-      { text: "⭐ Starred Messages", onPress: () => setShowStarredModal(true) },
-      {
-        text: chatSettings?.disappearingMode ? "🔥 Disable Disappearing" : "🔥 Enable Disappearing Messages",
-        onPress: () => updateDoc(doc(db, "chats", chatId), { disappearingMode: !chatSettings?.disappearingMode }),
-      },
-      { text: "Cancel", style: "cancel" },
-    ]);
-  };
+  const openSettings = () => setShowSettingsModal(true);
 
   // ── EARLY RETURNS ─────────────────────────────────────────────────────────
   if (!currentUser) return (
@@ -491,6 +483,42 @@ export default function ChatScreen() {
         </View>
       )}
 
+      <Modal visible={showSettingsModal} transparent animationType="fade" onRequestClose={() => setShowSettingsModal(false)}>
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity style={StyleSheet.absoluteFillObject} activeOpacity={1} onPress={() => setShowSettingsModal(false)} />
+          <View style={styles.settingsModal}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Chat Settings</Text>
+              <TouchableOpacity onPress={() => setShowSettingsModal(false)}>
+                <Ionicons name="close" size={24} color={THEME.text} />
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity style={styles.settingsOption} onPress={() => { setShowSettingsModal(false); setShowStarredModal(true); }}>
+              <Ionicons name="star-outline" size={20} color={THEME.accent} />
+              <View>
+                <Text style={styles.settingsOptionText}>Starred Messages</Text>
+                <Text style={styles.settingsOptionHint}>View messages you have starred</Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.settingsOption}
+              onPress={() => {
+                setShowSettingsModal(false);
+                updateDoc(doc(db, "chats", chatId), { disappearingMode: !chatSettings?.disappearingMode })
+                  .catch((e) => { console.error(e); Alert.alert("Error", "Could not update chat settings."); });
+              }}
+            >
+              <Ionicons name="flame-outline" size={20} color={THEME.accent} />
+              <View>
+                <Text style={styles.settingsOptionText}>
+                  {chatSettings?.disappearingMode ? "Disable disappearing messages" : "Enable disappearing messages"}
+                </Text>
+                <Text style={styles.settingsOptionHint}>Messages disappear after 24 hours</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
       {/* ── MESSAGES ── */}
       <FlatList
         data={filteredMessages}
@@ -788,6 +816,10 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
 
   // Action modal
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", alignItems: "center" },
+  settingsModal: { width: "88%", maxWidth: 420, backgroundColor: THEME.ui, borderRadius: 20, padding: 20 },
+  settingsOption: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderTopWidth: 1, borderTopColor: THEME.ui2 },
+  settingsOptionText: { color: THEME.text, fontWeight: "600", fontSize: 15 },
+  settingsOptionHint: { color: THEME.textMuted, fontSize: 12, marginTop: 3 },
   actionModal: { backgroundColor: THEME.ui, borderRadius: 20, width: "85%", padding: 16, borderWidth: 1, borderColor: THEME.ui2 },
   emojiReactRow: { flexDirection: "row", justifyContent: "space-around", paddingVertical: 12 },
   reactEmoji: { fontSize: 26 },
