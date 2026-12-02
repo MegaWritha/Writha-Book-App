@@ -1,23 +1,19 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   StatusBar, ActivityIndicator, Platform, Alert, ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { db } from "@/lib/firebase";
 import {
   collection, query, onSnapshot, where,
   updateDoc, deleteDoc, doc, serverTimestamp,
 } from "firebase/firestore";
 
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
-  text: "#E2E8F0", textMuted: "#94A3B8",
-  green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
-};
 
 const showAlert = (
   title: string,
@@ -55,6 +51,9 @@ const TYPE_FILTERS: { key: ReportType; label: string; icon: string }[] = [
 ];
 
 export default function ReportsScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
 
   const [loading,      setLoading]      = useState(true);
@@ -246,7 +245,7 @@ export default function ReportsScreen() {
               style={styles.resolveBtn}
               onPress={() => handleResolve(item)}
             >
-              <Ionicons name="shield-checkmark" size={16} color="#000" />
+              <Ionicons name="shield-checkmark" size={16} color={THEME.accentText} />
               <Text style={styles.resolveTxt}>Resolve & Remove</Text>
             </TouchableOpacity>
           </View>
@@ -275,7 +274,7 @@ export default function ReportsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* HEADER */}
       <View style={styles.header}>
@@ -301,7 +300,7 @@ export default function ReportsScreen() {
             }]}
             onPress={() => setStatusFilter(tab.key)}
           >
-            <Text style={[styles.statusTabTxt, statusFilter === tab.key && { color: "#000" }]}>
+            <Text style={[styles.statusTabTxt, statusFilter === tab.key && { color: THEME.accentText }]}>
               {tab.label}
               {tab.key === "pending" && counts.pending > 0 ? ` (${counts.pending})` : ""}
             </Text>
@@ -326,7 +325,7 @@ export default function ReportsScreen() {
               size={12}
               color={typeFilter === f.key ? "#000" : THEME.textMuted}
             />
-            <Text style={[styles.typePillTxt, typeFilter === f.key && { color: "#000" }]}>
+            <Text style={[styles.typePillTxt, typeFilter === f.key && { color: THEME.accentText }]}>
               {f.label}
             </Text>
           </TouchableOpacity>
@@ -358,7 +357,7 @@ export default function ReportsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:       { flex: 1, backgroundColor: THEME.bg },
   header:          { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: THEME.ui2, gap: 12 },
   backBtn:         { width: 40, height: 40, borderRadius: 12, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center" },
@@ -388,7 +387,7 @@ const styles = StyleSheet.create({
   dismissBtn:      { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 11, borderRadius: 12, borderWidth: 1, borderColor: THEME.ui2 },
   dismissTxt:      { color: THEME.textMuted, fontWeight: "800", fontSize: 12 },
   resolveBtn:      { flex: 2, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 11, borderRadius: 12, backgroundColor: THEME.red },
-  resolveTxt:      { color: "#000", fontWeight: "900", fontSize: 12 },
+  resolveTxt:      { color: THEME.accentText, fontWeight: "900", fontSize: 12 },
   resolvedBadge:   { flexDirection: "row", alignItems: "center", gap: 6, padding: 10, borderRadius: 10 },
   resolvedTxt:     { fontSize: 12, fontWeight: "700" },
   empty:           { flex: 1, justifyContent: "center", alignItems: "center", gap: 12, marginTop: 80 },

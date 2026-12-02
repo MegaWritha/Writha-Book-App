@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
   StatusBar, ActivityIndicator, Alert, KeyboardAvoidingView,
@@ -15,22 +15,14 @@ import {
   sendPasswordResetEmail,
 } from "firebase/auth";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
-const THEME = {
-  bg:          "#F8FAFC",
-  ui:          "#FFFFFF",
-  ui2:         "#E2E8F0",
-  accent:      "#4F46E5",
-  accentDim:   "rgba(79,70,229,0.08)",
-  purple:      "#4F46E5",
-  purpleLight: "#4F46E5",
-  text:        "#E2E8F0",
-  textMuted:   "#94A3B8",
-  green:       "#22C55E",
-  red:         "#EF4444",
-};
 
 export default function ChangePasswordScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const user = auth.currentUser;
@@ -109,7 +101,7 @@ export default function ChangePasswordScreen() {
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
       <View style={[styles.container, { paddingTop: insets.top }]}>
 
         {/* HEADER */}
@@ -259,10 +251,10 @@ export default function ChangePasswordScreen() {
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color="#000" />
+              <ActivityIndicator color={THEME.accentText} />
             ) : (
               <>
-                <Ionicons name="lock-closed" size={18} color="#000" />
+                <Ionicons name="lock-closed" size={18} color={THEME.accentText} />
                 <Text style={styles.submitBtnTxt}>UPDATE PASSWORD</Text>
               </>
             )}
@@ -300,7 +292,7 @@ export default function ChangePasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:     { flex: 1, backgroundColor: THEME.bg },
   scroll:        { padding: 20, paddingBottom: 60 },
   header:        { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: THEME.ui2 },
@@ -320,7 +312,7 @@ const styles = StyleSheet.create({
   ruleTxt:       { color: THEME.textMuted, fontSize: 12 },
   matchTxt:      { fontSize: 12, fontWeight: "700", marginTop: 8 },
   submitBtn:     { backgroundColor: THEME.accent, borderRadius: 16, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 32 },
-  submitBtnTxt:  { color: "#000", fontWeight: "900", fontSize: 14, letterSpacing: 1 },
+  submitBtnTxt:  { color: THEME.accentText, fontWeight: "900", fontSize: 14, letterSpacing: 1 },
   forgotBtn:     { alignItems: "center", marginTop: 20 },
   forgotBtnTxt:  { color: THEME.purpleLight, fontSize: 13, fontWeight: "700" },
 });

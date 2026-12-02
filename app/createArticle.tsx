@@ -28,25 +28,10 @@ import {
 } from "firebase/firestore";
 import * as ImagePicker from "expo-image-picker";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
-
-const THEME = {
-  bg:          "#F8FAFC",
-  ui:          "#FFFFFF",
-  ui2:         "#E2E8F0",
-  ui3:         "#3D2660",
-  accent:      "#4F46E5",
-  accentDim:   "rgba(79,70,229,0.10)",
-  purple:      "#4F46E5",
-  purpleLight: "#4F46E5",
-  text:        "#E2E8F0",
-  textMuted:   "#94A3B8",
-  green:       "#22C55E",
-  red:         "#EF4444",
-  blue:        "#38BDF8",
-  orange:      "#F97316",
-};
 
 const CATEGORIES = [
   "Literature", "Philosophy", "Science", "Technology",
@@ -91,6 +76,9 @@ const LinearGradientPlaceholder = () => (
 );
 
 export default function CreateArticleScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const router       = useRouter();
   const user         = auth.currentUser;
   const bodyInputRef = useRef<TextInput>(null);
@@ -400,7 +388,7 @@ export default function CreateArticleScreen() {
             disabled={publishing}
           >
             {publishing
-              ? <ActivityIndicator size="small" color="#000" />
+              ? <ActivityIndicator size="small" color={THEME.accentText} />
               : <Text style={styles.publishBtnTxt}>Submit</Text>
             }
           </TouchableOpacity>
@@ -433,7 +421,7 @@ export default function CreateArticleScreen() {
             <Ionicons
               name={tab.icon as any}
               size={16}
-              color={activeSection === tab.key ? "#000" : THEME.textMuted}
+              color={activeSection === tab.key ? THEME.accentText : THEME.textMuted}
             />
             <Text style={[
               styles.sectionTabTxt,
@@ -619,7 +607,7 @@ export default function CreateArticleScreen() {
                 returnKeyType="done"
               />
               <TouchableOpacity style={styles.tagAddBtn} onPress={addTag}>
-                <Ionicons name="add" size={20} color="#000" />
+                <Ionicons name="add" size={20} color={THEME.accentText} />
               </TouchableOpacity>
             </View>
             {tags.length > 0 && (
@@ -855,10 +843,10 @@ export default function CreateArticleScreen() {
           disabled={publishing}
         >
           {publishing ? (
-            <ActivityIndicator color="#000" size="small" />
+            <ActivityIndicator color={THEME.accentText} size="small" />
           ) : (
             <>
-              <Ionicons name="rocket-outline" size={18} color="#000" />
+              <Ionicons name="rocket-outline" size={18} color={THEME.accentText} />
               <Text style={styles.bottomPublishBtnTxt}>SUBMIT FOR REVIEW</Text>
             </>
           )}
@@ -868,7 +856,7 @@ export default function CreateArticleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:             { flex: 1, backgroundColor: THEME.bg },
   header:                { paddingTop: Platform.OS === "ios" ? 56 : 40, paddingHorizontal: 16, paddingBottom: 12, flexDirection: "row", alignItems: "center", backgroundColor: THEME.ui, borderBottomWidth: 1, borderBottomColor: THEME.ui2 },
   backBtn:               { padding: 4 },
@@ -879,14 +867,14 @@ const styles = StyleSheet.create({
   draftBtn:              { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: THEME.ui2 },
   draftBtnTxt:           { color: THEME.purpleLight, fontWeight: "700", fontSize: 13 },
   publishBtn:            { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.accent },
-  publishBtnTxt:         { color: "#000", fontWeight: "900", fontSize: 13 },
+  publishBtnTxt:         { color: THEME.accentText, fontWeight: "900", fontSize: 13 },
   uploadBanner:          { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: THEME.ui2, paddingHorizontal: 16, paddingVertical: 10 },
   uploadBannerTxt:       { color: THEME.text, fontSize: 13 },
   sectionTabs:           { flexDirection: "row", backgroundColor: THEME.ui, borderBottomWidth: 1, borderBottomColor: THEME.ui2 },
   sectionTab:            { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 12, gap: 6, position: "relative" },
   sectionTabActive:      { backgroundColor: THEME.accent },
   sectionTabTxt:         { color: THEME.textMuted, fontWeight: "700", fontSize: 12 },
-  sectionTabTxtActive:   { color: "#000" },
+  sectionTabTxtActive:   { color: THEME.accentText },
   tabAlert:              { position: "absolute", top: 8, right: 18, width: 7, height: 7, borderRadius: 4, backgroundColor: THEME.red },
   writeSection:          { padding: 16 },
   coverPicker:           { borderRadius: 16, overflow: "hidden", marginBottom: 20, borderWidth: 1.5, borderColor: THEME.ui2, borderStyle: "dashed" },
@@ -920,7 +908,7 @@ const styles = StyleSheet.create({
   categoryPill:          { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.ui2 },
   categoryPillActive:    { backgroundColor: THEME.accent, borderColor: THEME.accent },
   categoryPillTxt:       { color: THEME.textMuted, fontWeight: "700", fontSize: 12 },
-  categoryPillTxtActive: { color: "#000" },
+  categoryPillTxtActive: { color: THEME.accentText },
   tagInputRow:           { flexDirection: "row", gap: 10 },
   tagInput:              { flex: 1, backgroundColor: THEME.ui, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, color: THEME.text, borderWidth: 1, borderColor: THEME.ui2, fontSize: 14 },
   tagAddBtn:             { width: 44, height: 44, borderRadius: 12, backgroundColor: THEME.accent, justifyContent: "center", alignItems: "center" },
@@ -972,5 +960,5 @@ const styles = StyleSheet.create({
   bottomBarTxt:          { color: THEME.textMuted, fontSize: 12, fontWeight: "700" },
   bottomWordCount:       { color: THEME.textMuted, fontSize: 11 },
   bottomPublishBtn:      { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.accent, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 14 },
-  bottomPublishBtnTxt:   { color: "#000", fontWeight: "900", fontSize: 13, letterSpacing: 1 },
+  bottomPublishBtnTxt:   { color: THEME.accentText, fontWeight: "900", fontSize: 13, letterSpacing: 1 },
 });

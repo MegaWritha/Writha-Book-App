@@ -11,6 +11,8 @@ import * as Haptics from "expo-haptics";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { doc, getDoc, writeBatch, serverTimestamp } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
@@ -78,6 +80,9 @@ const getPasswordStrength = (password: string): {
 };
 
 export default function SignupScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const s = createStyles(THEME, isDark);
   const router = useRouter();
 
   const [step,    setStep]    = useState(1);
@@ -316,13 +321,13 @@ export default function SignupScreen() {
         style={[
           s.toast,
           { transform: [{ translateY: toastY }] },
-          { borderColor: toastType === "success" ? "#4ADE80" : "#4F46E5" },
+          { borderColor: toastType === "success" ? THEME.green : THEME.accent },
         ]}
       >
         <Ionicons
           name={toastType === "success" ? "checkmark-circle" : "alert-circle"}
           size={18}
-          color={toastType === "success" ? "#4ADE80" : "#4F46E5"}
+          color={toastType === "success" ? THEME.green : THEME.accent}
         />
         <Text style={s.toastText}>{toastMsg}</Text>
       </Animated.View>
@@ -355,11 +360,11 @@ export default function SignupScreen() {
             <>
               {/* First name */}
               <View style={s.inputGroup}>
-                <Ionicons name="person-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
+                <Ionicons name="person-outline" size={17} color={THEME.accent} style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="First Name"
-                  placeholderTextColor="rgba(255,255,255,0.25)"
+                  placeholderTextColor={THEME.textMuted}
                   value={form.firstName}
                   onChangeText={(t) => updateForm("firstName", t)}
                 />
@@ -368,11 +373,11 @@ export default function SignupScreen() {
 
               {/* Last name */}
               <View style={s.inputGroup}>
-                <Ionicons name="person-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
+                <Ionicons name="person-outline" size={17} color={THEME.accent} style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="Last Name"
-                  placeholderTextColor="rgba(255,255,255,0.25)"
+                  placeholderTextColor={THEME.textMuted}
                   value={form.lastName}
                   onChangeText={(t) => updateForm("lastName", t)}
                 />
@@ -385,7 +390,7 @@ export default function SignupScreen() {
                 <TextInput
                   style={s.input}
                   placeholder="Username"
-                  placeholderTextColor="rgba(255,255,255,0.25)"
+                  placeholderTextColor={THEME.textMuted}
                   autoCapitalize="none"
                   value={form.username}
                   onChangeText={(t) => updateForm("username", t)}
@@ -398,9 +403,9 @@ export default function SignupScreen() {
                 <input
                   type="date"
                   style={{
-                    backgroundColor: "rgba(0,0,0,0.45)", color: "#FFF",
+                    backgroundColor: THEME.bg, color: THEME.text,
                     padding: "15px", borderRadius: "12px", marginBottom: "12px",
-                    border: "1px solid rgba(255,255,255,0.07)", outline: "none",
+                    border: `1px solid ${THEME.border}`, outline: "none",
                     width: "100%", fontSize: "15px", fontFamily: "inherit",
                   }}
                   value={form.birthDate ? new Date(form.birthDate).toISOString().split("T")[0] : ""}
@@ -414,8 +419,8 @@ export default function SignupScreen() {
                   style={s.inputGroup}
                   onPress={() => setShowDatePicker(true)}
                 >
-                  <Ionicons name="calendar-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
-                  <Text style={{ color: form.birthDate ? "#FFF" : "rgba(255,255,255,0.25)", fontSize: 15 }}>
+                  <Ionicons name="calendar-outline" size={17} color={THEME.accent} style={s.inputIcon} />
+                  <Text style={{ color: form.birthDate ? THEME.text : THEME.textMuted, fontSize: 15 }}>
                     {formatDisplayDate(form.birthDate)}
                   </Text>
                 </TouchableOpacity>
@@ -436,7 +441,7 @@ export default function SignupScreen() {
                   style={{ alignSelf: "flex-end", marginBottom: 12 }}
                   onPress={() => setShowDatePicker(false)}
                 >
-                  <Text style={{ color: "#4F46E5", fontWeight: "bold" }}>Done</Text>
+                  <Text style={{ color: THEME.accent, fontWeight: "bold" }}>Done</Text>
                 </TouchableOpacity>
               )}
             </>
@@ -447,11 +452,11 @@ export default function SignupScreen() {
             <>
               {/* Email */}
               <View style={s.inputGroup}>
-                <Ionicons name="mail-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
+                <Ionicons name="mail-outline" size={17} color={THEME.accent} style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="Email Address"
-                  placeholderTextColor="rgba(255,255,255,0.25)"
+                  placeholderTextColor={THEME.textMuted}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   autoComplete="email"
@@ -466,11 +471,11 @@ export default function SignupScreen() {
 
               {/* Phone */}
               <View style={s.inputGroup}>
-                <Ionicons name="call-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
+                <Ionicons name="call-outline" size={17} color={THEME.accent} style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="Phone (e.g. +2348012345678)"
-                  placeholderTextColor="rgba(255,255,255,0.25)"
+                  placeholderTextColor={THEME.textMuted}
                   keyboardType="phone-pad"
                   value={form.phone}
                   onChangeText={(t) => {
@@ -483,11 +488,11 @@ export default function SignupScreen() {
 
               {/* Password */}
               <View style={s.inputGroup}>
-                <Ionicons name="lock-closed-outline" size={17} color="rgba(79,70,229,0.45)" style={s.inputIcon} />
+                <Ionicons name="lock-closed-outline" size={17} color={THEME.accent} style={s.inputIcon} />
                 <TextInput
                   style={s.input}
                   placeholder="Password"
-                  placeholderTextColor="rgba(255,255,255,0.25)"
+                  placeholderTextColor={THEME.textMuted}
                   secureTextEntry={!showPassword}
                   autoComplete="new-password"
                   value={form.password}
@@ -503,7 +508,7 @@ export default function SignupScreen() {
                   <Ionicons
                     name={showPassword ? "eye-off-outline" : "eye-outline"}
                     size={19}
-                    color="rgba(255,255,255,0.35)"
+                    color={THEME.textMuted}
                   />
                 </TouchableOpacity>
               </View>
@@ -541,7 +546,7 @@ export default function SignupScreen() {
                       <Ionicons
                         name={item.icon as any}
                         size={14}
-                        color={selected ? "#000" : "rgba(79,70,229,0.70)"}
+                        color={selected ? THEME.accentText : THEME.textMuted}
                         style={{ marginRight: 5 }}
                       />
                       <Text style={[
@@ -564,7 +569,7 @@ export default function SignupScreen() {
             disabled={loading}
           >
             {loading
-              ? <ActivityIndicator color="#000" />
+              ? <ActivityIndicator color={THEME.accentText} />
               : <Text style={s.btnText}>
                   {step === 2 ? "CREATE ACCOUNT" : "CONTINUE"}
                 </Text>
@@ -577,7 +582,7 @@ export default function SignupScreen() {
               style={s.backBtn}
               onPress={() => { setStep(1); setErrors({}); }}
             >
-              <Ionicons name="arrow-back-outline" size={16} color="rgba(255,255,255,0.4)" />
+              <Ionicons name="arrow-back-outline" size={16} color={THEME.textMuted} />
               <Text style={s.backBtnTxt}>Back to previous step</Text>
             </TouchableOpacity>
           )}
@@ -609,9 +614,9 @@ export default function SignupScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>, isDark: boolean) => StyleSheet.create({
   container: { flex: 1 },
-  overlay:   { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(10,5,20,0.88)" },
+  overlay:   { ...StyleSheet.absoluteFillObject, backgroundColor: isDark ? "rgba(10,5,20,0.88)" : "rgba(17,9,26,0.28)" },
 
   scroll: {
     paddingHorizontal: 24,
@@ -625,7 +630,7 @@ const s = StyleSheet.create({
     top: 0,
     alignSelf: "center",
     width: width * 0.88,
-    backgroundColor: "rgba(30,17,53,0.98)",
+    backgroundColor: THEME.ui,
     padding: 16,
     borderRadius: 18,
     flexDirection: "row",
@@ -635,7 +640,7 @@ const s = StyleSheet.create({
     marginTop: 4,
   },
   toastText: {
-    color: "#FFF",
+    color: THEME.text,
     fontSize: 13,
     fontWeight: "700",
     marginLeft: 10,
@@ -647,27 +652,27 @@ const s = StyleSheet.create({
     marginBottom: 28,
   },
   appName: {
-    color: "#4F46E5",
+    color: THEME.accent,
     fontSize: 13,
     fontWeight: "900",
     letterSpacing: 6,
     marginBottom: 14,
   },
   stepLabel: {
-    color: "rgba(79,70,229,0.45)",
+    color: THEME.textMuted,
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 3,
     marginBottom: 10,
   },
   title: {
-    color: "#FFF",
+    color: THEME.text,
     fontSize: 26,
     fontWeight: "800",
     marginBottom: 6,
   },
   subtitle: {
-    color: "rgba(255,255,255,0.4)",
+    color: THEME.textMuted,
     fontSize: 13,
   },
 
@@ -675,10 +680,10 @@ const s = StyleSheet.create({
   inputGroup: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: THEME.bg,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.07)",
+    borderColor: THEME.border,
     marginBottom: 12,
     paddingHorizontal: 16,
     height: 58,
@@ -686,18 +691,18 @@ const s = StyleSheet.create({
   inputIcon: { marginRight: 10 },
   input: {
     flex: 1,
-    color: "#FFF",
+    color: THEME.text,
     fontSize: 15,
   },
   atSign: {
-    color: "rgba(79,70,229,0.45)",
+    color: THEME.accent,
     fontSize: 17,
     fontWeight: "800",
     marginRight: 10,
   },
   eyeBtn: { padding: 6 },
   error: {
-    color: "#EF4444",
+    color: THEME.red,
     fontSize: 12,
     marginTop: -6,
     marginBottom: 10,
@@ -715,7 +720,7 @@ const s = StyleSheet.create({
     flex: 1,
     height: 4,
     borderRadius: 4,
-    backgroundColor: "rgba(255,255,255,0.08)",
+    backgroundColor: THEME.ui2,
     overflow: "hidden",
     marginRight: 10,
   },
@@ -732,14 +737,14 @@ const s = StyleSheet.create({
 
   // Interests
   interestTitle: {
-    color: "#FFF",
+    color: THEME.text,
     fontSize: 16,
     fontWeight: "800",
     marginBottom: 4,
     marginTop: 8,
   },
   interestSub: {
-    color: "rgba(255,255,255,0.35)",
+    color: THEME.textMuted,
     fontSize: 12,
     marginBottom: 16,
   },
@@ -756,40 +761,40 @@ const s = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "rgba(79,70,229,0.25)",
-    backgroundColor: "rgba(79,70,229,0.05)",
+    borderColor: THEME.border,
+    backgroundColor: THEME.ui,
     margin: 4,
   },
   interestPillActive: {
-    backgroundColor: "#4F46E5",
-    borderColor: "#4F46E5",
+    backgroundColor: THEME.accent,
+    borderColor: THEME.accent,
   },
   interestPillTxt: {
-    color: "rgba(79,70,229,0.80)",
+    color: THEME.textMuted,
     fontSize: 12,
     fontWeight: "600",
   },
   interestPillTxtActive: {
-    color: "#000",
+    color: THEME.accentText,
     fontWeight: "800",
   },
 
   // Buttons
   mainBtn: {
-    backgroundColor: "#4F46E5",
+    backgroundColor: THEME.accent,
     borderRadius: 16,
     height: 58,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 14,
-    shadowColor: "#4F46E5",
+    shadowColor: THEME.accent,
     shadowOpacity: 0.3,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
   btnText: {
-    color: "#000",
+    color: THEME.accentText,
     fontSize: 14,
     fontWeight: "900",
     letterSpacing: 2,
@@ -802,7 +807,7 @@ const s = StyleSheet.create({
     paddingVertical: 8,
   },
   backBtnTxt: {
-    color: "rgba(255,255,255,0.35)",
+    color: THEME.textMuted,
     fontSize: 13,
     marginLeft: 6,
   },
@@ -811,36 +816,36 @@ const s = StyleSheet.create({
     paddingVertical: 8,
   },
   loginLinkTxt: {
-    color: "rgba(255,255,255,0.4)",
+    color: THEME.textMuted,
     fontSize: 13,
   },
   goldTxt: {
-    color: "#4F46E5",
+    color: THEME.accent,
     fontWeight: "900",
   },
 
   // Success overlay — matches login screen pattern
   successOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: THEME.bg,
     justifyContent: "center",
     alignItems: "center",
   },
   successTitle: {
-    color: "rgba(255,255,255,0.5)",
+    color: THEME.textMuted,
     fontSize: 16,
     fontWeight: "300",
     letterSpacing: 4,
   },
   successSub: {
-    color: "#4F46E5",
+    color: THEME.accent,
     fontSize: 42,
     fontWeight: "900",
     letterSpacing: 6,
     marginTop: 4,
   },
   successNote: {
-    color: "rgba(255,255,255,0.3)",
+    color: THEME.textMuted,
     fontSize: 13,
     marginTop: 16,
     letterSpacing: 0.5,

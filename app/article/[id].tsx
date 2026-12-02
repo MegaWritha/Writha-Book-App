@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Image, ActivityIndicator, Animated, Dimensions,
@@ -14,25 +14,11 @@ import {
   arrayUnion, arrayRemove,
 } from "firebase/firestore";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg:          "#F8FAFC",
-  ui:          "#FFFFFF",
-  ui2:         "#E2E8F0",
-  ui3:         "#3D2660",
-  accent:      "#4F46E5",
-  accentDim:   "rgba(79,70,229,0.10)",
-  purple:      "#4F46E5",
-  purpleLight: "#4F46E5",
-  text:        "#E2E8F0",
-  textMuted:   "#94A3B8",
-  green:       "#22C55E",
-  red:         "#EF4444",
-  blue:        "#38BDF8",
-  border:      "#E2E8F0",
-};
 
 const formatTime = (ts: any): string => {
   if (!ts) return "";
@@ -102,6 +88,9 @@ const renderBody = (text: string, styles: any) => {
 };
 
 export default function ArticleDetailScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const { id }    = useLocalSearchParams<{ id: string }>();
   const router    = useRouter();
   const insets    = useSafeAreaInsets();
@@ -213,7 +202,7 @@ export default function ArticleDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* FLOATING HEADER */}
       <Animated.View style={[styles.floatingHeader, { backgroundColor: headerBg, paddingTop: insets.top + 8 }]}>
@@ -395,6 +384,8 @@ export default function ArticleDetailScreen() {
                     onChange={setCommentText}
                     onSubmit={postComment}
                     posting={posting}
+                    styles={styles}
+                    THEME={THEME}
                   />
                 </View>
               </View>
@@ -445,12 +436,14 @@ export default function ArticleDetailScreen() {
 import { TextInput } from "react-native";
 
 const TextInputComment = ({
-  value, onChange, onSubmit, posting,
+  value, onChange, onSubmit, posting, styles, THEME,
 }: {
   value: string;
   onChange: (t: string) => void;
   onSubmit: () => void;
   posting: boolean;
+  styles: any;
+  THEME: ReturnType<typeof getScreenTheme>;
 }) => (
   <View style={styles.commentInputInner}>
     <TextInput
@@ -473,13 +466,13 @@ const TextInputComment = ({
   </View>
 );
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:              { flex: 1, backgroundColor: THEME.bg },
   loadingScreen:          { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center", gap: 16 },
   loadingTxt:             { color: THEME.textMuted, fontSize: 14 },
   errorTxt:               { color: THEME.text, fontSize: 16, fontWeight: "700" },
   backBtnLarge:           { marginTop: 16, backgroundColor: THEME.accent, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 14 },
-  backBtnLargeTxt:        { color: "#000", fontWeight: "900", fontSize: 14 },
+  backBtnLargeTxt:        { color: THEME.accentText, fontWeight: "900", fontSize: 14 },
 
   // Floating header
   floatingHeader:         { position: "absolute", top: 0, left: 0, right: 0, zIndex: 100, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 12 },
@@ -534,7 +527,7 @@ const styles = StyleSheet.create({
   actionBtn:              { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui },
   actionTxt:              { color: THEME.textMuted, fontSize: 13, fontWeight: "700" },
   weaveBtn:               { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.accent, marginLeft: "auto" },
-  weaveBtnTxt:            { color: "#000", fontWeight: "900", fontSize: 11, letterSpacing: 1 },
+  weaveBtnTxt:            { color: THEME.accentText, fontWeight: "900", fontSize: 11, letterSpacing: 1 },
 
   // Comments
   commentsSection:        { marginTop: 32 },

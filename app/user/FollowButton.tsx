@@ -1,12 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { TouchableOpacity, Text, StyleSheet, View, ActivityIndicator } from "react-native";
 import { auth, db } from "@/lib/firebase";
 import {
   doc, setDoc, deleteDoc, onSnapshot, serverTimestamp, increment, updateDoc
 } from "firebase/firestore";
 import { Ionicons } from "@expo/vector-icons";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 export default function FollowButton({ targetUserId }: { targetUserId: string }) {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const currentUser = auth.currentUser;
   const currentUserId = currentUser?.uid;
   const [isFollowing, setIsFollowing] = useState(false);
@@ -95,13 +100,13 @@ export default function FollowButton({ targetUserId }: { targetUserId: string })
     >
       <View style={styles.inner}>
         {loading ? (
-          <ActivityIndicator size="small" color={isFollowing ? "#4F46E5" : "#F8FAFC"} />
+          <ActivityIndicator size="small" color={isFollowing ? THEME.accent : THEME.accentText} />
         ) : (
           <>
             <Ionicons
               name={isFollowing ? "checkmark-circle" : "person-add"}
               size={18}
-              color={isFollowing ? "#4F46E5" : "#F8FAFC"}
+              color={isFollowing ? THEME.accent : THEME.accentText}
             />
             <Text style={[styles.text, isFollowing ? styles.textActive : styles.textInactive]}>
               {isFollowing ? "Following" : "Follow"}
@@ -113,7 +118,7 @@ export default function FollowButton({ targetUserId }: { targetUserId: string })
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   btn: {
     paddingVertical: 12,
     paddingHorizontal: 24,
@@ -128,12 +133,12 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   btnInactive: {
-    backgroundColor: "#4F46E5",
+    backgroundColor: THEME.accent,
   },
   btnActive: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: THEME.ui,
     borderWidth: 1.5,
-    borderColor: "#4F46E5",
+    borderColor: THEME.accent,
   },
   inner: {
     flexDirection: "row",
@@ -147,9 +152,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   textInactive: {
-    color: "#F8FAFC",
+    color: THEME.accentText,
   },
   textActive: {
-    color: "#4F46E5",
+    color: THEME.accent,
   },
 });

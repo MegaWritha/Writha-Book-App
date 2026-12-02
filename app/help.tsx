@@ -1,17 +1,14 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   StatusBar, Platform, Linking,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
-const T = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", purpleLight: "#4F46E5",
-  text: "#E2E8F0", muted: "#94A3B8",
-};
 
 const FAQS = [
   {
@@ -50,11 +47,14 @@ const FAQS = [
 
 export default function HelpScreen() {
   const router = useRouter();
+  const { isDark } = useTheme();
+  const T = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(T), [isDark]);
   const [expanded, setExpanded] = useState<number | null>(null);
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
@@ -116,7 +116,7 @@ export default function HelpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (T: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: T.bg },
   header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",

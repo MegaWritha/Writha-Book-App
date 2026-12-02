@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   TextInput, StatusBar, ActivityIndicator, Platform,
@@ -7,19 +7,14 @@ import {
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { db, auth } from "@/lib/firebase";
 import {
   collection, addDoc, onSnapshot, deleteDoc,
   doc, serverTimestamp, orderBy, query,
 } from "firebase/firestore";
 
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
-  text: "#E2E8F0", textMuted: "#94A3B8",
-  green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
-  orange: "#F97316",
-};
 
 const showAlert = (
   title: string,
@@ -49,6 +44,9 @@ const ANNOUNCEMENT_TYPES = [
 ];
 
 export default function AnnouncementsScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const user   = auth.currentUser;
 
@@ -168,7 +166,7 @@ export default function AnnouncementsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* HEADER */}
       <View style={styles.header}>
@@ -327,10 +325,10 @@ export default function AnnouncementsScreen() {
             disabled={sending}
           >
             {sending ? (
-              <ActivityIndicator size="small" color="#000" />
+              <ActivityIndicator size="small" color={THEME.accentText} />
             ) : (
               <>
-                <Ionicons name="send" size={18} color="#000" />
+                <Ionicons name="send" size={18} color={THEME.accentText} />
                 <Text style={styles.sendBtnTxt}>SEND ANNOUNCEMENT</Text>
               </>
             )}
@@ -413,7 +411,7 @@ export default function AnnouncementsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:       { flex: 1, backgroundColor: THEME.bg },
   header:          { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: THEME.ui2 },
   backBtn:         { width: 40, height: 40, borderRadius: 12, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center" },
@@ -422,7 +420,7 @@ const styles = StyleSheet.create({
   tab:             { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 10 },
   tabActive:       { backgroundColor: THEME.accent },
   tabTxt:          { color: THEME.textMuted, fontSize: 11, fontWeight: "800" },
-  tabTxtActive:    { color: "#000" },
+  tabTxtActive:    { color: THEME.accentText },
   fieldLabel:      { color: THEME.accent, fontSize: 10, fontWeight: "900", letterSpacing: 2 },
   input:           { backgroundColor: THEME.ui, borderRadius: 14, padding: 14, color: THEME.text, fontSize: 14, borderWidth: 1, borderColor: THEME.ui2 },
   messageInput:    { minHeight: 120, textAlignVertical: "top", lineHeight: 22 },
@@ -443,7 +441,7 @@ const styles = StyleSheet.create({
   optionTitle:     { color: THEME.text, fontWeight: "800", fontSize: 13 },
   optionSub:       { color: THEME.textMuted, fontSize: 11, marginTop: 2 },
   sendBtn:         { backgroundColor: THEME.accent, borderRadius: 16, padding: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
-  sendBtnTxt:      { color: "#000", fontWeight: "900", fontSize: 14, letterSpacing: 1 },
+  sendBtnTxt:      { color: THEME.accentText, fontWeight: "900", fontSize: 14, letterSpacing: 1 },
   historyCard:     { backgroundColor: THEME.ui, borderRadius: 18, padding: 16, borderWidth: 1 },
   historyHeader:   { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
   historyIcon:     { width: 36, height: 36, borderRadius: 10, justifyContent: "center", alignItems: "center" },

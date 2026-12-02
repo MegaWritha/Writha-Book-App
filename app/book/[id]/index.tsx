@@ -19,6 +19,7 @@ export default function BookIndex() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { isDark, colors } = useTheme();
+  const styles = createStyles(colors, isDark);
 
   const bookId = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
 
@@ -226,32 +227,32 @@ export default function BookIndex() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F8FAFC' },
-  hero: { height: 450, backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center' },
+const createStyles = (colors: ReturnType<typeof useTheme>["colors"], isDark: boolean) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
+  hero: { height: 450, backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center' },
   back: { position: 'absolute', top: 55, left: 20, zIndex: 10, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20, padding: 5 },
   topRightActions: { position: 'absolute', top: 55, right: 20, zIndex: 10, flexDirection: 'row' },
   actionCircle: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20, padding: 8, marginLeft: 10, width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  cover: { width: 220, height: 320, borderRadius: 15, borderWidth: 3, borderColor: '#4F46E5' },
-  placeholderCover: { backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center', borderStyle: 'dashed' },
-  premiumBadge: { position: 'absolute', bottom: 60, right: 30, backgroundColor: '#4F46E5', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  premiumText: { color: '#000', fontWeight: '900', fontSize: 10 },
-  details: { padding: 30, backgroundColor: '#F8FAFC', borderTopLeftRadius: 35, borderTopRightRadius: 35, marginTop: -40, minHeight: 500 },
-  title: { color: '#0F172A', fontSize: 26, fontWeight: '900', textAlign: 'center' },
-  author: { color: '#4F46E5', fontSize: 16, textAlign: 'center', marginTop: 8, fontWeight: '700', letterSpacing: 1 },
-  genreTag: { color: '#4F46E5', fontSize: 10, fontWeight: '900', textAlign: 'center', marginTop: 12, letterSpacing: 2 },
-  statsRow: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 30, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E2E8F0', paddingVertical: 20 },
+  cover: { width: 220, height: 320, borderRadius: 15, borderWidth: 3, borderColor: colors.primary },
+  placeholderCover: { backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center', borderStyle: 'dashed' },
+  premiumBadge: { position: 'absolute', bottom: 60, right: 30, backgroundColor: colors.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  premiumText: { color: isDark ? '#21152A' : '#FFFFFF', fontWeight: '900', fontSize: 10 },
+  details: { padding: 30, backgroundColor: colors.background, borderTopLeftRadius: 35, borderTopRightRadius: 35, marginTop: -40, minHeight: 500 },
+  title: { color: colors.text, fontSize: 26, fontWeight: '900', textAlign: 'center' },
+  author: { color: colors.primary, fontSize: 16, textAlign: 'center', marginTop: 8, fontWeight: '700', letterSpacing: 1 },
+  genreTag: { color: colors.primary, fontSize: 10, fontWeight: '900', textAlign: 'center', marginTop: 12, letterSpacing: 2 },
+  statsRow: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 30, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 20 },
   stat: { alignItems: 'center' },
-  statVal: { color: '#0F172A', fontWeight: '900', fontSize: 20 },
-  statLab: { color: '#4F46E5', fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', marginTop: 4 },
-  desc: { color: '#4F46E5', textAlign: 'center', lineHeight: 24, marginBottom: 35, fontSize: 15 },
-  readBtn: { backgroundColor: '#4F46E5', padding: 22, borderRadius: 18, alignItems: 'center' },
-  offlineReadBtn: { marginTop: 12, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#4F46E5' },
-  readTxt: { fontWeight: '900', letterSpacing: 2, color: '#000', fontSize: 16 },
+  statVal: { color: colors.text, fontWeight: '900', fontSize: 20 },
+  statLab: { color: colors.textSecondary, fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', marginTop: 4 },
+  desc: { color: colors.textSecondary, textAlign: 'center', lineHeight: 24, marginBottom: 35, fontSize: 15 },
+  readBtn: { backgroundColor: colors.primary, padding: 22, borderRadius: 18, alignItems: 'center' },
+  offlineReadBtn: { marginTop: 12, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.primary },
+  readTxt: { fontWeight: '900', letterSpacing: 2, color: isDark ? '#21152A' : '#FFFFFF', fontSize: 16 },
   secondaryActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 },
-  actionItem: { flex: 0.48, backgroundColor: '#FFFFFF', padding: 15, borderRadius: 15, alignItems: 'center', borderWidth: 1, borderColor: '#C7D2FE' },
-  actionText: { color: '#0F172A', fontSize: 10, fontWeight: 'bold', marginTop: 8 },
+  actionItem: { flex: 0.48, backgroundColor: colors.surface, padding: 15, borderRadius: 15, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
+  actionText: { color: colors.text, fontSize: 10, fontWeight: 'bold', marginTop: 8 },
   commBtn: { padding: 20, alignItems: 'center', marginTop: 15 },
-  commTxt: { color: '#4F46E5', fontWeight: 'bold', fontSize: 14, textDecorationLine: 'underline' }
+  commTxt: { color: colors.primary, fontWeight: 'bold', fontSize: 14, textDecorationLine: 'underline' }
 });

@@ -23,6 +23,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   // Writha starts in light mode regardless of the device's system setting.
   const [isDark, setIsDark] = useState(false);
+  const [isThemeReady, setIsThemeReady] = useState(false);
   const [settings, setSettings] = useState<Settings>({
     fontSize: 18,
     fontFamily: "serif",
@@ -36,7 +37,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           setIsDark(saved === "dark");
         }
       })
-      .catch((error) => console.warn("Could not load appearance preference:", error));
+      .catch((error) => console.warn("Could not load appearance preference:", error))
+      .finally(() => { if (active) setIsThemeReady(true); });
     return () => { active = false; };
   }, []);
 
@@ -69,6 +71,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     settings,
     updateSettings,
   }), [isDark, colors, settings, toggleNightMode, setNightMode]);
+
+  if (!isThemeReady) return null;
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

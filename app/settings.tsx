@@ -30,6 +30,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const user = auth.currentUser;
   const { isDark, colors, setNightMode } = useTheme();
+  const styles = createStyles(colors, isDark);
 
   const [profile,        setProfile]        = useState<any>(null);
   const [loading,        setLoading]        = useState(true);
@@ -290,11 +291,11 @@ export default function SettingsScreen() {
               >
                 <View style={styles.rowLeft}>
                     <View style={[styles.iconDanger, { backgroundColor: colors.surfaceSecondary }]}>
-                    <Ionicons name="log-out-outline" size={18} color="#FF4444" />
+                    <Ionicons name="log-out-outline" size={18} color={colors.error} />
                   </View>
                   <Text style={styles.dangerLabel}>Log Out</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#FF4444" />
+                <Ionicons name="chevron-forward" size={18} color={colors.error} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -304,11 +305,11 @@ export default function SettingsScreen() {
               >
                 <View style={styles.rowLeft}>
                     <View style={[styles.iconDanger, { backgroundColor: colors.surfaceSecondary }]}>
-                    <Ionicons name="trash-outline" size={18} color="#FF4444" />
+                    <Ionicons name="trash-outline" size={18} color={colors.error} />
                   </View>
                   <Text style={styles.dangerLabel}>Delete Account</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#FF4444" />
+                <Ionicons name="chevron-forward" size={18} color={colors.error} />
               </TouchableOpacity>
             </View>
           </View>
@@ -321,26 +322,26 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container:       { flex: 1, backgroundColor: "#F8FAFC" },
-  loader:          { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" },
+const createStyles = (colors: ReturnType<typeof useTheme>["colors"], isDark: boolean) => StyleSheet.create({
+  container:       { flex: 1, backgroundColor: colors.background },
+  loader:          { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.background },
   header:          { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
-  backBtn:         { width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center" },
-  headerTitle:     { fontSize: 20, fontWeight: "800", color: "#FFF" },
-  profilePreview:  { flexDirection: "row", alignItems: "center", marginHorizontal: 20, marginBottom: 20, backgroundColor: "#FFFFFF", padding: 16, borderRadius: 16, gap: 14, borderWidth: 1, borderColor: "#E2E8F0" },
-  avatarCircle:    { width: 50, height: 50, borderRadius: 25, backgroundColor: "#4F46E5", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#4F46E5" },
-  avatarLetter:    { fontSize: 22, fontWeight: "900", color: "#4F46E5" },
-  profileName:     { fontSize: 16, fontWeight: "800", color: "#FFF" },
-  profileUsername: { color: "#4F46E5", marginTop: 2, fontSize: 13 },
+  backBtn:         { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, justifyContent: "center", alignItems: "center" },
+  headerTitle:     { fontSize: 20, fontWeight: "800", color: colors.text },
+  profilePreview:  { flexDirection: "row", alignItems: "center", marginHorizontal: 20, marginBottom: 20, backgroundColor: colors.surface, padding: 16, borderRadius: 16, gap: 14, borderWidth: 1, borderColor: colors.border },
+  avatarCircle:    { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.primary, justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: colors.primary },
+  avatarLetter:    { fontSize: 22, fontWeight: "900", color: isDark ? "#21152A" : "#FFFFFF" },
+  profileName:     { fontSize: 16, fontWeight: "800", color: colors.text },
+  profileUsername: { color: colors.textMuted, marginTop: 2, fontSize: 13 },
   section:         { marginHorizontal: 20, marginBottom: 24 },
-  sectionTitle:    { fontSize: 11, fontWeight: "800", color: "#4F46E5", letterSpacing: 1.5, marginBottom: 8, marginLeft: 4 },
-  sectionCard:     { backgroundColor: "#FFFFFF", borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#E2E8F0" },
+  sectionTitle:    { fontSize: 11, fontWeight: "800", color: colors.primary, letterSpacing: 1.5, marginBottom: 8, marginLeft: 4 },
+  sectionCard:     { backgroundColor: colors.surface, borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: colors.border },
   row:             { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 16 },
-  rowBorder:       { borderBottomWidth: 1, borderBottomColor: "#E2E8F0" },
+  rowBorder:       { borderBottomWidth: 1, borderBottomColor: colors.border },
   rowLeft:         { flexDirection: "row", alignItems: "center", gap: 12 },
-  iconWrap:        { width: 34, height: 34, borderRadius: 10, backgroundColor: "#F1F5F9", justifyContent: "center", alignItems: "center" },
-  iconDanger:      { width: 34, height: 34, borderRadius: 10, backgroundColor: "#2D0A0A", justifyContent: "center", alignItems: "center" },
-  rowLabel:        { fontSize: 15, color: "#1A1A1A", fontWeight: "600" },
-  dangerLabel:     { fontSize: 15, color: "#FF4444", fontWeight: "600" },
-  version:         { textAlign: "center", color: "#E2E8F0", fontSize: 12, marginBottom: 10, fontWeight: "600" },
+  iconWrap:        { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.surfaceSecondary, justifyContent: "center", alignItems: "center" },
+  iconDanger:      { width: 34, height: 34, borderRadius: 10, backgroundColor: isDark ? "#3B1720" : "#FDECEC", justifyContent: "center", alignItems: "center" },
+  rowLabel:        { fontSize: 15, color: colors.text, fontWeight: "600" },
+  dangerLabel:     { fontSize: 15, color: colors.error, fontWeight: "600" },
+  version:         { textAlign: "center", color: colors.textMuted, fontSize: 12, marginBottom: 10, fontWeight: "600" },
 });

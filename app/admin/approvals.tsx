@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   Image, ActivityIndicator, StatusBar, ScrollView,
@@ -7,18 +7,14 @@ import {
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { db } from "@/lib/firebase";
 import {
   collection, query, where, onSnapshot,
   updateDoc, doc, serverTimestamp, addDoc, getDoc,
 } from "firebase/firestore";
 
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", text: "#E2E8F0", textMuted: "#94A3B8",
-  green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
-  purple: "#4F46E5", cyan: "#00D1FF", orange: "#F97316",
-};
 
 const showAlert = (title: string, message: string, buttons: any[]) => {
   if (Platform.OS === "web") {
@@ -72,6 +68,9 @@ const formatTime = (ts: any): string => {
 };
 
 export default function ApprovalsScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const [contentType, setContentType] = useState<ContentType>("books");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
@@ -312,7 +311,7 @@ export default function ApprovalsScreen() {
           <Text style={styles.rejectTxt}>Reject</Text>
         </Pressable>
         <Pressable style={({ pressed }) => [styles.approveBtn, pressed && { opacity: 0.7 }]} onPress={() => contentType === "books" ? approveBook(item) : approveContent(item)}>
-          <Ionicons name="checkmark-circle" size={18} color="#000" />
+          <Ionicons name="checkmark-circle" size={18} color={THEME.accentText} />
           <Text style={styles.approveTxt}>Approve & Publish</Text>
         </Pressable>
       </View>
@@ -369,7 +368,7 @@ export default function ApprovalsScreen() {
                 <Text style={styles.rejectTxt}>Decline</Text>
               </Pressable>
               <Pressable style={({ pressed }) => [styles.approveBtn, { backgroundColor: THEME.orange }, (pressed || isProcessing) && { opacity: 0.7 }]} onPress={() => approveInquiry(item)} disabled={isProcessing}>
-                {isProcessing ? <ActivityIndicator size="small" color="#000" /> : <><Ionicons name="checkmark-circle" size={18} color="#000" /><Text style={styles.approveTxt}>Approve & Notify</Text></>}
+                {isProcessing ? <ActivityIndicator size="small" color={THEME.accentText} /> : <><Ionicons name="checkmark-circle" size={18} color={THEME.accentText} /><Text style={styles.approveTxt}>Approve & Notify</Text></>}
               </Pressable>
             </View>
           )
@@ -455,7 +454,7 @@ export default function ApprovalsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={22} color={THEME.accent} />
@@ -472,7 +471,7 @@ export default function ApprovalsScreen() {
           <TouchableOpacity key={tab.key} style={[styles.tab, contentType === tab.key && { backgroundColor: tab.color, borderColor: tab.color }]}
             onPress={() => { setContentType(tab.key as ContentType); setStatusFilter("pending"); setInquiryStatus("pending"); setRejectingId(null); setDecliningId(null); }}>
             <Ionicons name={tab.icon as any} size={15} color={contentType === tab.key ? "#000" : THEME.textMuted} />
-            <Text style={[styles.tabTxt, contentType === tab.key && { color: "#000" }]}>{tab.label}</Text>
+            <Text style={[styles.tabTxt, contentType === tab.key && { color: THEME.accentText }]}>{tab.label}</Text>
             {counts[tab.key as ContentType] > 0 && <View style={styles.tabBadge}><Text style={styles.tabBadgeTxt}>{counts[tab.key as ContentType]}</Text></View>}
           </TouchableOpacity>
         ))}
@@ -482,7 +481,7 @@ export default function ApprovalsScreen() {
         {activeTabs.map((tab) => (
           <TouchableOpacity key={tab.key} style={[styles.filterPill, activeFilter === tab.key && { backgroundColor: tab.color, borderColor: tab.color }]}
             onPress={() => { if (contentType === "inquiries") { setInquiryStatus(tab.key as InquiryStatus); setDecliningId(null); } else { setStatusFilter(tab.key as StatusFilter); setRejectingId(null); } }}>
-            <Text style={[styles.filterTxt, activeFilter === tab.key && { color: "#000", fontWeight: "900" }]}>{tab.label}</Text>
+            <Text style={[styles.filterTxt, activeFilter === tab.key && { color: THEME.accentText, fontWeight: "900" }]}>{tab.label}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -527,7 +526,7 @@ export default function ApprovalsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: THEME.ui2 },
   backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center" },
@@ -588,7 +587,7 @@ const styles = StyleSheet.create({
   rejectBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: THEME.red + "50" },
   rejectTxt: { color: THEME.red, fontWeight: "800", fontSize: 13 },
   approveBtn: { flex: 2, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12, borderRadius: 14, backgroundColor: THEME.accent },
-  approveTxt: { color: "#000", fontWeight: "900", fontSize: 13 },
+  approveTxt: { color: THEME.accentText, fontWeight: "900", fontSize: 13 },
   statusBadge: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12, padding: 10, borderRadius: 12, alignSelf: "flex-start" },
   statusTxt: { fontSize: 12, fontWeight: "800" },
   statusDate: { color: THEME.textMuted, fontSize: 10, marginLeft: 4 },

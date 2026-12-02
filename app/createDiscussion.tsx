@@ -8,33 +8,28 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { auth, db } from "../lib/firebase";
 import { collection, addDoc, serverTimestamp, doc, updateDoc, increment } from "firebase/firestore";
-
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", accentDim: "rgba(79,70,229,0.10)",
-  purple: "#4F46E5", purpleLight: "#4F46E5",
-  text: "#E2E8F0", textMuted: "#94A3B8",
-  green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
-};
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const MOODS = [
   "💡 Idea", "🔥 Hot Take", "🤔 Question",
   "📢 Announcement", "💬 Open Debate", "📚 Book Talk",
 ];
 
-const SectionLabel = ({ label, icon }: { label: string; icon?: string }) => (
+const SectionLabel = ({ label, icon, styles, theme }: { label: string; icon?: string; styles: any; theme: ReturnType<typeof getScreenTheme> }) => (
   <View style={styles.sectionLabel}>
-    {icon && <Ionicons name={icon as any} size={14} color={THEME.accent} />}
+    {icon && <Ionicons name={icon as any} size={14} color={theme.accent} />}
     <Text style={styles.sectionLabelTxt}>{label}</Text>
   </View>
 );
 
 const SettingRow = ({
-  icon, iconColor = THEME.purpleLight, title, subtitle,
-  value, onValueChange, trackColor,
+  icon, iconColor, title, subtitle,
+  value, onValueChange, trackColor, styles, theme,
 }: {
   icon: string; iconColor?: string; title: string; subtitle: string;
   value: boolean; onValueChange: (v: boolean) => void; trackColor?: string;
+  styles: any; theme: ReturnType<typeof getScreenTheme>;
 }) => (
   <View style={styles.settingRow}>
     <View style={[styles.settingIcon, { backgroundColor: iconColor + "20" }]}>
@@ -47,17 +42,17 @@ const SettingRow = ({
     <Switch
       value={value}
       onValueChange={onValueChange}
-      trackColor={{ false: THEME.ui2, true: trackColor || THEME.purple }}
-      thumbColor={value ? THEME.accent : THEME.textMuted}
+      trackColor={{ false: theme.ui2, true: trackColor || theme.purple }}
+      thumbColor={value ? theme.accent : theme.textMuted}
     />
   </View>
 );
 
 // ── SUCCESS SCREEN ─────────────────────────────────────────────────────
-const SuccessScreen = ({ onDone }: { onDone: () => void }) => (
+const SuccessScreen = ({ onDone, styles, theme }: { onDone: () => void; styles: any; theme: ReturnType<typeof getScreenTheme> }) => (
   <View style={styles.successContainer}>
     <View style={styles.successIconCircle}>
-      <Ionicons name="checkmark" size={48} color="#000" />
+      <Ionicons name="checkmark" size={48} color={theme.accentText} />
     </View>
     <Text style={styles.successTitle}>Discussion Posted! 🎉</Text>
     <Text style={styles.successSub}>
@@ -71,6 +66,9 @@ const SuccessScreen = ({ onDone }: { onDone: () => void }) => (
 
 export default function CreateDiscussion() {
   const router = useRouter();
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const user = auth.currentUser;
   if (!user) return null;
 
@@ -142,7 +140,7 @@ export default function CreateDiscussion() {
   if (posted) {
     return (
       <View style={styles.container}>
-        <SuccessScreen onDone={() => router.replace("/(tabs)" as any)} />
+        <SuccessScreen styles={styles} theme={THEME} onDone={() => router.replace("/(tabs)" as any)} />
       </View>
     );
   }
@@ -213,7 +211,7 @@ export default function CreateDiscussion() {
           </View>
 
           {/* MOOD */}
-          <SectionLabel label="WHAT KIND OF POST IS THIS?" icon="pricetag-outline" />
+          <SectionLabel styles={styles} theme={THEME} label="WHAT KIND OF POST IS THIS?" icon="pricetag-outline" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.moodRow}>
             {MOODS.map((m) => (
               <TouchableOpacity
@@ -229,7 +227,7 @@ export default function CreateDiscussion() {
           </ScrollView>
 
           {/* CONTENT */}
-          <SectionLabel label="YOUR DISCUSSION" icon="create-outline" />
+          <SectionLabel styles={styles} theme={THEME} label="YOUR DISCUSSION" icon="create-outline" />
           <View style={styles.discInputWrap}>
             <TextInput
               style={styles.discInput}
@@ -271,8 +269,9 @@ export default function CreateDiscussion() {
           </View>
 
           {/* SETTINGS */}
-          <SectionLabel label="POST SETTINGS" icon="settings-outline" />
+          <SectionLabel styles={styles} theme={THEME} label="POST SETTINGS" icon="settings-outline" />
           <SettingRow
+            styles={styles} theme={THEME}
             icon="globe-outline" iconColor={THEME.blue}
             title="Publish to Web"
             subtitle="Visible on the public Writha website"
@@ -280,6 +279,7 @@ export default function CreateDiscussion() {
             trackColor={THEME.blue}
           />
           <SettingRow
+            styles={styles} theme={THEME}
             icon="chatbubbles-outline" iconColor={THEME.purpleLight}
             title="Allow Comments"
             subtitle="Let the community reply to your post"
@@ -330,7 +330,7 @@ export default function CreateDiscussion() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   header: {
     paddingTop: Platform.OS === "ios" ? 56 : 40,
@@ -348,12 +348,12 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.accent, paddingHorizontal: 14,
     paddingVertical: 8, borderRadius: 12,
   },
-  typeBadgeTxt: { color: "#000", fontWeight: "900", fontSize: 12, letterSpacing: 1 },
+  typeBadgeTxt: { color: THEME.accentText, fontWeight: "900", fontSize: 12, letterSpacing: 1 },
   postBtn: {
     backgroundColor: THEME.accent, paddingHorizontal: 18,
     paddingVertical: 10, borderRadius: 12,
   },
-  postBtnTxt: { color: "#000", fontWeight: "900", fontSize: 13 },
+  postBtnTxt: { color: THEME.accentText, fontWeight: "900", fontSize: 13 },
   scroll: { padding: 16, paddingBottom: 60 },
   sectionLabel: {
     flexDirection: "row", alignItems: "center", gap: 6,
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", justifyContent: "center",
     gap: 10, marginTop: 24,
   },
-  primaryBtnTxt: { color: "#000", fontWeight: "900", fontSize: 14, letterSpacing: 1 },
+  primaryBtnTxt: { color: THEME.accentText, fontWeight: "900", fontSize: 14, letterSpacing: 1 },
   guidelinesBox: {
     backgroundColor: THEME.ui, borderRadius: 16, padding: 18,
     marginTop: 20, borderWidth: 1, borderColor: THEME.ui2,
@@ -438,5 +438,5 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.accent, paddingHorizontal: 40,
     paddingVertical: 16, borderRadius: 18, marginTop: 16,
   },
-  successBtnTxt: { color: "#000", fontWeight: "900", fontSize: 15 },
+  successBtnTxt: { color: THEME.accentText, fontWeight: "900", fontSize: 15 },
 });

@@ -12,23 +12,10 @@ import {
 } from "firebase/firestore";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
-
-const THEME = {
-  bg:           "#F8FAFC",
-  ui:           "#FFFFFF",
-  ui2:          "#E2E8F0",
-  accent:       "#4F46E5",
-  accentDim:    "rgba(79,70,229,0.08)",
-  purple:       "#4F46E5",
-  purpleLight:  "#4F46E5",
-  text:         "#0F172A",
-  textMuted:    "#64748B",
-  green:        "#22C55E",
-  red:          "#EF4444",
-  blue:         "#38BDF8",
-};
 
 type StatType = "overview" | "likes" | "comments" | "weaves";
 
@@ -49,9 +36,9 @@ const formatTime = (ts: any): string => {
 };
 
 // ── EMPTY STATE ───────────────────────────────────────────────────────────
-const EmptyState = ({ icon, label }: { icon: string; label: string }) => (
+const EmptyState = ({ icon, label, styles, theme }: { icon: string; label: string; styles: any; theme: ReturnType<typeof getScreenTheme> }) => (
   <View style={styles.emptyState}>
-    <Ionicons name={icon as any} size={52} color={THEME.ui2} />
+    <Ionicons name={icon as any} size={52} color={theme.textMuted} />
     <Text style={styles.emptyTitle}>{label}</Text>
     <Text style={styles.emptySub}>Be the first to interact with this book!</Text>
   </View>
@@ -59,9 +46,9 @@ const EmptyState = ({ icon, label }: { icon: string; label: string }) => (
 
 // ── STAT BAR ──────────────────────────────────────────────────────────────
 const StatBar = ({
-  label, val, max, color,
+  label, val, max, color, styles,
 }: {
-  label: string; val: number; max: number; color: string;
+  label: string; val: number; max: number; color: string; styles: any;
 }) => (
   <View style={styles.statBarRow}>
     <Text style={styles.statBarLabel}>{label}</Text>
@@ -82,6 +69,9 @@ const StatBar = ({
 
 // ── MAIN SCREEN ───────────────────────────────────────────────────────────
 export default function BookStatsList() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const bookId = Array.isArray(id) ? id[0] : (id as string);
@@ -167,7 +157,7 @@ export default function BookStatsList() {
     <SafeAreaView style={styles.container} edges={["top"]}>
 
       {/* HEADER */}
-      <LinearGradient colors={["#F1F5F9", THEME.bg]} style={styles.header}>
+      <LinearGradient colors={[THEME.bg, THEME.ui]} style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="arrow-back" size={22} color={THEME.text} />
         </TouchableOpacity>
@@ -193,7 +183,7 @@ export default function BookStatsList() {
             <Ionicons
               name={tab.icon as any}
               size={14}
-              color={activeTab === tab.key ? "#000" : THEME.textMuted}
+              color={activeTab === tab.key ? THEME.accentText : THEME.textMuted}
             />
             <Text style={[styles.tabTxt, activeTab === tab.key && styles.tabTxtActive]}>
               {tab.label}
@@ -229,10 +219,10 @@ export default function BookStatsList() {
           {/* Engagement bar chart */}
           <View style={styles.chartCard}>
             <Text style={styles.chartTitle}>ENGAGEMENT BREAKDOWN</Text>
-            <StatBar label="Views"    val={book?.views         || 0} max={maxStat} color={THEME.blue}        />
-            <StatBar label="Likes"    val={book?.likesCount    || 0} max={maxStat} color={THEME.red}         />
-            <StatBar label="Comments" val={book?.commentsCount || 0} max={maxStat} color={THEME.purpleLight} />
-            <StatBar label="Weaves"   val={book?.weavesCount   || 0} max={maxStat} color={THEME.accent}      />
+            <StatBar styles={styles} label="Views"    val={book?.views         || 0} max={maxStat} color={THEME.blue}        />
+            <StatBar styles={styles} label="Likes"    val={book?.likesCount    || 0} max={maxStat} color={THEME.red}         />
+            <StatBar styles={styles} label="Comments" val={book?.commentsCount || 0} max={maxStat} color={THEME.purpleLight} />
+            <StatBar styles={styles} label="Weaves"   val={book?.weavesCount   || 0} max={maxStat} color={THEME.accent}      />
           </View>
 
           {/* Book details */}
@@ -290,7 +280,7 @@ export default function BookStatsList() {
               <Ionicons name="heart" size={16} color={THEME.red} />
             </TouchableOpacity>
           )}
-          ListEmptyComponent={<EmptyState icon="heart-dislike-outline" label="No likes yet" />}
+          ListEmptyComponent={<EmptyState styles={styles} theme={THEME} icon="heart-dislike-outline" label="No likes yet" />}
         />
       )}
 
@@ -324,7 +314,7 @@ export default function BookStatsList() {
               </View>
             </TouchableOpacity>
           )}
-          ListEmptyComponent={<EmptyState icon="chatbubble-outline" label="No comments yet" />}
+          ListEmptyComponent={<EmptyState styles={styles} theme={THEME} icon="chatbubble-outline" label="No comments yet" />}
         />
       )}
 
@@ -390,7 +380,7 @@ export default function BookStatsList() {
               </View>
             </TouchableOpacity>
           )}
-          ListEmptyComponent={<EmptyState icon="git-network-outline" label="No weaves yet" />}
+          ListEmptyComponent={<EmptyState styles={styles} theme={THEME} icon="git-network-outline" label="No weaves yet" />}
         />
       )}
 
@@ -399,7 +389,7 @@ export default function BookStatsList() {
 }
 
 // ── STYLES ────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:    { flex: 1, backgroundColor: THEME.bg },
   center:       { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: THEME.bg },
 

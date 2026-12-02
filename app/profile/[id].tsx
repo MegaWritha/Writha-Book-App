@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState, useRef, useCallback } from "react";
+import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, Image, TouchableOpacity,
   Dimensions, StatusBar, ActivityIndicator, Alert, Share
@@ -12,15 +12,11 @@ import { collection, query, onSnapshot, doc, where, getDoc } from "firebase/fire
 import FollowButton from "../user/FollowButton";
 import { WeaveCard } from "@/components/WeaveCard";
 import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
 const TABS = ["Posts", "Discussions", "Books Read"];
 
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9",
-  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
-  text: "#0F172A", textMuted: "#64748B",
-};
 
 interface BookItem {
   id: string;
@@ -36,11 +32,13 @@ interface BookStats {
 const BookActionGrid = ({
   item,
   likedIds,
-  stats,
+  stats, styles, THEME,
 }: {
   item: BookItem;
   likedIds: string[];
   stats: { likeCount: number; commentCount: number };
+  styles: any;
+  THEME: ReturnType<typeof getScreenTheme>;
 }) => {
   const isLiked = likedIds.includes(item.id);
   return (
@@ -58,9 +56,9 @@ const BookActionGrid = ({
 };
 
 // FIX #7: onError fallback works on both iOS and Android (defaultSource is iOS-only)
-const BookCoverImage = ({ uri, title }: { uri: string; title: string }) => {
+const BookCoverImage = ({ uri, title, styles, THEME }: { uri: string; title: string; styles: any; THEME: ReturnType<typeof getScreenTheme> }) => {
   const [src, setSrc] = useState(uri);
-  const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(title)}&size=200&background=F1F5F9&color=4F46E5`;
+  const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(title)}&size=200&background=${THEME.ui2.replace("#", "")}&color=${THEME.accent.replace("#", "")}`;
   return <Image source={{ uri: src }} style={styles.bookCover} onError={() => setSrc(fallback)} />;
 };
 
@@ -69,6 +67,8 @@ export default function ScholarProfileScreen() {
   const id = (params.id || params.uid) as string;
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
 
   // ✅ FIX: Wait for Firebase auth to confirm who is logged in before computing isMe
   const [authReady, setAuthReady] = useState(false);
@@ -228,7 +228,7 @@ export default function ScholarProfileScreen() {
 
   const getAvatar = () =>
     profile?.profilePic || profile?.photoURL || profile?.photo ||
-    `https://ui-avatars.com/api/?name=${encodeURIComponent(getDisplayName())}&background=F1F5F9&color=4F46E5`;
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(getDisplayName())}&background=${THEME.ui2.replace("#", "")}&color=${THEME.accent.replace("#", "")}`;
 
   if (profileError) {
     return (
@@ -267,7 +267,7 @@ export default function ScholarProfileScreen() {
           {profile?.coverPic ? (
             <Image source={{ uri: profile.coverPic }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
-            <LinearGradient colors={isDark ? ["#1F2937", "#111827", colors.background] : ["#DBEAFE", "#E0E7FF", colors.background]} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={isDark ? [colors.surfaceSecondary, colors.surface, colors.background] : [colors.surfaceSecondary, colors.background, colors.background]} style={StyleSheet.absoluteFill} />
           )}
           <View style={styles.coverOverlay} />
         </View>
@@ -381,13 +381,15 @@ export default function ScholarProfileScreen() {
                 {libraryBooks.map((item) => (
                   <View key={item.id} style={styles.bookWrap}>
                     <TouchableOpacity style={styles.bookCoverFrame} onPress={() => router.push(`/book/${item.id}` as any)} activeOpacity={0.85}>
-                      <BookCoverImage uri={item.cover} title={item.title} />
+                      <BookCoverImage uri={item.cover} title={item.title} styles={styles} THEME={THEME} />
                     </TouchableOpacity>
                     <Text style={[styles.bookTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
                     <BookActionGrid
                       item={item}
                       likedIds={likedIds}
                       stats={bookStats[item.id] ?? { likeCount: 0, commentCount: 0 }}
+                      styles={styles}
+                      THEME={THEME}
                     />
                   </View>
                 ))}
@@ -406,7 +408,7 @@ export default function ScholarProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: THEME.bg },
   errorScreen: { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center", padding: 30 },

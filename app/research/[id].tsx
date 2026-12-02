@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Image, ActivityIndicator, Animated, Dimensions,
@@ -14,25 +14,11 @@ import {
   arrayUnion, arrayRemove,
 } from "firebase/firestore";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg:          "#F8FAFC",
-  ui:          "#FFFFFF",
-  ui2:         "#E2E8F0",
-  accent:      "#4F46E5",
-  accentDim:   "rgba(79,70,229,0.10)",
-  purple:      "#4F46E5",
-  purpleLight: "#4F46E5",
-  text:        "#E2E8F0",
-  textMuted:   "#94A3B8",
-  green:       "#22C55E",
-  red:         "#EF4444",
-  blue:        "#38BDF8",
-  cyan:        "#00D1FF",
-  border:      "#E2E8F0",
-};
 
 const formatTime = (ts: any): string => {
   if (!ts) return "";
@@ -46,7 +32,7 @@ const formatTime = (ts: any): string => {
 };
 
 // ── MARKDOWN RENDERER ─────────────────────────────────────────────────────
-const renderBody = (text: string) => {
+const renderBody = (text: string, styles: any) => {
   if (!text) return null;
   return text.split("\n").map((line, i) => {
     if (line.startsWith("## ")) {
@@ -90,6 +76,9 @@ const renderBody = (text: string) => {
 };
 
 export default function ResearchDetailScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const { id }  = useLocalSearchParams<{ id: string }>();
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
@@ -217,7 +206,7 @@ export default function ResearchDetailScreen() {
 
   const headerBg = scrollY.interpolate({
     inputRange:  [0, 200],
-    outputRange: ["rgba(15,7,26,0)", "rgba(15,7,26,1)"],
+    outputRange: [isDark ? "rgba(17,9,26,0)" : "rgba(251,249,253,0)", isDark ? "rgba(17,9,26,1)" : "rgba(251,249,253,1)"],
     extrapolate: "clamp",
   });
 
@@ -255,7 +244,7 @@ export default function ResearchDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* FLOATING HEADER */}
       <Animated.View style={[
@@ -305,7 +294,7 @@ export default function ResearchDetailScreen() {
 
           {isPaid && (
             <View style={styles.paidBadge}>
-              <Ionicons name="lock-closed" size={12} color="#000" />
+              <Ionicons name="lock-closed" size={12} color={THEME.accentText} />
               <Text style={styles.paidBadgeTxt}>
                 ₦{research.price?.toLocaleString()} — Premium
               </Text>
@@ -356,7 +345,7 @@ export default function ResearchDetailScreen() {
                 <Ionicons
                   name={tab.icon as any}
                   size={14}
-                  color={activeTab === tab.key ? "#000" : THEME.textMuted}
+                  color={activeTab === tab.key ? THEME.accentText : THEME.textMuted}
                 />
                 <Text style={[
                   styles.tabTxt,
@@ -395,7 +384,7 @@ export default function ResearchDetailScreen() {
                     style={styles.purchaseBtn}
                     onPress={() => router.push(`/checkout/${research.id}` as any)}
                   >
-                    <Ionicons name="cart-outline" size={18} color="#000" />
+                    <Ionicons name="cart-outline" size={18} color={THEME.accentText} />
                     <Text style={styles.purchaseBtnTxt}>
                       Buy for ₦{research.price?.toLocaleString()}
                     </Text>
@@ -415,7 +404,7 @@ export default function ResearchDetailScreen() {
                 /* FULL BODY */
                 <View style={styles.bodyWrap}>
                   {bodyText
-                    ? renderBody(bodyText)
+                    ? renderBody(bodyText, styles)
                     : (
                       <Text style={styles.noBodyTxt}>
                         No body content found for this research.
@@ -477,7 +466,7 @@ export default function ResearchDetailScreen() {
                     },
                   } as any)}
                 >
-                  <MaterialCommunityIcons name="feather" size={15} color="#000" />
+                  <MaterialCommunityIcons name="feather" size={15} color={THEME.accentText} />
                   <Text style={styles.weaveBtnTxt}>WEAVE</Text>
                 </TouchableOpacity>
               </View>
@@ -568,13 +557,13 @@ export default function ResearchDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:             { flex: 1, backgroundColor: THEME.bg },
   loadingScreen:         { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center", gap: 16 },
   loadingTxt:            { color: THEME.textMuted, fontSize: 14 },
   errorTxt:              { color: THEME.text, fontSize: 16, fontWeight: "700" },
   backBtnLarge:          { marginTop: 16, backgroundColor: THEME.accent, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 14 },
-  backBtnLargeTxt:       { color: "#000", fontWeight: "900", fontSize: 14 },
+  backBtnLargeTxt:       { color: THEME.accentText, fontWeight: "900", fontSize: 14 },
 
   // Floating header
   floatingHeader:        { position: "absolute", top: 0, left: 0, right: 0, zIndex: 100, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 12 },
@@ -591,7 +580,7 @@ const styles = StyleSheet.create({
   institutionRow:        { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
   institutionTxt:        { color: THEME.textMuted, fontSize: 13 },
   paidBadge:             { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: THEME.accent, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, marginTop: 16 },
-  paidBadgeTxt:          { color: "#000", fontWeight: "900", fontSize: 12 },
+  paidBadgeTxt:          { color: THEME.accentText, fontWeight: "900", fontSize: 12 },
 
   // Content
   content:               { paddingHorizontal: 20, paddingTop: 24 },
@@ -608,7 +597,7 @@ const styles = StyleSheet.create({
   tab:                   { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 11 },
   tabActive:             { backgroundColor: THEME.accent },
   tabTxt:                { color: THEME.textMuted, fontWeight: "700", fontSize: 13 },
-  tabTxtActive:          { color: "#000", fontWeight: "900" },
+  tabTxtActive:          { color: THEME.accentText, fontWeight: "900" },
 
   // Abstract
   abstractCard:          { backgroundColor: THEME.cyan + "08", borderRadius: 16, padding: 18, marginBottom: 20, borderWidth: 1, borderColor: THEME.cyan + "20" },
@@ -634,7 +623,7 @@ const styles = StyleSheet.create({
   paywallTitle:          { color: THEME.text, fontSize: 18, fontWeight: "900" },
   paywallSub:            { color: THEME.textMuted, fontSize: 13, textAlign: "center" },
   purchaseBtn:           { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.accent, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 14, marginTop: 8 },
-  purchaseBtnTxt:        { color: "#000", fontWeight: "900", fontSize: 14 },
+  purchaseBtnTxt:        { color: THEME.accentText, fontWeight: "900", fontSize: 14 },
   previewLabel:          { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 2, alignSelf: "flex-start" },
   previewTxt:            { color: THEME.textMuted, fontSize: 14, lineHeight: 22 },
 
@@ -648,7 +637,7 @@ const styles = StyleSheet.create({
   actionBtn:             { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui },
   actionTxt:             { color: THEME.textMuted, fontSize: 13, fontWeight: "700" },
   weaveBtn:              { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.accent, marginLeft: "auto" },
-  weaveBtnTxt:           { color: "#000", fontWeight: "900", fontSize: 11, letterSpacing: 1 },
+  weaveBtnTxt:           { color: THEME.accentText, fontWeight: "900", fontSize: 11, letterSpacing: 1 },
 
   // Comments
   commentsSection:       { paddingTop: 8 },

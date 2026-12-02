@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -15,29 +15,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { LinearGradient } from "expo-linear-gradient";
 import { auth, db } from "../lib/firebase";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg:          "#07030F",
-  ui:          "#0F0820",
-  ui2:         "#170D2E",
-  ui3:         "#201540",
-  accent:      "#4F46E5",
-  accentDim:   "rgba(79,70,229,0.08)",
-  purple:      "#4F46E5",
-  purpleLight: "#4F46E5",
-  purpleDim:   "rgba(79,70,229,0.15)",
-  text:        "#0F172A",
-  textMuted:   "#6B5F80",
-  green:       "#22C55E",
-  red:         "#EF4444",
-  blue:        "#38BDF8",
-  border:      "#1A1030",
-};
 
 const PLANS = [
   {
@@ -92,6 +77,9 @@ const STATS = [
 ];
 
 export default function AdvertiseScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const uid = auth.currentUser?.uid;
   
@@ -158,7 +146,7 @@ export default function AdvertiseScreen() {
             colors={[THEME.accent, THEME.purple]}
             style={styles.successIconBg}
           >
-            <Ionicons name="checkmark" size={48} color="#000" />
+            <Ionicons name="checkmark" size={48} color={THEME.accentText} />
           </LinearGradient>
           <Text style={styles.successTitle}>Inquiry Received!</Text>
           <Text style={styles.successText}>
@@ -364,11 +352,11 @@ export default function AdvertiseScreen() {
               disabled={submitting || !selectedPlan || !formData.name || !formData.email || !formData.bookTitle}
             >
               {submitting ? (
-                <ActivityIndicator color="#000" />
+                <ActivityIndicator color={THEME.accentText} />
               ) : (
                 <>
                   <Text style={styles.submitButtonText}>Submit Inquiry</Text>
-                  <Ionicons name="arrow-forward" size={18} color="#000" />
+                  <Ionicons name="arrow-forward" size={18} color={THEME.accentText} />
                 </>
               )}
             </TouchableOpacity>
@@ -410,7 +398,7 @@ export default function AdvertiseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: THEME.bg,
@@ -570,7 +558,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   popularBadgeText: {
-    color: "#fff",
+    color: THEME.accentText,
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1,
@@ -695,7 +683,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   submitButtonText: {
-    color: "#000",
+    color: THEME.accentText,
     fontSize: 16,
     fontWeight: "900",
   },

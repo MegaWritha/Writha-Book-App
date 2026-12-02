@@ -10,14 +10,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { db } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
-
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
-  text: "#0F172A", textMuted: "#64748B", green: "#22C55E",
-};
 
 interface Section {
   index: number;
@@ -29,6 +25,9 @@ interface Section {
 }
 
 export default function ChaptersScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -272,7 +271,7 @@ export default function ChaptersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: THEME.bg },
   header: { paddingHorizontal: 16, paddingBottom: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

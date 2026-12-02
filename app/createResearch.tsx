@@ -14,24 +14,8 @@ import {
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
-
-const THEME = {
-  bg:          "#F8FAFC",
-  ui:          "#FFFFFF",
-  ui2:         "#E2E8F0",
-  ui3:         "#3D2660",
-  accent:      "#4F46E5",
-  accentDim:   "rgba(79,70,229,0.10)",
-  purple:      "#4F46E5",
-  purpleLight: "#4F46E5",
-  text:        "#E2E8F0",
-  textMuted:   "#94A3B8",
-  green:       "#22C55E",
-  red:         "#EF4444",
-  blue:        "#38BDF8",
-  cyan:        "#00D1FF",
-  orange:      "#F97316",
-};
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 type ResearchMethod = "MANUAL" | "PDF" | "SCRIPT";
 
@@ -70,20 +54,21 @@ const webConfirm = (
 };
 
 // ── SECTION LABEL ─────────────────────────────────────────────────────────
-const SectionLabel = ({ label, icon }: { label: string; icon?: string }) => (
+const SectionLabel = ({ label, icon, styles, theme }: { label: string; icon?: string; styles: any; theme: ReturnType<typeof getScreenTheme> }) => (
   <View style={styles.sectionLabel}>
-    {icon && <Ionicons name={icon as any} size={14} color={THEME.accent} />}
+    {icon && <Ionicons name={icon as any} size={14} color={theme.accent} />}
     <Text style={styles.sectionLabelTxt}>{label}</Text>
   </View>
 );
 
 // ── SETTING ROW ───────────────────────────────────────────────────────────
 const SettingRow = ({
-  icon, iconColor = THEME.purpleLight, title, subtitle,
-  value, onValueChange, trackColor,
+  icon, iconColor, title, subtitle,
+  value, onValueChange, trackColor, styles, theme,
 }: {
   icon: string; iconColor?: string; title: string; subtitle: string;
   value: boolean; onValueChange: (v: boolean) => void; trackColor?: string;
+  styles: any; theme: ReturnType<typeof getScreenTheme>;
 }) => (
   <View style={styles.settingRow}>
     <View style={[styles.settingIcon, { backgroundColor: iconColor + "20" }]}>
@@ -96,14 +81,17 @@ const SettingRow = ({
     <Switch
       value={value}
       onValueChange={onValueChange}
-      trackColor={{ false: THEME.ui2, true: trackColor || THEME.purple }}
-      thumbColor={value ? THEME.accent : THEME.textMuted}
+      trackColor={{ false: theme.ui2, true: trackColor || theme.purple }}
+      thumbColor={value ? theme.accent : theme.textMuted}
     />
   </View>
 );
 
 export default function CreateResearch() {
   const router = useRouter();
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const user   = auth.currentUser;
   if (!user) return null;
 
@@ -468,7 +456,7 @@ export default function CreateResearch() {
                   tab === "details"  ? "layers-outline"   : "settings-outline"
                 }
                 size={14}
-                color={activeTab === tab ? "#000" : THEME.textMuted}
+              color={activeTab === tab ? THEME.accentText : THEME.textMuted}
               />
               <Text style={[styles.tabTxt, activeTab === tab && styles.tabTxtActive]}>
                 {tab.toUpperCase()}
@@ -499,7 +487,7 @@ export default function CreateResearch() {
           {activeTab === "content" && (
             <View>
               {/* SUBMISSION METHOD */}
-              <SectionLabel label="SUBMISSION METHOD" icon="layers-outline" />
+              <SectionLabel styles={styles} theme={THEME} label="SUBMISSION METHOD" icon="layers-outline" />
               <View style={styles.methodGrid}>
                 {([
                   { key: "MANUAL", icon: "create-outline",   label: "Type It",      sub: "Write directly in app"  },
@@ -513,12 +501,12 @@ export default function CreateResearch() {
                   >
                     <Ionicons
                       name={m.icon as any} size={22}
-                      color={resMethod === m.key ? "#000" : THEME.purpleLight}
+                      color={resMethod === m.key ? THEME.accentText : THEME.purpleLight}
                     />
-                    <Text style={[styles.methodCardLabel, resMethod === m.key && { color: "#000" }]}>
+                    <Text style={[styles.methodCardLabel, resMethod === m.key && { color: THEME.accentText }]}>
                       {m.label}
                     </Text>
-                    <Text style={[styles.methodCardSub, resMethod === m.key && { color: "#00000099" }]}>
+                    <Text style={[styles.methodCardSub, resMethod === m.key && { color: THEME.accentText }]}>
                       {m.sub}
                     </Text>
                   </TouchableOpacity>
@@ -526,7 +514,7 @@ export default function CreateResearch() {
               </View>
 
               {/* COVER IMAGE */}
-              <SectionLabel label="COVER IMAGE (OPTIONAL)" icon="image-outline" />
+              <SectionLabel styles={styles} theme={THEME} label="COVER IMAGE (OPTIONAL)" icon="image-outline" />
               <TouchableOpacity style={styles.coverPicker} onPress={pickCover} activeOpacity={0.85}>
                 {resCoverUri ? (
                   <View style={styles.coverPreviewWrap}>
@@ -546,7 +534,7 @@ export default function CreateResearch() {
               </TouchableOpacity>
 
               {/* TITLE */}
-              <SectionLabel label="RESEARCH TITLE *" icon="bookmark-outline" />
+              <SectionLabel styles={styles} theme={THEME} label="RESEARCH TITLE *" icon="bookmark-outline" />
               <TextInput
                 style={styles.titleInput}
                 placeholder="Full title of your research..."
@@ -563,7 +551,7 @@ export default function CreateResearch() {
               </View>
 
               {/* ABSTRACT */}
-              <SectionLabel label="ABSTRACT *" icon="document-text-outline" />
+              <SectionLabel styles={styles} theme={THEME} label="ABSTRACT *" icon="document-text-outline" />
               <TextInput
                 style={styles.abstractInput}
                 placeholder="Summarise your research (min 50 characters)..."
@@ -583,7 +571,7 @@ export default function CreateResearch() {
               {/* CONTENT AREA */}
               {resMethod === "MANUAL" && (
                 <>
-                  <SectionLabel label="RESEARCH BODY *" icon="create-outline" />
+                  <SectionLabel styles={styles} theme={THEME} label="RESEARCH BODY *" icon="create-outline" />
                   <TextInput
                     style={styles.bodyInput}
                     placeholder={"Write your full research here...\n\nMin 300 characters required.\n## Heading\n**bold**\n> quote\n• bullet"}
@@ -623,7 +611,7 @@ export default function CreateResearch() {
 
               {resMethod === "SCRIPT" && (
                 <>
-                  <SectionLabel label="PASTE SCRIPT / FORMATTED TEXT" icon="code-outline" />
+                  <SectionLabel styles={styles} theme={THEME} label="PASTE SCRIPT / FORMATTED TEXT" icon="code-outline" />
                   <View style={styles.scriptBox}>
                     <TextInput
                       style={styles.scriptInput}
@@ -645,7 +633,7 @@ export default function CreateResearch() {
 
               {resMethod === "PDF" && (
                 <>
-                  <SectionLabel label="UPLOAD PDF *" icon="document-outline" />
+                  <SectionLabel styles={styles} theme={THEME} label="UPLOAD PDF *" icon="document-outline" />
                   {resPdfUrl ? (
                     <View style={styles.pdfUploaded}>
                       <View style={styles.pdfUploadedIcon}>
@@ -732,7 +720,7 @@ export default function CreateResearch() {
           {activeTab === "details" && (
             <View>
               {/* CATEGORY */}
-              <SectionLabel label="CATEGORY" icon="folder-outline" />
+              <SectionLabel styles={styles} theme={THEME} label="CATEGORY" icon="folder-outline" />
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -758,7 +746,7 @@ export default function CreateResearch() {
               </ScrollView>
 
               {/* FIELD OF STUDY */}
-              <SectionLabel label="FIELD OF STUDY *" icon="school-outline" />
+              <SectionLabel styles={styles} theme={THEME} label="FIELD OF STUDY *" icon="school-outline" />
               <View style={styles.fieldGrid}>
                 {FIELDS_OF_STUDY.map((f) => (
                   <TouchableOpacity
@@ -783,7 +771,7 @@ export default function CreateResearch() {
               )}
 
               {/* INSTITUTION */}
-              <SectionLabel label="INSTITUTION (OPTIONAL)" icon="business-outline" />
+              <SectionLabel styles={styles} theme={THEME} label="INSTITUTION (OPTIONAL)" icon="business-outline" />
               <TextInput
                 style={styles.fieldInput}
                 placeholder="University, college, or organisation..."
@@ -793,7 +781,7 @@ export default function CreateResearch() {
               />
 
               {/* TAGS */}
-              <SectionLabel label={`TAGS (${resTags.length}/6)`} icon="pricetags-outline" />
+              <SectionLabel styles={styles} theme={THEME} label={`TAGS (${resTags.length}/6)`} icon="pricetags-outline" />
               <View style={styles.tagRow}>
                 <TextInput
                   style={styles.tagInput}
@@ -842,8 +830,9 @@ export default function CreateResearch() {
           {activeTab === "settings" && (
             <View>
               {/* MONETISATION */}
-              <SectionLabel label="MONETISATION" icon="cash-outline" />
+              <SectionLabel styles={styles} theme={THEME} label="MONETISATION" icon="cash-outline" />
               <SettingRow
+                styles={styles} theme={THEME}
                 icon="cash-outline" iconColor={THEME.green}
                 title="Sell This Research"
                 subtitle="Readers pay to access the full content"
@@ -874,8 +863,9 @@ export default function CreateResearch() {
               )}
 
               {/* PUBLISH SETTINGS */}
-              <SectionLabel label="PUBLISH SETTINGS" icon="settings-outline" />
+              <SectionLabel styles={styles} theme={THEME} label="PUBLISH SETTINGS" icon="settings-outline" />
               <SettingRow
+                styles={styles} theme={THEME}
                 icon="globe-outline" iconColor={THEME.blue}
                 title="Publish to Web"
                 subtitle="Visible on the public Writha website"
@@ -891,6 +881,7 @@ export default function CreateResearch() {
                 </View>
               )}
               <SettingRow
+                styles={styles} theme={THEME}
                 icon="chatbubbles-outline" iconColor={THEME.purpleLight}
                 title="Allow Comments"
                 subtitle="Let readers comment on your research"
@@ -944,7 +935,7 @@ export default function CreateResearch() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:             { flex: 1, backgroundColor: THEME.bg },
 
   // Header
@@ -952,7 +943,7 @@ const styles = StyleSheet.create({
   closeBtn:              { width: 38, height: 38, borderRadius: 12, backgroundColor: THEME.ui2, justifyContent: "center", alignItems: "center" },
   headerCenter:          { flex: 1, alignItems: "center" },
   typeBadge:             { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: THEME.cyan, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
-  typeBadgeTxt:          { color: "#000", fontWeight: "900", fontSize: 12, letterSpacing: 1 },
+  typeBadgeTxt:          { color: THEME.accentText, fontWeight: "900", fontSize: 12, letterSpacing: 1 },
   draftHeaderBtn:        { borderWidth: 1, borderColor: THEME.purpleLight, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
   draftHeaderBtnTxt:     { color: THEME.purpleLight, fontWeight: "900", fontSize: 12 },
 
@@ -966,7 +957,7 @@ const styles = StyleSheet.create({
   tab:                   { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingVertical: 12, position: "relative" },
   tabActive:             { backgroundColor: THEME.accent },
   tabTxt:                { color: THEME.textMuted, fontWeight: "800", fontSize: 11 },
-  tabTxtActive:          { color: "#000" },
+  tabTxtActive:          { color: THEME.accentText },
   tabDot:                { position: "absolute", top: 6, right: 14, width: 7, height: 7, borderRadius: 4, backgroundColor: THEME.red },
 
   // Scroll
@@ -1014,7 +1005,7 @@ const styles = StyleSheet.create({
   categoryPill:          { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.ui2, marginRight: 8 },
   categoryPillActive:    { backgroundColor: THEME.accent, borderColor: THEME.accent },
   categoryPillTxt:       { color: THEME.textMuted, fontWeight: "700", fontSize: 12 },
-  categoryPillTxtActive: { color: "#000" },
+  categoryPillTxtActive: { color: THEME.accentText },
 
   // Field
   fieldGrid:             { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
@@ -1077,7 +1068,7 @@ const styles = StyleSheet.create({
 
   // Buttons
   primaryBtn:            { backgroundColor: THEME.accent, borderRadius: 18, padding: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 24 },
-  primaryBtnTxt:         { color: "#000", fontWeight: "900", fontSize: 14, letterSpacing: 1 },
+  primaryBtnTxt:         { color: THEME.accentText, fontWeight: "900", fontSize: 14, letterSpacing: 1 },
   draftBtn:              { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, marginTop: 10 },
   draftBtnTxt:           { color: THEME.purpleLight, fontWeight: "800", fontSize: 14 },
 });

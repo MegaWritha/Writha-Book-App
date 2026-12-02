@@ -14,6 +14,8 @@ import { auth } from "@/lib/firebase";
 import { sendEmailVerification, reload, signOut } from "firebase/auth";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 // ============ CONSTANTS ============
 const POLLING_INTERVAL = 3000;        // Check every 3 seconds
@@ -24,6 +26,9 @@ const EMAIL_CHECK_TIMEOUT = 10000;    // 10 second timeout for reload
 type VerificationStatus = "pending" | "verified" | "error" | "idle";
 
 export default function VerifyEmail() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   // ============ STATE ============
   const [user, setUser] = useState(auth.currentUser);
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>("pending");
@@ -303,9 +308,9 @@ export default function VerifyEmail() {
   // ============ LOADING STATE ============
   if (!user) {
     return (
-      <LinearGradient colors={["#4A00E0", "#2D0081"]} style={styles.container}>
+      <LinearGradient colors={isDark ? [THEME.bg, THEME.ui] : [THEME.bg, THEME.ui2]} style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#4F46E5" />
+          <ActivityIndicator size="large" color={THEME.accent} />
           <Text style={styles.loadingText}>Loading...</Text>
         </View>
       </LinearGradient>
@@ -314,14 +319,14 @@ export default function VerifyEmail() {
 
   // ============ RENDER ============
   return (
-    <LinearGradient colors={["#4A00E0", "#2D0081"]} style={styles.container}>
+    <LinearGradient colors={isDark ? [THEME.bg, THEME.ui] : [THEME.bg, THEME.ui2]} style={styles.container}>
       <View style={styles.glassCard}>
         {/* Icon with auto-check indicator */}
         <View style={styles.iconContainer}>
-          <Ionicons name="mail-open-outline" size={80} color="#4F46E5" />
+          <Ionicons name="mail-open-outline" size={80} color={THEME.accent} />
           {autoChecking && (
             <View style={styles.checkingIndicator}>
-              <ActivityIndicator size="small" color="#4F46E5" />
+              <ActivityIndicator size="small" color={THEME.accent} />
             </View>
           )}
         </View>
@@ -335,7 +340,7 @@ export default function VerifyEmail() {
         {/* Auto-checking status */}
         {autoChecking && (
           <View style={styles.statusBanner}>
-            <Ionicons name="checkmark-circle-outline" size={16} color="#4F46E5" />
+            <Ionicons name="checkmark-circle-outline" size={16} color={THEME.accent} />
             <Text style={styles.statusText}>
               Checking automatically... ({pollingAttemptsRef.current}/{MAX_POLLING_ATTEMPTS})
             </Text>
@@ -349,7 +354,7 @@ export default function VerifyEmail() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#000" />
+            <ActivityIndicator color={THEME.accentText} />
           ) : (
             <Text style={styles.btnText}>I've Verified My Email</Text>
           )}
@@ -366,7 +371,7 @@ export default function VerifyEmail() {
           disabled={resending || resendCooldown > 0}
         >
           {resending ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={THEME.accentText} />
           ) : (
             <Text style={styles.resendText}>
               {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend Link"}
@@ -376,7 +381,7 @@ export default function VerifyEmail() {
 
         {/* Help section */}
         <View style={styles.helpBox}>
-          <Ionicons name="bulb-outline" size={16} color="#4F46E5" />
+          <Ionicons name="bulb-outline" size={16} color={THEME.accent} />
           <Text style={styles.helpText}>
             Didn't receive the email? Check your spam folder or request a new link.
           </Text>
@@ -391,16 +396,16 @@ export default function VerifyEmail() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, justifyContent: "center", padding: 25 },
   loadingContainer: { justifyContent: "center", alignItems: "center", gap: 20 },
-  loadingText: { color: "#fff", fontSize: 16 },
+  loadingText: { color: THEME.text, fontSize: 16 },
   glassCard: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: THEME.ui,
     borderRadius: 35,
     padding: 35,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
+    borderColor: THEME.border,
     alignItems: "center",
   },
   iconContainer: { position: "relative", alignItems: "center", justifyContent: "center" },
@@ -408,18 +413,18 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: -5,
     right: -5,
-    backgroundColor: "rgba(74, 0, 224, 0.9)",
+    backgroundColor: THEME.accent,
     borderRadius: 20,
     padding: 8,
     borderWidth: 2,
-    borderColor: "rgba(255, 215, 0, 0.5)",
+    borderColor: THEME.border,
   },
-  title: { color: "#fff", fontSize: 24, fontWeight: "bold", marginTop: 20, textAlign: "center" },
-  subtitle: { color: "rgba(255,255,255,0.7)", textAlign: "center", marginTop: 15, lineHeight: 22, fontSize: 15 },
-  emailText: { color: "#4F46E5", fontWeight: "bold" },
+  title: { color: THEME.text, fontSize: 24, fontWeight: "bold", marginTop: 20, textAlign: "center" },
+  subtitle: { color: THEME.textMuted, textAlign: "center", marginTop: 15, lineHeight: 22, fontSize: 15 },
+  emailText: { color: THEME.accent, fontWeight: "bold" },
   statusBanner: {
     flexDirection: "row",
-    backgroundColor: "rgba(255, 215, 0, 0.15)",
+    backgroundColor: THEME.accentDim,
     borderRadius: 12,
     padding: 12,
     marginTop: 20,
@@ -427,29 +432,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     borderLeftWidth: 3,
-    borderLeftColor: "#4F46E5",
+    borderLeftColor: THEME.accent,
   },
-  statusText: { color: "rgba(255,255,255,0.8)", fontSize: 12, fontWeight: "600", flex: 1 },
+  statusText: { color: THEME.text, fontSize: 12, fontWeight: "600", flex: 1 },
   goldBtn: {
-    backgroundColor: "#4F46E5",
+    backgroundColor: THEME.accent,
     width: "100%",
     padding: 20,
     borderRadius: 15,
     alignItems: "center",
     marginTop: 30,
     elevation: 5,
-    shadowColor: "#4F46E5",
+    shadowColor: THEME.accent,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
   },
-  btnText: { fontWeight: "bold", color: "#000", fontSize: 16 },
+  btnText: { fontWeight: "bold", color: THEME.accentText, fontSize: 16 },
   btnDisabled: { opacity: 0.6 },
   resendBtn: { marginTop: 20, paddingVertical: 12 },
-  resendText: { color: "#fff", fontWeight: "600", textDecorationLine: "underline", fontSize: 14 },
+  resendText: { color: THEME.accent, fontWeight: "600", textDecorationLine: "underline", fontSize: 14 },
   helpBox: {
     flexDirection: "row",
-    backgroundColor: "rgba(255,255,255,0.08)",
+    backgroundColor: THEME.ui,
     borderRadius: 12,
     padding: 12,
     marginTop: 30,
@@ -457,7 +462,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: 10,
   },
-  helpText: { color: "rgba(255,255,255,0.6)", fontSize: 12, lineHeight: 18, flex: 1 },
+  helpText: { color: THEME.textMuted, fontSize: 12, lineHeight: 18, flex: 1 },
   backBtn: { marginTop: 10 },
-  backText: { color: "rgba(255,255,255,0.5)", fontSize: 13 },
+  backText: { color: THEME.textMuted, fontSize: 13 },
 });

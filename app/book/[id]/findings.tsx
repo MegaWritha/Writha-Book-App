@@ -10,12 +10,8 @@ import { collection, addDoc, serverTimestamp, doc, updateDoc, increment } from "
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
-  text: "#0F172A", textMuted: "#64748B", green: "#22C55E",
-};
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const CATEGORIES = [
   { key: "insight",   label: "💡 Insight",     color: "#4F46E5" },
@@ -27,6 +23,9 @@ const CATEGORIES = [
 ];
 
 export default function PublishFinding() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const { id, quote, bookTitle } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -109,7 +108,7 @@ export default function PublishFinding() {
     >
       {/* HEADER */}
       <LinearGradient
-        colors={["#F1F5F9", THEME.bg]}
+        colors={[THEME.bg, THEME.ui]}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
@@ -240,7 +239,7 @@ export default function PublishFinding() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 16 },
   backBtn: { width: 40, height: 40, borderRadius: 13, backgroundColor: "rgba(255,255,255,0.05)", justifyContent: "center", alignItems: "center" },

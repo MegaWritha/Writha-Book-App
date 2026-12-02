@@ -7,8 +7,13 @@ import { useRouter } from "expo-router";
 // Database imports
 import { auth, db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot, orderBy } from "firebase/firestore";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 export default function UserFeeds() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const [activeTab, setActiveTab] = useState('Comments');
   const [loading, setLoading] = useState(true);
   const [userContent, setUserContent] = useState<any[]>([]);
@@ -63,7 +68,7 @@ export default function UserFeeds() {
 
     return (
       <View style={styles.readlistCard}>
-        <Ionicons name="book" size={40} color="#4A00E0" />
+        <Ionicons name="book" size={40} color={THEME.accent} />
         <View style={styles.listInfo}>
           <Text style={styles.bookTitle}>{item.bookTitle}</Text>
           <Text style={styles.feedDate}>Added to library</Text>
@@ -74,9 +79,9 @@ export default function UserFeeds() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#4A00E0", "#8E2DE2"]} style={styles.header}>
+      <LinearGradient colors={[THEME.ui2, THEME.bg]} style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={28} color="#fff" />
+          <Ionicons name="arrow-back" size={28} color={THEME.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>My Feeds</Text>
         <Text style={styles.subMessage}>Welcome to Writha, your journey awaits.</Text>
@@ -99,7 +104,7 @@ export default function UserFeeds() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#4A00E0" />
+        <ActivityIndicator size="large" color={THEME.accent} />
         </View>
       ) : (
         <FlatList
@@ -119,26 +124,26 @@ export default function UserFeeds() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: THEME.bg },
   header: { padding: 40, paddingTop: 60, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
   backBtn: { marginBottom: 15 },
-  headerTitle: { color: '#fff', fontSize: 26, fontWeight: 'bold' },
-  subMessage: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 5 },
-  tabBar: { flexDirection: 'row', backgroundColor: '#fff', margin: 20, borderRadius: 15, padding: 5, elevation: 4 },
+  headerTitle: { color: THEME.text, fontSize: 26, fontWeight: 'bold' },
+  subMessage: { color: THEME.textMuted, fontSize: 14, marginTop: 5 },
+  tabBar: { flexDirection: 'row', backgroundColor: THEME.ui, margin: 20, borderRadius: 15, padding: 5, elevation: 4 },
   tab: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 12 },
-  activeTab: { backgroundColor: '#4A00E0' },
-  tabText: { color: '#888', fontWeight: 'bold' },
-  activeTabText: { color: '#fff' },
+  activeTab: { backgroundColor: THEME.accent },
+  tabText: { color: THEME.textMuted, fontWeight: 'bold' },
+  activeTabText: { color: THEME.accentText },
   listContent: { padding: 20 },
-  feedCard: { backgroundColor: '#fff', padding: 20, borderRadius: 20, marginBottom: 15, elevation: 2 },
-  bookTitle: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-  feedText: { color: '#666', marginTop: 8 },
-  feedDate: { color: '#AAA', fontSize: 11, marginTop: 10, textTransform: 'uppercase' },
+  feedCard: { backgroundColor: THEME.ui, padding: 20, borderRadius: 20, marginBottom: 15, elevation: 2 },
+  bookTitle: { fontSize: 16, fontWeight: 'bold', color: THEME.text },
+  feedText: { color: THEME.textMuted, marginTop: 8 },
+  feedDate: { color: THEME.textMuted, fontSize: 11, marginTop: 10, textTransform: 'uppercase' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 50 },
-  emptyText: { color: '#4A00E0', fontSize: 18, fontWeight: 'bold' },
-  emptySub: { color: '#888', marginTop: 10 },
+  emptyText: { color: THEME.accent, fontSize: 18, fontWeight: 'bold' },
+  emptySub: { color: THEME.textMuted, marginTop: 10 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  readlistCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', padding: 15, borderRadius: 20, marginBottom: 15 },
+  readlistCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: THEME.ui, padding: 15, borderRadius: 20, marginBottom: 15 },
   listInfo: { flex: 1, marginLeft: 15 }
 });

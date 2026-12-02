@@ -1,4 +1,5 @@
 import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -34,40 +35,6 @@ const showAlert = (
   }
 };
 
-const DARK_THEME = {
-  mode: "dark" as const,
-  bg: "#0F071A",
-  ui: "#1E1135",
-  ui2: "#2D1B4D",
-  ui3: "#3B2560",
-  accent: "#FFD700",
-  accentDim: "rgba(255,215,0,0.12)",
-  purple: "#6D28D9",
-  purpleLight: "#A78BFA",
-  text: "#EDE8F5",
-  textMuted: "#A99BBE",
-  green: "#22C55E",
-  red: "#EF4444",
-  statusBar: "light-content" as const,
-};
-
-const LIGHT_THEME = {
-  mode: "light" as const,
-  bg: "#F8FAFC",
-  ui: "#FFFFFF",
-  ui2: "#F1F5F9",
-  ui3: "#E2E8F0",
-  accent: "#2563EB",
-  accentDim: "rgba(79,70,229,0.08)",
-  purple: "#4F46E5",
-  purpleLight: "#4F46E5",
-  text: "#0F172A",
-  textMuted: "#64748B",
-  green: "#16A34A",
-  red: "#DC2626",
-  statusBar: "dark-content" as const,
-};
-
 const GENRES = [
   "Romance", "Fantasy", "Mystery", "Thriller", "Sci-Fi",
   "Historical", "Horror", "Biography", "Self-Help", "Poetry",
@@ -94,7 +61,7 @@ export default function WriteStudio() {
 
   const [draftLoaded, setDraftLoaded] = useState(false);
   const { isDark, toggleNightMode } = useTheme();
-  const T = isDark ? DARK_THEME : LIGHT_THEME;
+  const T = getScreenTheme(isDark);
 
   const [activeTab, setActiveTab] = useState<Tab>("Cover & Info");
   const [lastSaved, setLastSaved] = useState<Date | null>(null);

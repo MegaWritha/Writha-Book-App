@@ -1,22 +1,23 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   Alert, ActivityIndicator, Image, StatusBar, Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { auth, db } from "@/lib/firebase";
 import { doc, onSnapshot, updateDoc, arrayRemove, getDoc } from "firebase/firestore";
 
-const T = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", purple: "#4F46E5",
-  text: "#E2E8F0", muted: "#94A3B8", red: "#EF4444",
-};
 
 export default function BlockedUsersScreen() {
   const router = useRouter();
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const T = { bg: THEME.bg, ui: THEME.ui, ui2: THEME.ui2, accent: THEME.accent, purple: THEME.purple, text: THEME.text, muted: THEME.textMuted, red: THEME.red };
+  const styles = useMemo(() => createStyles(T), [isDark]);
   const user = auth.currentUser;
 
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
@@ -82,7 +83,7 @@ export default function BlockedUsersScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
@@ -150,7 +151,7 @@ export default function BlockedUsersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (T: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: T.bg },
   loader: { flex: 1, backgroundColor: T.bg, justifyContent: "center", alignItems: "center" },
   header: {

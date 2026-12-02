@@ -10,6 +10,8 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 // Using @ alias for absolute path safety
 import { db, auth } from "@/lib/firebase";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import {
   collection, addDoc, query, orderBy,
   onSnapshot, serverTimestamp, getDocs, doc, updateDoc, arrayUnion,
@@ -19,6 +21,9 @@ import {
 } from "firebase/firestore";
 
 export default function DiscussionComments() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const { id } = useLocalSearchParams();
   const router = useRouter();
 
@@ -191,7 +196,7 @@ export default function DiscussionComments() {
     >
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={28} color="#4F46E5" />
+          <Ionicons name="chevron-back" size={28} color={THEME.accent} />
         </TouchableOpacity>
         <View>
           <Text style={styles.title}>Comments</Text>
@@ -200,7 +205,7 @@ export default function DiscussionComments() {
       </View>
 
       {loading ? (
-        <View style={styles.center}><ActivityIndicator color="#4F46E5" size="large" /></View>
+        <View style={styles.center}><ActivityIndicator color={THEME.accent} size="large" /></View>
       ) : (
         <FlatList
           data={comments}
@@ -261,7 +266,7 @@ export default function DiscussionComments() {
                   <TouchableOpacity onPress={() => router.push(`/profile/${reply.userId}`)}>
                     <Image source={{uri: reply.userImg}} style={styles.replyPfp} />
                   </TouchableOpacity>
-                  <View style={[styles.bubble, {backgroundColor: '#FFFFFF'}]}>
+                  <View style={styles.bubble}>
                     <View style={styles.bubbleTop}>
                        <Text style={styles.uName}>{reply.userName}</Text>
                        <TouchableOpacity
@@ -283,7 +288,7 @@ export default function DiscussionComments() {
           )}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <MaterialCommunityIcons name="comment-text-outline" size={50} color="#333" />
+              <MaterialCommunityIcons name="comment-text-outline" size={50} color={THEME.textMuted} />
               <Text style={styles.emptyTxt}>Comments empty. Be the first to speak.</Text>
             </View>
           }
@@ -304,13 +309,13 @@ export default function DiscussionComments() {
           <TextInput
             style={styles.input}
             placeholder="Write a thought..."
-            placeholderTextColor="#4F46E5"
+            placeholderTextColor={THEME.textMuted}
             value={text}
             onChangeText={setText}
             multiline
           />
           <TouchableOpacity onPress={handlePost} style={styles.sendBtn}>
-            <Ionicons name="paper-plane" size={20} color="#000" />
+            <Ionicons name="paper-plane" size={20} color={THEME.accentText} />
           </TouchableOpacity>
         </View>
       </View>
@@ -321,19 +326,19 @@ export default function DiscussionComments() {
             <View style={styles.menuIndicator} />
 
             <TouchableOpacity style={styles.menuItem} onPress={() => handleShare(selectedComment?.text)}>
-              <Ionicons name="share-outline" size={20} color="#FFF" />
+              <Ionicons name="share-outline" size={20} color={THEME.text} />
               <Text style={styles.menuText}>Share Thought</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem} onPress={() => handleCopy(selectedComment?.text)}>
-              <Ionicons name="copy-outline" size={20} color="#FFF" />
+              <Ionicons name="copy-outline" size={20} color={THEME.text} />
               <Text style={styles.menuText}>Copy Text</Text>
             </TouchableOpacity>
 
             {selectedComment?.userId === auth.currentUser?.uid && (
               <>
                 <TouchableOpacity style={styles.menuItem} onPress={() => setMenuVisible(false)}>
-                  <Ionicons name="create-outline" size={20} color="#FFF" />
+                  <Ionicons name="create-outline" size={20} color={THEME.text} />
                   <Text style={styles.menuText}>Edit Comment</Text>
                 </TouchableOpacity>
 
@@ -344,8 +349,8 @@ export default function DiscussionComments() {
                     setMenuVisible(false);
                   }}
                 >
-                  <Ionicons name="trash-outline" size={20} color="#EF4444" />
-                  <Text style={[styles.menuText, {color: '#EF4444'}]}>Delete</Text>
+                  <Ionicons name="trash-outline" size={20} color={THEME.red} />
+                  <Text style={[styles.menuText, {color: THEME.red}]}>Delete</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -356,23 +361,23 @@ export default function DiscussionComments() {
   );
 }
 
-const styles = StyleSheet.create({
-  main: { flex: 1, backgroundColor: "#F8FAFC" },
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
+  main: { flex: 1, backgroundColor: THEME.bg },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { marginTop: 50, padding: 20, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#FFFFFF' },
   backBtn: { marginRight: 15 },
-  title: { color: "#FFF", fontSize: 22, fontWeight: "900" },
+  title: { color: THEME.text, fontSize: 22, fontWeight: "900" },
   subTitle: { color: '#4F46E5', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1 },
   commentContainer: { marginBottom: 25 },
   row: { flexDirection: 'row' },
   pfp: { width: 45, height: 45, borderRadius: 22.5, borderWidth: 1.5, borderColor: '#4F46E5' },
-  bubble: { flex: 1, marginLeft: 12, backgroundColor: '#FFFFFF', padding: 15, borderRadius: 20, borderWidth: 1, borderColor: '#333' },
+  bubble: { flex: 1, marginLeft: 12, backgroundColor: THEME.ui, padding: 15, borderRadius: 20, borderWidth: 1, borderColor: THEME.border },
   bubbleTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 5 },
   nameRow: { flexDirection: 'row', alignItems: 'center' },
   uName: { color: '#4F46E5', fontWeight: 'bold', fontSize: 13, marginRight: 8 },
   followBadge: { backgroundColor: '#4F46E5', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   followTxt: { color: '#FFF', fontSize: 10, fontWeight: 'bold' },
-  uText: { color: '#EEE', fontSize: 14, lineHeight: 20 },
+  uText: { color: THEME.text, fontSize: 14, lineHeight: 20 },
   actionRow: { flexDirection: 'row', marginTop: 12, alignItems: 'center' },
   action: { marginRight: 20 },
   actionText: { color: '#4F46E5', fontSize: 11, fontWeight: 'bold' },
@@ -380,16 +385,16 @@ const styles = StyleSheet.create({
   replyLine: { width: 2, backgroundColor: '#333', marginRight: 10, marginBottom: 15 },
   replyPfp: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#4F46E5' },
   empty: { alignItems: 'center', marginTop: 100 },
-  emptyTxt: { color: '#444', marginTop: 10, fontStyle: 'italic' },
-  inputWrapper: { backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#4F46E5' },
-  replyingBar: { backgroundColor: '#E2E8F0', padding: 8, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
+  emptyTxt: { color: THEME.textMuted, marginTop: 10, fontStyle: 'italic' },
+  inputWrapper: { backgroundColor: THEME.ui, borderTopWidth: 1, borderTopColor: THEME.border },
+  replyingBar: { backgroundColor: THEME.ui2, padding: 8, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
   replyingText: { color: '#4F46E5', fontSize: 11 },
   inputRow: { flexDirection: 'row', padding: 15, alignItems: 'center', paddingBottom: Platform.OS === 'ios' ? 40 : 15 },
-  input: { flex: 1, color: '#FFF', fontSize: 15, maxHeight: 100 },
+  input: { flex: 1, color: THEME.text, fontSize: 15, maxHeight: 100 },
   sendBtn: { backgroundColor: '#4F46E5', width: 45, height: 45, borderRadius: 22.5, justifyContent: 'center', alignItems: 'center', marginLeft: 10 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
-  menuContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 25, borderTopRightRadius: 25, padding: 20, paddingBottom: 40, borderTopWidth: 1, borderTopColor: '#4F46E5' },
+  menuContainer: { backgroundColor: THEME.ui, borderTopLeftRadius: 25, borderTopRightRadius: 25, padding: 20, paddingBottom: 40, borderTopWidth: 1, borderTopColor: THEME.border },
   menuIndicator: { width: 40, height: 5, backgroundColor: '#333', borderRadius: 3, alignSelf: 'center', marginBottom: 20 },
   menuItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, borderBottomWidth: 0.5, borderBottomColor: '#333' },
-  menuText: { color: '#FFF', marginLeft: 15, fontSize: 16, fontWeight: '500' },
+  menuText: { color: THEME.text, marginLeft: 15, fontSize: 16, fontWeight: '500' },
 });

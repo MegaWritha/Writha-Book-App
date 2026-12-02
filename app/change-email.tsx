@@ -1,24 +1,25 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   Alert, ActivityIndicator, ScrollView, StatusBar, Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { auth } from "@/lib/firebase";
 import {
   EmailAuthProvider, reauthenticateWithCredential, verifyBeforeUpdateEmail,
 } from "firebase/auth";
 
-const T = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", text: "#E2E8F0", muted: "#94A3B8",
-  red: "#EF4444", green: "#22C55E", blue: "#38BDF8",
-};
 
 export default function ChangeEmailScreen() {
   const router = useRouter();
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const T = { bg: THEME.bg, ui: THEME.ui, ui2: THEME.ui2, accent: THEME.accent, text: THEME.text, muted: THEME.textMuted, red: THEME.red, green: THEME.green, blue: THEME.blue, accentText: THEME.accentText };
+  const styles = useMemo(() => createStyles(T), [isDark]);
   const user = auth.currentUser;
 
   const [newEmail, setNewEmail] = useState("");
@@ -65,7 +66,7 @@ export default function ChangeEmailScreen() {
   if (sent) {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="dark-content" />
+        <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
         <View style={styles.header}>
           <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={24} color={T.accent} />
@@ -96,7 +97,7 @@ export default function ChangeEmailScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
@@ -183,9 +184,9 @@ export default function ChangeEmailScreen() {
           disabled={!isValidEmail || !password.trim() || loading}
         >
           {loading
-            ? <ActivityIndicator color="#000" />
+            ? <ActivityIndicator color={THEME.accentText} />
             : <>
-                <Ionicons name="send" size={18} color="#000" />
+                <Ionicons name="send" size={18} color={THEME.accentText} />
                 <Text style={styles.submitBtnTxt}>SEND VERIFICATION</Text>
               </>
           }
@@ -195,7 +196,7 @@ export default function ChangeEmailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (T: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: T.bg },
   header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
@@ -233,7 +234,7 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", justifyContent: "center",
     gap: 10, marginTop: 24,
   },
-  submitBtnTxt: { color: "#000", fontWeight: "900", fontSize: 14, letterSpacing: 1 },
+  submitBtnTxt: { color: T.accentText, fontWeight: "900", fontSize: 14, letterSpacing: 1 },
   successScreen: { flex: 1, justifyContent: "center", alignItems: "center", padding: 32 },
   successIcon: {
     width: 90, height: 90, borderRadius: 26, backgroundColor: T.ui,
@@ -246,5 +247,5 @@ const styles = StyleSheet.create({
     backgroundColor: T.accent, borderRadius: 16, paddingHorizontal: 32,
     paddingVertical: 16, marginTop: 32,
   },
-  doneBtnTxt: { color: "#000", fontWeight: "900", fontSize: 13, letterSpacing: 1 },
+  doneBtnTxt: { color: T.accentText, fontWeight: "900", fontSize: 13, letterSpacing: 1 },
 });

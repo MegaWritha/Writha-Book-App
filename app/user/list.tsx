@@ -7,6 +7,8 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { db, auth } from "@/lib/firebase";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import {
   collection, onSnapshot, doc, getDoc,
   updateDoc, increment, setDoc, deleteDoc
@@ -23,6 +25,9 @@ type UserItem = {
 };
 
 export default function UserListScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const router = useRouter();
   const { type, uid } = useLocalSearchParams<{ type: string; uid: string }>();
   const currentUser = auth.currentUser;
@@ -129,12 +134,12 @@ export default function UserListScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color="#4F46E5" />
+          <Ionicons name="chevron-back" size={24} color={THEME.accent} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{title}</Text>
         <View style={{ width: 40 }} />
@@ -142,14 +147,14 @@ export default function UserListScreen() {
 
       {loading ? (
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color="#4F46E5" />
+        <ActivityIndicator size="large" color={THEME.accent} />
         </View>
       ) : users.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons
             name={isFollowers ? "people-outline" : "person-add-outline"}
             size={64}
-            color="#E2E8F0"
+            color={THEME.textMuted}
           />
           <Text style={styles.emptyTitle}>
             {isFollowers ? "No followers yet" : "Not following anyone yet"}
@@ -174,27 +179,27 @@ export default function UserListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: THEME.bg },
   loader: { flex: 1, justifyContent: "center", alignItems: "center" },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center" },
-  headerTitle: { fontSize: 20, fontWeight: "800", color: "#FFF" },
+  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center" },
+  headerTitle: { fontSize: 20, fontWeight: "800", color: THEME.text },
   list: { paddingHorizontal: 20, paddingBottom: 100 },
   userRow: { flexDirection: "row", alignItems: "center", paddingVertical: 14, gap: 12 },
-  separator: { height: 1, backgroundColor: "#FFFFFF" },
-  avatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: "#4F46E5" },
-  avatarPlaceholder: { width: 52, height: 52, borderRadius: 26, backgroundColor: "#4F46E5", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#4F46E5" },
-  avatarLetter: { fontSize: 20, fontWeight: "900", color: "#4F46E5" },
+  separator: { height: 1, backgroundColor: THEME.border },
+  avatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: THEME.accent },
+  avatarPlaceholder: { width: 52, height: 52, borderRadius: 26, backgroundColor: THEME.purple, justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: THEME.accent },
+  avatarLetter: { fontSize: 20, fontWeight: "900", color: THEME.accentText },
   userInfo: { flex: 1 },
-  userName: { fontSize: 15, fontWeight: "800", color: "#FFF" },
-  userHandle: { color: "#4F46E5", fontSize: 13, marginTop: 2 },
-  userBio: { color: "#4F46E5", fontSize: 12, marginTop: 4 },
-  followBtn: { backgroundColor: "#4F46E5", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
-  followingBtn: { backgroundColor: "transparent", borderWidth: 1, borderColor: "#4F46E5" },
-  followBtnText: { color: "#F8FAFC", fontWeight: "800", fontSize: 13 },
-  followingBtnText: { color: "#4F46E5" },
+  userName: { fontSize: 15, fontWeight: "800", color: THEME.text },
+  userHandle: { color: THEME.purpleLight, fontSize: 13, marginTop: 2 },
+  userBio: { color: THEME.textMuted, fontSize: 12, marginTop: 4 },
+  followBtn: { backgroundColor: THEME.accent, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
+  followingBtn: { backgroundColor: "transparent", borderWidth: 1, borderColor: THEME.accent },
+  followBtnText: { color: THEME.accentText, fontWeight: "800", fontSize: 13 },
+  followingBtnText: { color: THEME.accent },
   empty: { flex: 1, justifyContent: "center", alignItems: "center", padding: 40 },
-  emptyTitle: { color: "#FFF", fontSize: 18, fontWeight: "800", marginTop: 20, textAlign: "center" },
-  emptySubtext: { color: "#4F46E5", fontSize: 14, marginTop: 10, textAlign: "center", lineHeight: 22 },
+  emptyTitle: { color: THEME.text, fontSize: 18, fontWeight: "800", marginTop: 20, textAlign: "center" },
+  emptySubtext: { color: THEME.textMuted, fontSize: 14, marginTop: 10, textAlign: "center", lineHeight: 22 },
 });

@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   TextInput, Image, StatusBar, ActivityIndicator,
@@ -7,18 +7,14 @@ import {
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { db } from "@/lib/firebase";
 import {
   collection, query, where, onSnapshot,
   updateDoc, doc, serverTimestamp, orderBy,
 } from "firebase/firestore";
 
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
-  text: "#E2E8F0", textMuted: "#94A3B8",
-  green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
-};
 
 const showAlert = (
   title: string,
@@ -48,6 +44,9 @@ const FEATURED_SLOTS: { key: FeaturedSlot; label: string; icon: string; color: s
 ];
 
 export default function FeaturedScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
 
   const [loading,        setLoading]        = useState(true);
@@ -153,7 +152,7 @@ export default function FeaturedScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* HEADER */}
       <View style={styles.header}>
@@ -326,7 +325,7 @@ export default function FeaturedScreen() {
 // Missing import for ScrollView in browse tab
 import { ScrollView } from "react-native";
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:        { flex: 1, backgroundColor: THEME.bg },
   loader:           { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center" },
   header:           { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: THEME.ui2 },
@@ -336,7 +335,7 @@ const styles = StyleSheet.create({
   tab:              { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center" },
   tabActive:        { backgroundColor: THEME.accent },
   tabTxt:           { color: THEME.textMuted, fontSize: 12, fontWeight: "800" },
-  tabTxtActive:     { color: "#000" },
+  tabTxtActive:     { color: THEME.accentText },
   slotCard:         { backgroundColor: THEME.ui, borderRadius: 20, padding: 16, borderWidth: 1 },
   slotHeader:       { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 },
   slotIconCircle:   { width: 40, height: 40, borderRadius: 12, justifyContent: "center", alignItems: "center" },
@@ -364,6 +363,6 @@ const styles = StyleSheet.create({
   bookAuthor:       { color: THEME.textMuted, fontSize: 11, marginTop: 2 },
   featuredTag:      { fontSize: 10, fontWeight: "700", marginTop: 4 },
   featureBtn:       { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  featureBtnTxt:    { color: "#000", fontWeight: "900", fontSize: 11 },
+  featureBtnTxt:    { color: THEME.accentText, fontWeight: "900", fontSize: 11 },
   emptyTxt:         { color: THEME.textMuted, fontSize: 13, textAlign: "center", marginTop: 40 },
 });

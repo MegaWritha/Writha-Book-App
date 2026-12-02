@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Image, ActivityIndicator, Animated, Dimensions,
@@ -14,25 +14,11 @@ import {
   arrayUnion, arrayRemove,
 } from "firebase/firestore";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg:          "#F8FAFC",
-  ui:          "#FFFFFF",
-  ui2:         "#E2E8F0",
-  ui3:         "#3D2660",
-  accent:      "#4F46E5",
-  accentDim:   "rgba(79,70,229,0.10)",
-  purple:      "#4F46E5",
-  purpleLight: "#4F46E5",
-  text:        "#E2E8F0",
-  textMuted:   "#94A3B8",
-  green:       "#22C55E",
-  red:         "#EF4444",
-  blue:        "#38BDF8",
-  border:      "#E2E8F0",
-};
 
 const REACTIONS = ["❤️", "🔥", "🤯", "👏", "💡", "😂"];
 
@@ -50,7 +36,7 @@ const formatTime = (ts: any): string => {
 };
 
 // ── MARKDOWN RENDERER ─────────────────────────────────────────────────────
-const renderBody = (text: string) => {
+const renderBody = (text: string, styles: any) => {
   if (!text) return null;
   return text.split("\n").map((line, i) => {
     if (line.startsWith("## ")) {
@@ -95,9 +81,9 @@ const renderBody = (text: string) => {
 
 // ── REACTION STRIP ────────────────────────────────────────────────────────
 const ReactionStrip = ({
-  postId, uid, reactions,
+  postId, uid, reactions, styles,
 }: {
-  postId: string; uid: string; reactions: Record<string, string[]>;
+  postId: string; uid: string; reactions: Record<string, string[]>; styles: any;
 }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const scaleAnim = useRef(new Animated.Value(0)).current;
@@ -163,6 +149,9 @@ const ReactionStrip = ({
 };
 
 export default function DiscussionDetailScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const { id }  = useLocalSearchParams<{ id: string }>();
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
@@ -274,7 +263,7 @@ export default function DiscussionDetailScreen() {
 
   const headerBg = scrollY.interpolate({
     inputRange:  [0, 120],
-    outputRange: ["rgba(15,7,26,0)", "rgba(15,7,26,1)"],
+    outputRange: [isDark ? "rgba(17,9,26,0)" : "rgba(251,249,253,0)", isDark ? "rgba(17,9,26,1)" : "rgba(251,249,253,1)"],
     extrapolate: "clamp",
   });
 
@@ -313,7 +302,7 @@ export default function DiscussionDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* FLOATING HEADER */}
       <Animated.View style={[
@@ -458,7 +447,7 @@ export default function DiscussionDetailScreen() {
               {/* Body content */}
               <View style={styles.bodyWrap}>
                 {post.content
-                  ? renderBody(post.content)
+                  ? renderBody(post.content, styles)
                   : (
                     <Text style={styles.noBodyTxt}>
                       No content available for this post.
@@ -485,6 +474,7 @@ export default function DiscussionDetailScreen() {
                 postId={id!}
                 uid={uid}
                 reactions={post.reactions || {}}
+                styles={styles}
               />
 
               {/* ACTION BAR */}
@@ -704,7 +694,7 @@ export default function DiscussionDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:              { flex: 1, backgroundColor: THEME.bg },
   loadingScreen:          { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center", gap: 16 },
   loadingTxt:             { color: THEME.textMuted, fontSize: 14 },

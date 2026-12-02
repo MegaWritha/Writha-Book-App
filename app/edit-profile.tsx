@@ -1,17 +1,22 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, Alert, StatusBar, ActivityIndicator, Image
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { auth, db } from "@/lib/firebase";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import * as ImagePicker from "expo-image-picker";
 
 export default function EditProfileScreen() {
   const router = useRouter();
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const user = auth.currentUser;
 
   const [loading, setLoading] = useState(true);
@@ -94,18 +99,18 @@ export default function EditProfileScreen() {
 
   if (loading) return (
     <View style={styles.loader}>
-      <ActivityIndicator size="large" color="#4F46E5" />
+      <ActivityIndicator size="large" color={THEME.accent} />
     </View>
   );
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color="#4F46E5" />
+          <Ionicons name="chevron-back" size={24} color={THEME.accent} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit Profile</Text>
         <TouchableOpacity
@@ -114,7 +119,7 @@ export default function EditProfileScreen() {
           disabled={saving}
         >
           {saving
-            ? <ActivityIndicator size="small" color="#F8FAFC" />
+            ? <ActivityIndicator size="small" color={THEME.accentText} />
             : <Text style={styles.saveBtnText}>Save</Text>
           }
         </TouchableOpacity>
@@ -128,7 +133,7 @@ export default function EditProfileScreen() {
             <Image source={{ uri: coverPic }} style={styles.coverImg} />
           ) : (
             <View style={styles.coverPlaceholder}>
-              <Ionicons name="image-outline" size={32} color="#4F46E5" />
+              <Ionicons name="image-outline" size={32} color={THEME.accent} />
               <Text style={styles.coverPlaceholderText}>Cover Photo</Text>
             </View>
           )}
@@ -168,7 +173,7 @@ export default function EditProfileScreen() {
                 value={firstName}
                 onChangeText={setFirstName}
                 placeholder="First name"
-                placeholderTextColor="#4F46E5"
+                placeholderTextColor={THEME.textMuted}
                 autoCapitalize="words"
               />
             </View>
@@ -179,7 +184,7 @@ export default function EditProfileScreen() {
                 value={lastName}
                 onChangeText={setLastName}
                 placeholder="Last name"
-                placeholderTextColor="#4F46E5"
+                placeholderTextColor={THEME.textMuted}
                 autoCapitalize="words"
               />
             </View>
@@ -194,7 +199,7 @@ export default function EditProfileScreen() {
                 value={username}
                 onChangeText={setUsername}
                 placeholder="username"
-                placeholderTextColor="#4F46E5"
+                placeholderTextColor={THEME.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
@@ -208,7 +213,7 @@ export default function EditProfileScreen() {
               value={bio}
               onChangeText={setBio}
               placeholder="Tell the world about yourself..."
-              placeholderTextColor="#4F46E5"
+              placeholderTextColor={THEME.textMuted}
               multiline
               maxLength={200}
               textAlignVertical="top"
@@ -223,7 +228,7 @@ export default function EditProfileScreen() {
               value={website}
               onChangeText={setWebsite}
               placeholder="https://yourwebsite.com"
-              placeholderTextColor="#4F46E5"
+              placeholderTextColor={THEME.textMuted}
               autoCapitalize="none"
               keyboardType="url"
             />
@@ -248,38 +253,38 @@ export default function EditProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
-  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" },
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: THEME.bg },
+  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: THEME.bg },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center" },
-  headerTitle: { fontSize: 20, fontWeight: "800", color: "#FFF" },
-  saveBtn: { backgroundColor: "#4F46E5", paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
-  saveBtnText: { color: "#F8FAFC", fontWeight: "800", fontSize: 14 },
-  coverWrap: { marginHorizontal: 20, height: 160, borderRadius: 16, overflow: "hidden", borderWidth: 2, borderColor: "#4F46E5", marginBottom: 0 },
+  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center" },
+  headerTitle: { fontSize: 20, fontWeight: "800", color: THEME.text },
+  saveBtn: { backgroundColor: THEME.accent, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
+  saveBtnText: { color: THEME.accentText, fontWeight: "800", fontSize: 14 },
+  coverWrap: { marginHorizontal: 20, height: 160, borderRadius: 16, overflow: "hidden", borderWidth: 2, borderColor: THEME.accent, marginBottom: 0 },
   coverImg: { width: "100%", height: "100%" },
-  coverPlaceholder: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#FFFFFF" },
-  coverPlaceholderText: { color: "#4F46E5", marginTop: 8, fontWeight: "600" },
+  coverPlaceholder: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: THEME.ui },
+  coverPlaceholderText: { color: THEME.accent, marginTop: 8, fontWeight: "600" },
   coverEditBtn: { position: "absolute", bottom: 12, right: 12, flexDirection: "row", alignItems: "center", backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, gap: 6 },
   coverEditText: { color: "#FFF", fontSize: 13, fontWeight: "600" },
   avatarSection: { alignItems: "center", marginTop: -40, marginBottom: 20 },
   avatarWrap: { position: "relative" },
-  avatar: { width: 90, height: 90, borderRadius: 45, borderWidth: 4, borderColor: "#F8FAFC" },
-  avatarPlaceholder: { width: 90, height: 90, borderRadius: 45, backgroundColor: "#4F46E5", justifyContent: "center", alignItems: "center", borderWidth: 4, borderColor: "#F8FAFC" },
-  avatarLetter: { fontSize: 36, fontWeight: "900", color: "#4F46E5" },
-  avatarEditBtn: { position: "absolute", bottom: 2, right: 2, backgroundColor: "#4F46E5", padding: 8, borderRadius: 16, borderWidth: 3, borderColor: "#F8FAFC" },
-  changePhotoText: { color: "#4F46E5", fontWeight: "700", marginTop: 10, fontSize: 13 },
+  avatar: { width: 90, height: 90, borderRadius: 45, borderWidth: 4, borderColor: THEME.bg },
+  avatarPlaceholder: { width: 90, height: 90, borderRadius: 45, backgroundColor: THEME.accent, justifyContent: "center", alignItems: "center", borderWidth: 4, borderColor: THEME.bg },
+  avatarLetter: { fontSize: 36, fontWeight: "900", color: THEME.accentText },
+  avatarEditBtn: { position: "absolute", bottom: 2, right: 2, backgroundColor: THEME.accent, padding: 8, borderRadius: 16, borderWidth: 3, borderColor: THEME.bg },
+  changePhotoText: { color: THEME.accent, fontWeight: "700", marginTop: 10, fontSize: 13 },
   form: { paddingHorizontal: 20 },
   row: { flexDirection: "row" },
   inputGroup: { marginBottom: 20 },
-  label: { color: "#4F46E5", fontSize: 12, fontWeight: "700", letterSpacing: 1, marginBottom: 8, textTransform: "uppercase" },
-  input: { backgroundColor: "#FFFFFF", color: "#FFF", borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, borderWidth: 1, borderColor: "#E2E8F0" },
-  usernameWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: "#E2E8F0", paddingLeft: 16 },
-  atSign: { color: "#4F46E5", fontWeight: "800", fontSize: 16 },
+  label: { color: THEME.accent, fontSize: 12, fontWeight: "700", letterSpacing: 1, marginBottom: 8, textTransform: "uppercase" },
+  input: { backgroundColor: THEME.ui, color: THEME.text, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, borderWidth: 1, borderColor: THEME.ui3 },
+  usernameWrap: { flexDirection: "row", alignItems: "center", backgroundColor: THEME.ui, borderRadius: 12, borderWidth: 1, borderColor: THEME.ui3, paddingLeft: 16 },
+  atSign: { color: THEME.accent, fontWeight: "800", fontSize: 16 },
   usernameInput: { flex: 1, backgroundColor: "transparent", borderWidth: 0, paddingLeft: 4 },
   bioInput: { height: 100, paddingTop: 14 },
-  charCount: { color: "#4F46E5", fontSize: 11, textAlign: "right", marginTop: 6 },
-  readOnlyWrap: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#FFFFFF", borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: "#E2E8F0" },
-  readOnlyText: { color: "#4F46E5", fontSize: 15 },
-  changeLink: { color: "#4F46E5", fontWeight: "700", fontSize: 13 },
+  charCount: { color: THEME.accent, fontSize: 11, textAlign: "right", marginTop: 6 },
+  readOnlyWrap: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: THEME.ui, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: THEME.ui3 },
+  readOnlyText: { color: THEME.accent, fontSize: 15 },
+  changeLink: { color: THEME.accent, fontWeight: "700", fontSize: 13 },
 });

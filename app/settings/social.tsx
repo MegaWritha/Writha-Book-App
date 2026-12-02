@@ -1,19 +1,17 @@
 import { safeBack } from "@/lib/navigation";
-import React from "react";
+import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch } from "react-native";
 import { Ionicons, Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
-const THEME = {
-  bg: "#F8FAFC",
-  ui: "#FFFFFF",
-  accent: "#4F46E5",
-  text: "#E2E8F0",
-  textMuted: "#94A3B8"
-};
 
 export default function SocialSettings() {
   const router = useRouter();
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
 
   const SettingItem = ({ icon, label, sub, type = "link" }: any) => (
     <TouchableOpacity style={styles.item}>
@@ -27,7 +25,7 @@ export default function SocialSettings() {
       {type === "link" ? (
         <Ionicons name="chevron-forward" size={20} color={THEME.textMuted} />
       ) : (
-        <Switch trackColor={{ false: "#333", true: THEME.accent }} thumbColor={"#fff"} value={true} />
+        <Switch trackColor={{ false: THEME.ui3, true: THEME.accent }} thumbColor={"#fff"} value={true} />
       )}
     </TouchableOpacity>
   );
@@ -58,7 +56,7 @@ export default function SocialSettings() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   header: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: 25, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { color: THEME.text, fontWeight: '900', letterSpacing: 2 },

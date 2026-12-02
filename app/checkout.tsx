@@ -12,22 +12,10 @@ import { auth, db } from "@/lib/firebase";
 import {
   doc, getDoc, runTransaction, collection, addDoc, serverTimestamp,
 } from "firebase/firestore";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
-
-const THEME = {
-  bg: "#F8FAFC",
-  ui: "#FFFFFF",
-  ui2: "#E2E8F0",
-  accent: "#4F46E5",
-  accentDim: "rgba(79,70,229,0.10)",
-  purple: "#4F46E5",
-  purpleLight: "#4F46E5",
-  text: "#E2E8F0",
-  textMuted: "#94A3B8",
-  green: "#22C55E",
-  red: "#EF4444",
-};
 
 // ── WHAT COLLECTION + LABELS EACH TYPE USES ──────────────────────────────
 const TYPE_CONFIG: Record<string, {
@@ -65,17 +53,25 @@ const TYPE_CONFIG: Record<string, {
 };
 
 // ── FEATURE ROW ───────────────────────────────────────────────────────────
-const FeatureRow = ({ icon, text }: { icon: string; text: string }) => (
-  <View style={styles.featureRow}>
-    <View style={styles.featureIconCircle}>
-      <Ionicons name={icon as any} size={14} color={THEME.accent} />
+const FeatureRow = ({ icon, text }: { icon: string; text: string }) => {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
+  return (
+    <View style={styles.featureRow}>
+      <View style={styles.featureIconCircle}>
+        <Ionicons name={icon as any} size={14} color={THEME.accent} />
+      </View>
+      <Text style={styles.featureTxt}>{text}</Text>
     </View>
-    <Text style={styles.featureTxt}>{text}</Text>
-  </View>
-);
+  );
+};
 
 // ── MAIN SCREEN ───────────────────────────────────────────────────────────
 export default function CheckoutScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   // ✅ Accepts: id, type (book | research | article)
   const { id, type = "book" } = useLocalSearchParams<{ id: string; type: string }>();
   const router = useRouter();
@@ -290,7 +286,7 @@ export default function CheckoutScreen() {
   // ── RENDER ────────────────────────────────────────────────────────────
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* HEADER */}
       <View style={styles.header}>
@@ -554,7 +550,7 @@ export default function CheckoutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: THEME.bg },
 
@@ -572,7 +568,7 @@ const styles = StyleSheet.create({
   coverImg: { width: width * 0.45, height: width * 0.62, borderRadius: 16, borderWidth: 2, borderColor: THEME.accent },
   coverFallback: { width: width * 0.45, height: width * 0.62, borderRadius: 16, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: THEME.ui2 },
   priceBadge: { position: "absolute", bottom: -10, right: -10, backgroundColor: THEME.accent, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 2, borderColor: THEME.bg },
-  priceBadgeTxt: { color: "#000", fontWeight: "900", fontSize: 14 },
+  priceBadgeTxt: { color: THEME.accentText, fontWeight: "900", fontSize: 14 },
   itemTitle: { color: THEME.text, fontSize: 20, fontWeight: "900", textAlign: "center", marginTop: 8 },
   itemAuthor: { color: THEME.purpleLight, fontSize: 13, marginTop: 6 },
   tagsRow: { flexDirection: "row", gap: 8, marginTop: 12, flexWrap: "wrap", justifyContent: "center" },
@@ -625,5 +621,5 @@ const styles = StyleSheet.create({
   bottomBarPrice: { color: THEME.accent, fontSize: 22, fontWeight: "900" },
   bottomBarLbl: { color: THEME.textMuted, fontSize: 11, marginTop: 2 },
   confirmBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.accent, paddingHorizontal: 24, paddingVertical: 16, borderRadius: 18 },
-  confirmBtnTxt: { color: "#000", fontWeight: "900", fontSize: 14, letterSpacing: 1 },
+  confirmBtnTxt: { color: THEME.accentText, fontWeight: "900", fontSize: 14, letterSpacing: 1 },
 });

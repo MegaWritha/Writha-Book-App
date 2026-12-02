@@ -8,12 +8,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", purple: "#4F46E5", purpleLight: "#4F46E5",
-  text: "#0F172A", textMuted: "#64748B", green: "#22C55E", red: "#EF4444",
-};
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 interface DictEntry {
   word: string;
@@ -25,6 +21,9 @@ interface DictEntry {
 }
 
 export default function VanguardDictionary() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = createStyles(THEME);
   const { word } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -180,7 +179,7 @@ export default function VanguardDictionary() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 10 },
   header: { paddingHorizontal: 16, paddingBottom: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

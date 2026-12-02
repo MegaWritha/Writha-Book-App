@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import {
 } from "react-native";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { db, auth } from "@/lib/firebase";
 import {
   collection,
@@ -26,16 +28,12 @@ import {
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg: "#F8FAFC",
-  ui: "#FFFFFF",
-  accent: "#4F46E5",
-  text: "#E2E8F0",
-  textMuted: "#94A3B8",
-};
 
 export default function UserList() {
   const router = useRouter();
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const [searchQuery, setSearchQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -108,7 +106,7 @@ export default function UserList() {
         <Feather name="search" size={18} color={THEME.textMuted} />
         <TextInput
           placeholder="Search by username..."
-          placeholderTextColor="#4B3E63"
+          placeholderTextColor={THEME.textMuted}
           style={styles.input}
           value={searchQuery}
           onChangeText={handleSearch}
@@ -152,7 +150,7 @@ export default function UserList() {
                 style={styles.followBtn} 
                 onPress={() => followScholar(item)}
               >
-                <Ionicons name="person-add" size={16} color={THEME.bg} />
+                <Ionicons name="person-add" size={16} color={THEME.accentText} />
                 <Text style={styles.followText}>FOLLOW</Text>
               </TouchableOpacity>
             </View>
@@ -168,21 +166,21 @@ export default function UserList() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg, paddingHorizontal: 20, paddingTop: 60 },
   brandTitle: { color: THEME.text, fontSize: 24, fontWeight: "900", letterSpacing: 3, marginBottom: 25 },
-  searchBar: { flexDirection: "row", alignItems: "center", backgroundColor: THEME.ui, borderRadius: 20, paddingHorizontal: 20, height: 60, marginBottom: 25, borderWidth: 1, borderColor: '#E2E8F0' },
+  searchBar: { flexDirection: "row", alignItems: "center", backgroundColor: THEME.ui, borderRadius: 20, paddingHorizontal: 20, height: 60, marginBottom: 25, borderWidth: 1, borderColor: THEME.ui3 },
   input: { flex: 1, marginLeft: 15, color: THEME.text, fontWeight: "700", fontSize: 16 },
-  userCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: THEME.ui, padding: 15, borderRadius: 25, marginBottom: 12, borderWidth: 1, borderColor: '#E2E8F0' },
+  userCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: THEME.ui, padding: 15, borderRadius: 25, marginBottom: 12, borderWidth: 1, borderColor: THEME.ui3 },
   userInfo: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   avatarContainer: { position: 'relative' },
   circularAvatar: { width: 55, height: 55, borderRadius: 27.5, borderWidth: 2, borderColor: THEME.accent },
-  avatarPlaceholder: { width: 55, height: 55, borderRadius: 27.5, backgroundColor: '#E2E8F0', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: THEME.accent },
+  avatarPlaceholder: { width: 55, height: 55, borderRadius: 27.5, backgroundColor: THEME.ui2, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: THEME.accent },
   initials: { color: THEME.accent, fontWeight: '900', fontSize: 18 },
   textContainer: { marginLeft: 15, flex: 1 },
   userName: { color: THEME.text, fontWeight: '900', fontSize: 17 },
   userBio: { color: THEME.textMuted, fontSize: 12, fontWeight: '600', marginTop: 2 },
   followBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: THEME.accent, paddingVertical: 10, paddingHorizontal: 15, borderRadius: 12 },
   followText: { color: THEME.bg, fontWeight: '900', fontSize: 11, marginLeft: 5 },
-  emptyText: { color: '#4B3E63', textAlign: 'center', marginTop: 30, fontWeight: '700' }
+  emptyText: { color: THEME.textMuted, textAlign: 'center', marginTop: 30, fontWeight: '700' }
 });

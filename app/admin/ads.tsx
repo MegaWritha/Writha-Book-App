@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   TextInput, Alert, ActivityIndicator, StatusBar,
@@ -7,19 +7,19 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { db } from "@/lib/firebase";
 import {
   collection, onSnapshot, addDoc, updateDoc,
   deleteDoc, doc, serverTimestamp, orderBy, query,
 } from "firebase/firestore";
 
-const THEME = {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#E2E8F0",
-  accent: "#4F46E5", text: "#E2E8F0", textMuted: "#94A3B8",
-  green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
-};
 
 export default function AdsScreen() {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const [ads, setAds] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,7 +107,7 @@ export default function AdsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
@@ -115,7 +115,7 @@ export default function AdsScreen() {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>ADS MANAGER</Text>
         <TouchableOpacity style={styles.createBtn} onPress={openCreate}>
-          <Ionicons name="add" size={22} color="#000" />
+          <Ionicons name="add" size={22} color={THEME.accentText} />
         </TouchableOpacity>
       </View>
 
@@ -253,7 +253,7 @@ export default function AdsScreen() {
                   onPress={handleSave}
                   disabled={saving}
                 >
-                  {saving ? <ActivityIndicator color="#000" /> : <Text style={styles.saveTxt}>SAVE AD</Text>}
+                  {saving ? <ActivityIndicator color={THEME.accentText} /> : <Text style={styles.saveTxt}>SAVE AD</Text>}
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -264,7 +264,7 @@ export default function AdsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: THEME.ui2 },
   backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center" },
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12 },
   emptyTxt: { color: THEME.textMuted, fontSize: 14 },
   emptyBtn: { backgroundColor: THEME.accent, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 14 },
-  emptyBtnTxt: { color: "#000", fontWeight: "900" },
+  emptyBtnTxt: { color: THEME.accentText, fontWeight: "900" },
   adCard: { backgroundColor: THEME.ui, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: THEME.ui2 },
   adCardInactive: { opacity: 0.5 },
   adHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
@@ -299,12 +299,12 @@ const styles = StyleSheet.create({
   typePill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10, backgroundColor: THEME.bg, borderWidth: 1, borderColor: THEME.ui2 },
   typePillActive: { backgroundColor: THEME.accent, borderColor: THEME.accent },
   typePillTxt: { color: THEME.textMuted, fontSize: 11, fontWeight: "800" },
-  typePillTxtActive: { color: "#000" },
+  typePillTxtActive: { color: THEME.accentText },
   activeRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 20, padding: 14, backgroundColor: THEME.bg, borderRadius: 12, borderWidth: 1, borderColor: THEME.ui2 },
   activeTxt: { color: THEME.text, fontSize: 14, fontWeight: "700" },
   modalBtns: { flexDirection: "row", gap: 12, marginTop: 24, marginBottom: 10 },
   cancelBtn: { flex: 1, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: THEME.ui2, alignItems: "center" },
   cancelTxt: { color: THEME.textMuted, fontWeight: "700" },
   saveBtn: { flex: 2, padding: 16, borderRadius: 14, backgroundColor: THEME.accent, alignItems: "center" },
-  saveTxt: { color: "#000", fontWeight: "900", fontSize: 14 },
+  saveTxt: { color: THEME.accentText, fontWeight: "900", fontSize: 14 },
 });
