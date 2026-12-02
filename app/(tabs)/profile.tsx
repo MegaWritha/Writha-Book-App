@@ -140,7 +140,7 @@ export default function ProfileScreen() {
           {profile?.coverPic ? (
             <Image source={{ uri: profile.coverPic }} style={styles.coverImgFull} />
           ) : (
-            <LinearGradient colors={["#8B5CF6", "#4C1D95", "#0F071A"]} style={styles.coverImgFull} />
+            <LinearGradient colors={["#8B5CF6", "#4C1D95", "#FDF8F3"]} style={styles.coverImgFull} />
           )}
         </View>
         <TouchableOpacity style={styles.coverCamera} onPress={() => pickImage("coverPic")}>
@@ -273,45 +273,45 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F071A" },
-  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#0F071A" },
+  container: { flex: 1, backgroundColor: "#FDF8F3" },
+  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#FDF8F3" },
   headerWrapper: { height: 230 },
   goldBannerFrame: { marginHorizontal: 15, marginTop: 15, borderRadius: 15, borderWidth: 3, borderColor: "#FFD700", overflow: "hidden", height: 180 },
   coverImgFull: { height: "100%", width: "100%" },
   coverCamera: { position: "absolute", top: 35, left: 35, backgroundColor: "rgba(0,0,0,0.6)", padding: 8, borderRadius: 20, borderWidth: 1, borderColor: "#FFD700" },
   settingsBtn: { position: "absolute", top: 35, right: 35, backgroundColor: "rgba(0,0,0,0.5)", padding: 8, borderRadius: 20 },
   avatarWrap: { position: "absolute", bottom: -45, width: "100%", alignItems: "center" },
-  premiumAvatarBorder: { borderWidth: 5, borderColor: "#0F071A", borderRadius: 60 },
-  avatar: { width: 110, height: 110, borderRadius: 55, borderWidth: 3, borderColor: "#FFF", backgroundColor: "#1E1135" },
-  avatarCamera: { position: "absolute", bottom: 5, right: 5, backgroundColor: "#FFD700", padding: 8, borderRadius: 20, borderWidth: 3, borderColor: "#0F071A" },
+  premiumAvatarBorder: { borderWidth: 5, borderColor: "#FDF8F3", borderRadius: 60 },
+  avatar: { width: 110, height: 110, borderRadius: 55, borderWidth: 3, borderColor: "#FFF", backgroundColor: "#FFFFFF" },
+  avatarCamera: { position: "absolute", bottom: 5, right: 5, backgroundColor: "#FFD700", padding: 8, borderRadius: 20, borderWidth: 3, borderColor: "#FDF8F3" },
   identity: { marginTop: 55, alignItems: "center", paddingHorizontal: 25 },
-  name: { fontSize: 26, fontWeight: "800", color: "#FFF" },
-  username: { color: "#FFD700", marginTop: 4, fontWeight: "600" },
-  bio: { marginTop: 12, textAlign: "center", color: "#A78BFA", lineHeight: 22 },
+  name: { fontSize: 26, fontWeight: "800", color: "#1A1A1A" },
+  username: { color: "#6D28D9", marginTop: 4, fontWeight: "600" },
+  bio: { marginTop: 12, textAlign: "center", color: "#4B5563", lineHeight: 22 },
   editBtn: { marginTop: 20, paddingHorizontal: 40, paddingVertical: 12, borderRadius: 25, borderWidth: 1, borderColor: "#4C1D95" },
-  editText: { color: "#FFF", fontWeight: "700" },
+  editText: { color: "#4C1D95", fontWeight: "700" },
   // ✅ NEW: Admin button style
   adminBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#FFD700", paddingHorizontal: 28, paddingVertical: 12, borderRadius: 25, marginTop: 14 },
   adminBtnTxt: { color: "#000", fontWeight: "900", fontSize: 13, letterSpacing: 1 },
-  stats: { flexDirection: "row", margin: 20, backgroundColor: "#1E1135", borderRadius: 20, paddingVertical: 20 },
+  stats: { flexDirection: "row", margin: 20, backgroundColor: "#FFFFFF", borderRadius: 20, paddingVertical: 20 },
   statBox: { flex: 1, alignItems: "center" },
-  statValue: { fontWeight: "800", color: "#FFF", fontSize: 18 },
-  statLabel: { fontSize: 9, color: "#A78BFA", marginTop: 4, textTransform: "uppercase" },
-  tabs: { flexDirection: "row", justifyContent: "space-around", borderBottomWidth: 1, borderBottomColor: "#1E1135" },
+  statValue: { fontWeight: "800", color: "#1A1A1A", fontSize: 18 },
+  statLabel: { fontSize: 9, color: "#6D28D9", marginTop: 4, textTransform: "uppercase" },
+  tabs: { flexDirection: "row", justifyContent: "space-around", borderBottomWidth: 1, borderBottomColor: "#FFFFFF" },
   tab: { paddingVertical: 18 },
   activeTab: { borderBottomWidth: 3, borderBottomColor: "#FFD700" },
   tabText: { color: "#4C1D95", fontWeight: "bold" },
-  activeTabText: { color: "#FFD700" },
+  activeTabText: { color: "#997500" },
   feed: { padding: 20 },
   emptyText: { color: "#4C1D95", textAlign: "center", marginTop: 40, fontStyle: "italic", fontSize: 16 },
   bookWrap: { width: 140, marginRight: 20 },
   goldFrame: { width: "100%", height: 200, borderRadius: 12, borderWidth: 2, borderColor: "#FFD700", overflow: "hidden" },
   coverImg: { width: "100%", height: "100%" },
-  bTitle: { color: "#FFF", fontWeight: "bold", marginTop: 8, fontSize: 11 },
-  statGrid: { flexDirection: "row", justifyContent: "space-between", marginTop: 10, backgroundColor: "#1E1135", borderRadius: 8, padding: 5 },
+  bTitle: { color: "#1A1A1A", fontWeight: "bold", marginTop: 8, fontSize: 11 },
+  statGrid: { flexDirection: "row", justifyContent: "space-between", marginTop: 10, backgroundColor: "#FFFFFF", borderRadius: 8, padding: 5 },
   gridBox: { alignItems: "center", flex: 1, flexDirection: "row", justifyContent: "center" },
-  numberFrame: { backgroundColor: "#0F071A", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, marginLeft: 4 },
-  gridNum: { color: "#FFD700", fontSize: 10, fontWeight: "900" },
-  commentItem: { backgroundColor: "#1E1135", padding: 15, borderRadius: 10, marginBottom: 10, borderLeftWidth: 3, borderLeftColor: "#FFD700" },
-  commentText: { color: "#FFF" },
+  numberFrame: { backgroundColor: "#FDF8F3", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, marginLeft: 4 },
+  gridNum: { color: "#997500", fontSize: 10, fontWeight: "900" },
+  commentItem: { backgroundColor: "#FFFFFF", padding: 15, borderRadius: 10, marginBottom: 10, borderLeftWidth: 3, borderLeftColor: "#FFD700" },
+  commentText: { color: "#1A1A1A" },
 });

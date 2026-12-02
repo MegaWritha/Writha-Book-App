@@ -51,17 +51,17 @@ type GroupType = "reading" | "research" | "discussion" | "study";
 type TabType = "Chats" | "Friends" | "Groups";
 
 const THEME = {
-  bg: "#0F071A",
-  ui: "#1E1135",
-  ui2: "#2D1B4D",
-  ui3: "#3D2660",
-  accent: "#FFD700",
+  bg: "#FDF8F3",
+  ui: "#FFFFFF",
+  ui2: "#F5EDE6",
+  ui3: "#E8E0D8",
+  accent: "#997500",
   accentDim: "rgba(255,215,0,0.12)",
   purple: "#6D28D9",
   purpleBright: "#8E2DE2",
-  purpleLight: "#A78BFA",
-  text: "#E2E8F0",
-  textMuted: "#94A3B8",
+  purpleLight: "#6D28D9",
+  text: "#1A1A1A",
+  textMuted: "#6B6B6B",
   online: "#22C55E",
   red: "#EF4444",
   blue: "#38BDF8",
@@ -972,7 +972,7 @@ export default function SocialScreen() {
                 onPress={() => setModalVisible(true)}
               >
                 <LinearGradient
-                  colors={["#2D1B4D", "#1A0E30"]}
+                  colors={["#FFFFFF", "#F5EDE6"]}
                   style={s.createGroupCTAGradient}
                 >
                   <Ionicons
@@ -1580,7 +1580,7 @@ const s = StyleSheet.create({
     padding: 20,
   },
   createGroupCTATitle: {
-    color: THEME.accent,
+    color: THEME.purple,
     fontWeight: "900",
     fontSize: 14,
   },

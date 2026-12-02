@@ -17,16 +17,16 @@ import { LinearGradient } from "expo-linear-gradient";
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#0A0612",
-  ui: "#130D1F",
-  ui2: "#1E1535",
-  ui3: "#2A1D47",
-  accent: "#FFD700",
+  bg: "#FDF8F3",
+  ui: "#FFFFFF",
+  ui2: "#F5EDE6",
+  ui3: "#E8E0D8",
+  accent: "#997500",
   accentDim: "rgba(255,215,0,0.1)",
   purple: "#6D28D9",
-  purpleLight: "#A78BFA",
-  text: "#EDE8F5",
-  textMuted: "#7A6E8A",
+  purpleLight: "#6D28D9",
+  text: "#1A1A1A",
+  textMuted: "#6B6B6B",
   green: "#22C55E",
   red: "#EF4444",
   blue: "#38BDF8",
@@ -279,7 +279,7 @@ export default function LibraryScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#0D0818", "#0A0612"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={["#FDF8F3", "#F5EDE6"]} style={StyleSheet.absoluteFill} />
 
       {/* HEADER */}
       <View style={[styles.headerBtns, { paddingTop: insets.top + 12 }]}>
@@ -378,7 +378,7 @@ export default function LibraryScreen() {
         {activeTab === "stats" ? (
           <View style={styles.statsSection}>
             <View style={styles.mainStatCard}>
-              <LinearGradient colors={["#2D1B4D", "#1E1135"]} style={styles.mainStatGradient}>
+              <LinearGradient colors={["#FFFFFF", "#F5EDE6"]} style={styles.mainStatGradient}>
                 <Text style={styles.mainStatVal}>{totalReads.toLocaleString()}</Text>
                 <Text style={styles.mainStatLabel}>TOTAL PORTFOLIO READS</Text>
                 <View style={styles.mainStatDivider} />

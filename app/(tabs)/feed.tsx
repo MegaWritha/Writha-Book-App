@@ -20,21 +20,21 @@ const { width } = Dimensions.get("window");
 const PAGE_SIZE = 15;
 
 const THEME = {
-  bg:          "#07030F",
-  ui:          "#0F0820",
-  ui2:         "#170D2E",
-  ui3:         "#201540",
-  accent:      "#FFD700",
+  bg:          "#FDF8F3",
+  ui:          "#FFFFFF",
+  ui2:         "#F5EDE6",
+  ui3:         "#E8E0D8",
+  accent:      "#997500",
   accentDim:   "rgba(255,215,0,0.08)",
   purple:      "#6D28D9",
-  purpleLight: "#A78BFA",
+  purpleLight: "#6D28D9",
   purpleDim:   "rgba(109,40,217,0.15)",
-  text:        "#EDE8F5",
-  textMuted:   "#6B5F80",
+  text:        "#1A1A1A",
+  textMuted:   "#6B6B6B",
   green:       "#22C55E",
   red:         "#EF4444",
   blue:        "#38BDF8",
-  border:      "#1A1030",
+  border:      "#E8E0D8",
 };
 
 const showAlert = (
@@ -1152,7 +1152,7 @@ const styles = StyleSheet.create({
   
   // Content
   postTitle: { color: THEME.text, fontSize: 18, fontWeight: "900", marginBottom: 8, lineHeight: 24 },
-  postText: { color: "#B0A8C0", fontSize: 14, lineHeight: 22, marginBottom: 12 },
+  postText: { color: "#4B5563", fontSize: 14, lineHeight: 22, marginBottom: 12 },
   postImage: { width: "100%", height: 210, borderRadius: 18, marginBottom: 12 },
   
   // Book preview

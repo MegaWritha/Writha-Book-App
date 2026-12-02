@@ -58,13 +58,13 @@ interface Message {
 }
 
 const THEME = {
-  bg: "#0F071A",
-  ui: "#1E1135",
-  ui2: "#2D1B4D",
-  accent: "#FFD700",
+  bg: "#FDF8F3",
+  ui: "#FFFFFF",
+  ui2: "#F5EDE6",
+  accent: "#997500",
   accentDim: "rgba(255,215,0,0.15)",
-  text: "#E2E8F0",
-  textMuted: "#94A3B8",
+  text: "#1A1A1A",
+  textMuted: "#6B6B6B",
   purple: "#6D28D9",
   green: "#22C55E",
 };

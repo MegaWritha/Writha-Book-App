@@ -18,15 +18,15 @@ import CommentsModal from "@/components/CommentsModal";
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#0F071A",
-  ui: "#1E1135",
-  ui2: "#2D1B4D",
-  accent: "#FFD700",
+  bg: "#FDF8F3",
+  ui: "#FFFFFF",
+  ui2: "#F5EDE6",
+  accent: "#997500",
   accentDim: "rgba(255,215,0,0.1)",
   purple: "#6D28D9",
-  purpleLight: "#A78BFA",
-  text: "#E2E8F0",
-  textMuted: "#94A3B8",
+  purpleLight: "#6D28D9",
+  text: "#1A1A1A",
+  textMuted: "#6B6B6B",
   green: "#22C55E",
   red: "#EF4444",
 };

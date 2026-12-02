@@ -31,15 +31,16 @@ import {
 const { width } = Dimensions.get("window");
 
 const THEME = {
-  bg: "#0F071A",
-  card: "#1E1135",
-  card2: "#2D1B4D",
+  bg: "#FDF8F3",
+  card: "#FFFFFF",
+  card2: "#F5EDE6",
   gold: "#FFD700",
+  goldText: "#997500",
   goldDim: "rgba(255,215,0,0.12)",
   purple: "#6D28D9",
   purpleBright: "#8B5CF6",
-  text: "#E2E8F0",
-  textMuted: "#94A3B8",
+  text: "#1A1A1A",
+  textMuted: "#6B6B6B",
   green: "#22C55E",
   red: "#EF4444",
 };
@@ -363,7 +364,7 @@ export default function WalletScreen() {
             {/* HOW EARNINGS WORK */}
             <View style={styles.infoBox}>
               <View style={styles.infoHeader}>
-                <Ionicons name="information-circle" size={18} color={THEME.gold} />
+                <Ionicons name="information-circle" size={18} color={THEME.goldText} />
                 <Text style={styles.infoTitle}>How Writha Earnings Work</Text>
               </View>
               <Text style={styles.infoTxt}>
@@ -387,7 +388,7 @@ export default function WalletScreen() {
               <View style={styles.bankCard}>
                 <View style={styles.bankCardLeft}>
                   <View style={styles.bankIconCircle}>
-                    <Ionicons name="business" size={20} color={THEME.gold} />
+                    <Ionicons name="business" size={20} color={THEME.goldText} />
                   </View>
                   <View style={{ marginLeft: 14 }}>
                     <Text style={styles.bankName}>{bankInfo.bankName}</Text>
@@ -404,7 +405,7 @@ export default function WalletScreen() {
               </View>
             ) : (
               <TouchableOpacity style={styles.addBankBtn} onPress={() => setShowBankModal(true)}>
-                <Ionicons name="add-circle-outline" size={22} color={THEME.gold} />
+                <Ionicons name="add-circle-outline" size={22} color={THEME.goldText} />
                 <View style={{ marginLeft: 12 }}>
                   <Text style={styles.addBankTitle}>Add Bank Account</Text>
                   <Text style={styles.addBankSub}>Required to receive payouts</Text>
@@ -630,7 +631,7 @@ const styles = StyleSheet.create({
 
   // Header
   header: { paddingTop: 60, paddingHorizontal: 24, marginBottom: 24 },
-  headerSmall: { color: THEME.gold, fontSize: 11, fontWeight: "900", letterSpacing: 4 },
+  headerSmall: { color: THEME.goldText, fontSize: 11, fontWeight: "900", letterSpacing: 4 },
   headerTitle: { color: THEME.text, fontSize: 32, fontWeight: "900", marginTop: 4 },
 
   // Balance card
@@ -655,7 +656,7 @@ const styles = StyleSheet.create({
 
   // Section
   section: { paddingHorizontal: 16, paddingTop: 12 },
-  sectionTitle: { color: THEME.gold, fontSize: 10, fontWeight: "900", letterSpacing: 2, marginBottom: 14 },
+  sectionTitle: { color: THEME.goldText, fontSize: 10, fontWeight: "900", letterSpacing: 2, marginBottom: 14 },
 
   // Earning rows
   earningRow: { flexDirection: "row", alignItems: "center", backgroundColor: THEME.card, padding: 18, borderRadius: 20, marginBottom: 10, borderWidth: 1, borderColor: THEME.card2 },
@@ -667,7 +668,7 @@ const styles = StyleSheet.create({
   // Info box
   infoBox: { backgroundColor: THEME.card, borderRadius: 20, padding: 20, marginTop: 20, borderWidth: 1, borderColor: THEME.card2 },
   infoHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },
-  infoTitle: { color: THEME.gold, fontWeight: "800", fontSize: 14 },
+  infoTitle: { color: THEME.goldText, fontWeight: "800", fontSize: 14 },
   infoTxt: { color: THEME.textMuted, fontSize: 13, lineHeight: 22 },
 
   // Bank card
@@ -677,14 +678,14 @@ const styles = StyleSheet.create({
   bankName: { color: THEME.text, fontWeight: "800", fontSize: 15 },
   bankAccNum: { color: THEME.textMuted, fontSize: 13, marginTop: 2 },
   bankAccName: { color: THEME.purpleBright, fontSize: 11, marginTop: 2 },
-  editBankTxt: { color: THEME.gold, fontWeight: "900", fontSize: 10 },
+  editBankTxt: { color: THEME.goldText, fontWeight: "900", fontSize: 10 },
   addBankBtn: { backgroundColor: THEME.card, borderRadius: 20, padding: 18, flexDirection: "row", alignItems: "center", borderWidth: 1, borderStyle: "dashed", borderColor: THEME.gold },
   addBankTitle: { color: THEME.text, fontWeight: "800", fontSize: 14 },
   addBankSub: { color: THEME.textMuted, fontSize: 11, marginTop: 2 },
 
   // Amount input
   amountCard: { backgroundColor: THEME.card, borderRadius: 20, padding: 20, flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: THEME.card2 },
-  currencySymbol: { color: THEME.gold, fontSize: 32, fontWeight: "900", marginRight: 8 },
+  currencySymbol: { color: THEME.goldText, fontSize: 32, fontWeight: "900", marginRight: 8 },
   amountInput: { flex: 1, color: THEME.text, fontSize: 40, fontWeight: "900" },
   quickAmounts: { flexDirection: "row", gap: 10, marginTop: 14, flexWrap: "wrap" },
   quickAmtBtn: { backgroundColor: THEME.card2, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 },
@@ -721,11 +722,11 @@ const styles = StyleSheet.create({
   modalSheet: { backgroundColor: THEME.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, maxHeight: "90%", borderWidth: 1, borderColor: THEME.card2 },
   modalHandle: { width: 40, height: 4, backgroundColor: THEME.card2, borderRadius: 2, alignSelf: "center", marginBottom: 20 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 },
-  modalTitle: { color: THEME.gold, fontSize: 20, fontWeight: "900" },
+  modalTitle: { color: THEME.goldText, fontSize: 20, fontWeight: "900" },
   modalSub: { color: THEME.textMuted, fontSize: 12, marginTop: 3 },
   securityNote: { flexDirection: "row", gap: 8, backgroundColor: THEME.green + "15", borderRadius: 12, padding: 12, marginBottom: 20, alignItems: "flex-start" },
   securityNoteTxt: { color: THEME.textMuted, fontSize: 12, flex: 1, lineHeight: 18 },
-  inputLabel: { color: THEME.gold, fontSize: 10, fontWeight: "900", letterSpacing: 2, marginBottom: 8, marginTop: 16 },
+  inputLabel: { color: THEME.goldText, fontSize: 10, fontWeight: "900", letterSpacing: 2, marginBottom: 8, marginTop: 16 },
   modalInput: { backgroundColor: THEME.bg, borderRadius: 14, padding: 16, color: THEME.text, fontSize: 15, borderWidth: 1, borderColor: THEME.card2 },
   bvnNote: { color: THEME.textMuted, fontSize: 11, marginTop: 8, lineHeight: 17 },
   saveModalBtn: { backgroundColor: THEME.gold, borderRadius: 18, padding: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 28 },
