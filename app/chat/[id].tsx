@@ -30,7 +30,6 @@ import {
   writeBatch,
   Timestamp,
   setDoc,
-  getDoc,
 } from "firebase/firestore";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -129,18 +128,9 @@ export default function ChatScreen() {
   // ── INIT ──────────────────────────────────────────────────────────────────
   const ensureChatDoc = async () => {
     const ref = doc(db, "chats", chatId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        participants: [currentUser, otherId],
-        lastMessage: "",
-        lastMessageAt: serverTimestamp(),
-        createdAt: serverTimestamp(),
-        disappearingMode: false,
-        blockedUsers: {},
-        typingStatus: {},
-      });
-    }
+    // Reading a not-yet-created chat is denied by the Firestore rules.
+    // A merged write creates it when needed and preserves existing chat data.
+    await setDoc(ref, { participants: [currentUser, otherId] }, { merge: true });
   };
 
   useEffect(() => {
