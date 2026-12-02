@@ -13,6 +13,7 @@ import {
   deleteDoc, doc, serverTimestamp, setDoc,
 } from "firebase/firestore";
 import { LinearGradient } from "expo-linear-gradient";
+import { countBookWords } from "@/lib/bookWorkflow";
 
 const THEME = {
   bg: "#0A0612",
@@ -48,6 +49,9 @@ interface Draft {
   createdAt?: any;
   wordCount?: number;
   manualOrder?: number;
+  chapters?: { title?: string; content?: string }[];
+  manuscriptMode?: string;
+  reviewStatus?: string;
 }
 
 const timeAgo = (ts: any): string => {
@@ -58,19 +62,18 @@ const timeAgo = (ts: any): string => {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-NG", { day: "numeric", month: "short" });
 };
 
 const formatDate = (ts: any): string => {
   if (!ts) return "";
   const date = ts?.toDate ? ts.toDate() : new Date(ts);
-  return `Draft — ${date.toLocaleDateString("en-GB", { month: "short", day: "numeric" })}`;
+  return `Draft — ${date.toLocaleDateString("en-NG", { month: "short", day: "numeric" })}`;
 };
 
 const getWordCount = (draft: Draft): number => {
   if (draft.wordCount) return draft.wordCount;
-  if (draft.content) return draft.content.trim().split(/\s+/).filter(Boolean).length;
-  return 0;
+  return countBookWords(draft as any);
 };
 
 const getCompletionHints = (draft: Draft): string[] => {
@@ -78,6 +81,7 @@ const getCompletionHints = (draft: Draft): string[] => {
   if (!draft.cover && !draft.coverUrl) hints.push("No cover");
   if (!draft.genre) hints.push("No genre");
   if (!draft.description) hints.push("No synopsis");
+  if (draft.reviewStatus === "rejected") hints.unshift("Changes requested");
   if (draft.mode === "write" && getWordCount(draft) < 500) hints.push("Under 500 words");
   if (draft.mode === "upload" && !draft.fileName) hints.push("No file uploaded");
   return hints;
@@ -221,7 +225,7 @@ export default function DraftsScreen() {
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const data = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Draft));
+        const data = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Draft));
         setDrafts(data);
         setLoading(false);
       },
@@ -253,17 +257,20 @@ export default function DraftsScreen() {
     if (!user) return;
     setCreating(true);
     try {
-      const newId = `draft_${user.uid}_${Date.now()}`;
-      await setDoc(doc(db, "books", newId), {
+      const draftRef = doc(collection(db, "books"));
+      await setDoc(draftRef, {
         title: "",
         authorId: user.uid,
         status: "draft",
         mode: "write",
+        manuscriptMode: "full",
         content: "",
+        chapters: [],
+        wordCount: 0,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      router.push({ pathname: "/write/[id]", params: { id: newId } } as any);
+      router.push({ pathname: "/write", params: { id: draftRef.id } } as any);
     } catch {
       Alert.alert("Error", "Could not create a new draft. Please try again.");
     } finally {
@@ -293,7 +300,7 @@ export default function DraftsScreen() {
   };
 
   const handleOpen = (draft: Draft) => {
-    router.push({ pathname: "/write/[id]", params: { id: draft.id } } as any);
+    router.push({ pathname: "/write", params: { id: draft.id } } as any);
   };
 
   const onRefresh = () => {

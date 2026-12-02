@@ -2,19 +2,17 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
   ScrollView, Switch, KeyboardAvoidingView, Platform,
-  ActivityIndicator, StatusBar, Image, Dimensions, Alert,
+  ActivityIndicator, StatusBar, Image, Alert,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { auth, db } from "@/lib/firebase";
-import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
-import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from "@expo/vector-icons";
+import { doc, setDoc, getDoc, serverTimestamp, collection, onSnapshot } from "firebase/firestore";
+import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BOOK_STATUS, resolveManuscriptMode, type BookStatus } from "@/lib/bookWorkflow";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const { width } = Dimensions.get("window");
-
-// ── CROSS PLATFORM ALERT ─────────────────────────────────────────────────
 const showAlert = (
   title: string,
   message: string,
@@ -26,7 +24,7 @@ const showAlert = (
       buttons[0].onPress?.();
     } else {
       const confirmBtn = buttons.find((b) => b.style !== "cancel");
-      const confirmed  = window.confirm(`${title}\n\n${message}`);
+      const confirmed = window.confirm(`${title}\n\n${message}`);
       if (confirmed) confirmBtn?.onPress?.();
     }
   } else {
@@ -34,39 +32,38 @@ const showAlert = (
   }
 };
 
-// ── THEMES ───────────────────────────────────────────────────────────────
 const DARK_THEME = {
-  mode:        "dark" as const,
-  bg:          "#080410",
-  ui:          "#100820",
-  ui2:         "#1A0E30",
-  ui3:         "#251645",
-  accent:      "#FFD700",
-  accentDim:   "rgba(255,215,0,0.08)",
-  purple:      "#6D28D9",
+  mode: "dark" as const,
+  bg: "#080410",
+  ui: "#100820",
+  ui2: "#1A0E30",
+  ui3: "#251645",
+  accent: "#FFD700",
+  accentDim: "rgba(255,215,0,0.08)",
+  purple: "#6D28D9",
   purpleLight: "#A78BFA",
-  text:        "#EDE8F5",
-  textMuted:   "#6B6080",
-  green:       "#22C55E",
-  red:         "#EF4444",
-  statusBar:   "light-content" as const,
+  text: "#EDE8F5",
+  textMuted: "#6B6080",
+  green: "#22C55E",
+  red: "#EF4444",
+  statusBar: "light-content" as const,
 };
 
 const LIGHT_THEME = {
-  mode:        "light" as const,
-  bg:          "#FAF8FF",
-  ui:          "#F0EBF8",
-  ui2:         "#E2D9F3",
-  ui3:         "#C9BBDF",
-  accent:      "#6D28D9",
-  accentDim:   "rgba(109,40,217,0.08)",
-  purple:      "#6D28D9",
+  mode: "light" as const,
+  bg: "#FAF8FF",
+  ui: "#F0EBF8",
+  ui2: "#E2D9F3",
+  ui3: "#C9BBDF",
+  accent: "#6D28D9",
+  accentDim: "rgba(109,40,217,0.08)",
+  purple: "#6D28D9",
   purpleLight: "#A78BFA",
-  text:        "#1A0E30",
-  textMuted:   "#6B6080",
-  green:       "#16A34A",
-  red:         "#DC2626",
-  statusBar:   "dark-content" as const,
+  text: "#1A0E30",
+  textMuted: "#6B6080",
+  green: "#16A34A",
+  red: "#DC2626",
+  statusBar: "dark-content" as const,
 };
 
 const GENRES = [
@@ -77,60 +74,106 @@ const GENRES = [
 
 const TABS = ["Cover & Info", "Write Story", "Publish"] as const;
 type Tab = typeof TABS[number];
+const localDraftKey = (uid: string, bookId: string) => `writha:draft:v1:${uid}:${bookId}`;
 
 export default function WriteStudio() {
-  const router  = useRouter();
+  const router = useRouter();
   const { id } = useLocalSearchParams();
-  const insets  = useSafeAreaInsets();
-  const user    = auth.currentUser;
+  const insets = useSafeAreaInsets();
+  const user = auth.currentUser;
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const draftIdRef    = useRef<string | null>(null);
+  const draftIdRef = useRef<string | null>(null);
+  const creatingFirstDraftRef = useRef(false);
+  const localRevisionRef = useRef(0);
+  const [syncFailed, setSyncFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const [localSavedAt, setLocalSavedAt] = useState<Date | null>(null);
 
-  // ── THEME STATE ──────────────────────────────────────────────────
+  const [draftLoaded, setDraftLoaded] = useState(false);
   const [isDark, setIsDark] = useState(true);
   const T = isDark ? DARK_THEME : LIGHT_THEME;
 
-  // ── UI STATE ─────────────────────────────────────────────────────
-  const [activeTab,  setActiveTab]  = useState<Tab>("Cover & Info");
-  const [lastSaved,  setLastSaved]  = useState<Date | null>(null);
-  const [saving,     setSaving]     = useState(false);
+  const [activeTab, setActiveTab] = useState<Tab>("Cover & Info");
+  const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [isAdmin,    setIsAdmin]    = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
-  // ── FORM STATE ───────────────────────────────────────────────────
-  const [title,          setTitle]          = useState("");
-  const [subtitle,       setSubtitle]       = useState("");
-  const [authorName,     setAuthorName]     = useState("");
-  const [coverUrl,       setCoverUrl]       = useState("");
-  const [coverLocalUri,  setCoverLocalUri]  = useState<string | null>(null);
-  const [genre,          setGenre]          = useState("");
-  const [customGenre,    setCustomGenre]    = useState("");
-  const [tags,           setTags]           = useState<string[]>([]);
-  const [tagInput,       setTagInput]       = useState("");
-  const [description,    setDescription]   = useState("");
+  const [title, setTitle] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [authorName, setAuthorName] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
+  const [coverLocalUri, setCoverLocalUri] = useState<string | null>(null);
+  const [genre, setGenre] = useState("");
+  const [customGenre, setCustomGenre] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState("");
+  const [description, setDescription] = useState("");
   const [manuscriptMode, setManuscriptMode] = useState<"chapters" | "full">("full");
-  const [fullContent,    setFullContent]    = useState("");
-  const [chapters,       setChapters]       = useState([{ title: "Chapter 1", content: "" }]);
-  const [isFree,         setIsFree]         = useState(true);
-  const [price,          setPrice]          = useState("");
-  const [isMature,       setIsMature]       = useState(false);
-  const [agreedToTerms,  setAgreedToTerms]  = useState(false);
+  const [fullContent, setFullContent] = useState("");
+  const [chapters, setChapters] = useState([{ title: "Chapter 1", content: "" }]);
+  const [isFree, setIsFree] = useState(true);
+  const [price, setPrice] = useState("");
+  const [isMature, setIsMature] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [manuscriptProcessingStatus, setManuscriptProcessingStatus] = useState("");
+  const [manuscriptFileName, setManuscriptFileName] = useState("");
+  const processingRef = useRef(false);
 
-  // ── LOAD USER PROFILE ────────────────────────────────────────────
+  const hydrateBook = useCallback((data: any) => {
+    setActiveTab("Write Story");
+    setTitle(data.title || "");
+    setSubtitle(data.subtitle || "");
+    setFullContent(data.content || "");
+    setDescription(data.description || "");
+    setCoverUrl(data.coverUrl || data.cover || "");
+    setCoverLocalUri(data.coverLocalUri || null);
+
+    const savedGenre = data.genre || "";
+    if (GENRES.includes(savedGenre)) {
+      setGenre(savedGenre);
+      setCustomGenre("");
+    } else if (savedGenre) {
+      setGenre("Other");
+      setCustomGenre(savedGenre);
+    } else {
+      setGenre("");
+      setCustomGenre("");
+    }
+
+    setAuthorName(data.authorName || "");
+    setManuscriptProcessingStatus(data.manuscriptProcessingStatus || "");
+    setManuscriptFileName(data.fileName || "");
+    setTags(Array.isArray(data.tags) ? data.tags : []);
+    setManuscriptMode(resolveManuscriptMode(data));
+    setChapters(
+      Array.isArray(data.chapters) && data.chapters.length > 0
+        ? data.chapters.map((chapter: any, index: number) => ({
+            title: chapter.title || `Chapter ${index + 1}`,
+            content: chapter.content || "",
+          }))
+        : [{ title: "Chapter 1", content: "" }]
+    );
+    setIsFree(data.isFree !== false);
+    setPrice(data.price && Number(data.price) > 0 ? String(data.price) : "");
+    setIsMature(data.isMature === true);
+    setAgreedToTerms(data.agreedToTerms === true);
+  }, []);
+
   useEffect(() => {
     if (!user) return;
+
     getDoc(doc(db, "users", user.uid))
       .then((snap) => {
         if (snap.exists()) {
           const data = snap.data();
-          // Set admin status
           setIsAdmin(data.isAdmin === true || data.isAdmin === "true");
-          // Auto fill author name from profile for non-admins
+
           if (!data.isAdmin) {
             setAuthorName(
               data.displayName ||
-              data.fullName    ||
+              data.fullName ||
               user.displayName ||
               ""
             );
@@ -140,993 +183,2048 @@ export default function WriteStudio() {
       .catch(() => {});
   }, [user]);
 
+  // LOAD EXISTING DRAFT
   useEffect(() => {
-  if (!id || !user) return;
+    let active = true;
 
-  const loadDraft = async () => {
-    try {
-      const snap = await getDoc(doc(db, "books", id as string));
+    const loadDraft = async () => {
+      const bookId = Array.isArray(id) ? id[0] : id;
 
-      if (snap.exists()) {
-        const data = snap.data();
-
-        setTitle(data.title || "");
-        setSubtitle(data.subtitle || "");
-        setFullContent(data.content || "");
-        setDescription(data.description || "");
-        setGenre(data.genre || "");
-        setCoverUrl(data.coverUrl || "");
-        setAuthorName(data.authorName || "");
-        setTags(data.tags || []);
-        setIsMature(data.isMature || false);
-
-        draftIdRef.current = id as string;
+      if (!user) {
+        if (active) setDraftLoaded(true);
+        return;
       }
-    } catch (e) {
-      console.log("Error loading draft:", e);
-    }
-  };
 
-  loadDraft();
-}, [id]);
+      if (!bookId) {
+        if (creatingFirstDraftRef.current) return;
+        creatingFirstDraftRef.current = true;
+        if (active) setDraftLoaded(false);
+        try {
+          const newRef = doc(collection(db, "books"));
+          await setDoc(newRef, {
+            title: "",
+            authorId: user.uid,
+            authorName: user.displayName || "Author",
+            status: BOOK_STATUS.draft,
+            mode: "write",
+            manuscriptMode: "full",
+            content: "",
+            chapters: [],
+            wordCount: 0,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          if (!active) return;
+          draftIdRef.current = newRef.id;
+          router.replace({ pathname: "/write", params: { id: newRef.id } });
+        } catch (error) {
+          creatingFirstDraftRef.current = false;
+          console.error("Could not start a draft:", error);
+          if (active) {
+            showAlert("Could not start writing", "Check your connection and try again.", [
+              { text: "Back to Drafts", onPress: () => router.replace("/drafts" as any) },
+            ]);
+            setDraftLoaded(true);
+          }
+        }
+        return;
+      }
 
-  // ── COMPUTED ─────────────────────────────────────────────────────
+      setDraftLoaded(false);
+
+      try {
+        const snap = await getDoc(doc(db, "books", bookId));
+
+        if (!active) return;
+
+        if (!snap.exists()) {
+          const cached = await AsyncStorage.getItem(localDraftKey(user.uid, bookId));
+          const local = cached ? JSON.parse(cached) : null;
+          if (local?.book) {
+            hydrateBook(local.book);
+            draftIdRef.current = bookId;
+            setSyncFailed(true);
+            setLocalSavedAt(new Date(local.savedAt));
+          } else {
+            showAlert("Draft Not Found", "This book could not be found.", [
+              { text: "OK", onPress: () => router.back() },
+            ]);
+          }
+          return;
+        }
+
+        let data = snap.data();
+
+        if (data.authorId && data.authorId !== user.uid) {
+          showAlert("Access Denied", "You cannot edit this book.", [
+            { text: "OK", onPress: () => router.back() },
+          ]);
+          return;
+        }
+
+        if (data.status === BOOK_STATUS.submitted || data.status === "under_review") {
+          showAlert("Submitted for review", "This book is with the editorial team and is temporarily locked.", [
+            { text: "Open Drafts", onPress: () => router.replace("/drafts" as any) },
+          ]);
+          return;
+        }
+
+        if (data.status === BOOK_STATUS.published) {
+          router.replace({ pathname: "/book/[id]", params: { id: bookId } } as any);
+          return;
+        }
+
+        if (data.status !== BOOK_STATUS.draft) {
+          await setDoc(doc(db, "books", bookId), {
+            status: BOOK_STATUS.draft,
+            ...(data.status === "rejected" ? { reviewStatus: "rejected" } : {}),
+            ...(data.status === "processing" ? { manuscriptProcessingStatus: "processing" } : {}),
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+          data = {
+            ...data,
+            status: BOOK_STATUS.draft,
+            ...(data.status === "rejected" ? { reviewStatus: "rejected" } : {}),
+            ...(data.status === "processing" ? { manuscriptProcessingStatus: "processing" } : {}),
+          };
+        }
+
+        let hydratedData = data;
+        try {
+          const cached = await AsyncStorage.getItem(localDraftKey(user.uid, bookId));
+          if (cached) {
+            const local = JSON.parse(cached);
+            const remoteTime = data.updatedAt?.toMillis?.() ?? 0;
+            if (local.savedAt > remoteTime && local.book) {
+              hydratedData = { ...data, ...local.book };
+              setSyncFailed(true);
+              setLocalSavedAt(new Date(local.savedAt));
+            }
+          }
+        } catch (cacheError) {
+          console.warn("Could not read local draft backup:", cacheError);
+        }
+
+        hydrateBook(hydratedData);
+
+        draftIdRef.current = bookId;
+
+        if (data.updatedAt?.toDate) {
+          setLastSaved(data.updatedAt.toDate());
+        }
+      } catch (error) {
+        console.error("Error loading draft:", error);
+
+        if (active) {
+          let recovered = false;
+          try {
+            const bookId = Array.isArray(id) ? id[0] : id;
+            const cached = bookId ? await AsyncStorage.getItem(localDraftKey(user.uid, bookId)) : null;
+            if (cached) {
+              const local = JSON.parse(cached);
+              if (local.book) {
+                hydrateBook(local.book);
+                draftIdRef.current = bookId;
+                setSyncFailed(true);
+                setLocalSavedAt(new Date(local.savedAt));
+                recovered = true;
+              }
+            }
+          } catch (cacheError) {
+            console.warn("Could not recover local draft backup:", cacheError);
+          }
+          if (!recovered) {
+            showAlert("Loading Error", "Could not load this draft. Check your connection and try again.", [
+              { text: "OK" },
+            ]);
+          }
+        }
+      } finally {
+        if (active) setDraftLoaded(true);
+      }
+    };
+
+    loadDraft();
+
+    return () => {
+      active = false;
+    };
+  }, [id, user, router, hydrateBook]);
+
+  useEffect(() => {
+    const bookId = Array.isArray(id) ? id[0] : id;
+    if (!user || !bookId) return;
+    return onSnapshot(doc(db, "books", bookId), (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data();
+      const wasProcessing = processingRef.current;
+      processingRef.current = data.manuscriptProcessingStatus === "processing";
+      setManuscriptProcessingStatus(data.manuscriptProcessingStatus || "");
+      setManuscriptFileName(data.fileName || "");
+      if (wasProcessing && data.manuscriptProcessingStatus === "ready") {
+        setFullContent(data.content || "");
+        setManuscriptMode("full");
+      }
+    });
+  }, [id, user]);
+
+  // COMPUTED VALUES
   const finalCover = coverLocalUri || coverUrl;
-  const wordCount  = manuscriptMode === "full"
+
+  const wordCount = manuscriptMode === "full"
     ? fullContent.trim().split(/\s+/).filter(Boolean).length
-    : chapters.reduce((a, c) => a + c.content.trim().split(/\s+/).filter(Boolean).length, 0);
+    : chapters.reduce(
+        (a, c) => a + c.content.trim().split(/\s+/).filter(Boolean).length,
+        0
+      );
+
   const finalGenre = genre === "Other" ? customGenre : genre;
 
-  const readinessItems = [
-    { label: "Title added",      done: title.trim().length > 0        },
-    { label: "Author name",      done: authorName.trim().length > 0   },
-    { label: "Cover image",      done: finalCover.length > 0          },
-    { label: "Genre selected",   done: finalGenre.trim().length > 0   },
-    { label: "Synopsis written", done: description.trim().length > 30 },
-    { label: "Content ready",    done: wordCount >= 500               },
-    { label: "Terms agreed",     done: agreedToTerms                  },
-  ];
-  const readinessScore = readinessItems.filter(i => i.done).length;
-  const canPublish     = readinessItems.every(i => i.done);
+  // Keep a small local recovery copy so a lost connection or closed tab does not erase recent typing.
+  useEffect(() => {
+    const bookId = Array.isArray(id) ? id[0] : id;
+    if (!draftLoaded || !user || !bookId) return;
 
-  // ── BUILD BOOK DATA ───────────────────────────────────────────────
-  const buildBookData = useCallback((status: string) => ({
+    const savedAt = Date.now();
+    const revision = ++localRevisionRef.current;
+    const book = {
+      title,
+      subtitle,
+      authorName,
+      coverUrl,
+      genre: finalGenre,
+      tags,
+      description,
+      manuscriptMode,
+      content: fullContent,
+      chapters,
+      isFree,
+      price: isFree ? 0 : parseFloat(price) || 0,
+      isMature,
+      agreedToTerms,
+      authorId: user.uid,
+      status: BOOK_STATUS.draft,
+      wordCount,
+    };
+
+    const timer = setTimeout(async () => {
+      try {
+        await AsyncStorage.setItem(
+          localDraftKey(user.uid, bookId),
+          JSON.stringify({ savedAt, revision, book })
+        );
+        setLocalSavedAt(new Date(savedAt));
+      } catch (error) {
+        console.warn("Local draft backup failed:", error);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [
+    id, draftLoaded, user, title, subtitle, authorName, coverUrl, finalGenre,
+    tags, description, manuscriptMode, fullContent, chapters, isFree, price,
+    isMature, agreedToTerms, wordCount,
+  ]);
+
+  const readinessItems = [
+    { label: "Title added", done: title.trim().length > 0 },
+    { label: "Author name", done: authorName.trim().length > 0 },
+    { label: "Cover image", done: finalCover.length > 0 },
+    { label: "Genre selected", done: finalGenre.trim().length > 0 },
+    { label: "Synopsis written", done: description.trim().length > 30 },
+    { label: "Content ready", done: wordCount >= 500 },
+    { label: "Terms agreed", done: agreedToTerms },
+  ];
+
+  const readinessScore = readinessItems.filter((i) => i.done).length;
+  const canPublish = readinessItems.every((i) => i.done);
+
+  // BUILD BOOK DATA
+  const buildBookData = useCallback((status: BookStatus) => ({
     title,
     subtitle,
-    coverUrl:      finalCover,
-    genre:         finalGenre,
+    coverUrl: finalCover,
+    genre: finalGenre,
     tags,
     description,
     manuscriptMode,
-    content:       fullContent,
+    content: fullContent,
     chapters,
     isFree,
-    price:         isFree ? 0 : parseFloat(price) || 0,
+    price: isFree ? 0 : parseFloat(price) || 0,
     isMature,
     agreedToTerms,
-    authorId:      user?.uid,
-    authorName:    authorName.trim() || user?.displayName || "Author",
+    authorId: user?.uid,
+    authorName: authorName.trim() || user?.displayName || "Author",
     wordCount,
     status,
-    updatedAt:     serverTimestamp(),
+    updatedAt: serverTimestamp(),
   }), [
     title, subtitle, finalCover, finalGenre, tags, description,
     manuscriptMode, fullContent, chapters, isFree, price,
     isMature, agreedToTerms, user, authorName, wordCount,
   ]);
+    // SAVE DRAFT TO FIRESTORE
+  const saveBook = useCallback(async (status: BookStatus, quiet = true) => {
+    if (!user) {
+      showAlert("Sign In Required", "Please sign in before saving your story.", [
+        { text: "OK" },
+      ]);
+      return false;
+    }
 
-  // ── AUTOSAVE ─────────────────────────────────────────────────────
+    try {
+      const revisionAtStart = localRevisionRef.current;
+      const existingId = draftIdRef.current;
+      const docId = existingId || doc(db, "books").id;
+      const bookRef = doc(db, "books", docId);
+
+      const existingSnap = existingId ? await getDoc(bookRef) : null;
+
+      const bookData: any = {
+        ...buildBookData(status),
+      };
+
+      // Only set createdAt when the document is first created.
+      if (!existingSnap || !existingSnap.exists()) {
+        bookData.createdAt = serverTimestamp();
+      }
+
+      await setDoc(bookRef, bookData, { merge: true });
+
+      draftIdRef.current = docId;
+      setLastSaved(new Date());
+      setSyncFailed(false);
+      setRetryCount(0);
+      if (revisionAtStart === localRevisionRef.current) {
+        AsyncStorage.removeItem(localDraftKey(user.uid, docId))
+          .then(() => setLocalSavedAt(null))
+          .catch(() => {});
+      }
+
+      // Give a newly created draft its own URL.
+      if (!existingId) {
+        router.replace({
+          pathname: "/write",
+          params: { id: docId },
+        });
+      }
+
+      return true;
+    } catch (error) {
+      console.error("Error saving book:", error);
+      setSyncFailed(true);
+      setRetryCount((current) => Math.min(current + 1, 4));
+      if (!quiet) {
+        showAlert("Save Failed", "Your work is still here. Check your connection and try again.", [
+          { text: "OK" },
+        ]);
+      }
+      return false;
+    }
+  }, [user, buildBookData, router]);
+
+  // Save after a short pause; rapid edits stay local to the editor while typing.
   useEffect(() => {
-    if  (!user) return;
-    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    if (!draftLoaded || !user) return;
+
+    const hasContent =
+      title.trim() ||
+      subtitle.trim() ||
+      fullContent.trim() ||
+      description.trim() ||
+      chapters.some((chapter) => chapter.title.trim() || chapter.content.trim());
+
+    if (!hasContent) return;
+
+    if (autoSaveTimer.current) {
+      clearTimeout(autoSaveTimer.current);
+    }
 
     autoSaveTimer.current = setTimeout(async () => {
-      try {
-        if (!draftIdRef.current) {                                           
-          draftIdRef.current = id as string || doc(db, "books").id;
-        }
-        const docId = draftIdRef.current;
-        
-        await setDoc(
-          doc(db, "books", docId),
-          { ...buildBookData("draft"), createdAt: serverTimestamp() },
-          { merge: true }
-        );
-        router.replace(`/write?id=${docId}` );
-        setLastSaved(new Date());
-      } catch (e) { console.error("Autosave failed:", e); }
-    }, 15000);
+      setSaving(true);
 
-    return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
-  }, [title, subtitle, fullContent, chapters, description, genre, coverUrl, coverLocalUri, authorName]);
+      await saveBook(BOOK_STATUS.draft, true);
 
-  // ── COVER PICKER ─────────────────────────────────────────────────
-  const pickCover = async () => {
-    const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!granted) {
-      showAlert("Permission Required", "Allow photo library access to upload a cover.", [{ text: "OK" }]);
-      return;
+      setSaving(false);
+    }, syncFailed ? Math.min(3000 * 2 ** retryCount, 30000) : 3000);
+
+    return () => {
+      if (autoSaveTimer.current) {
+        clearTimeout(autoSaveTimer.current);
+      }
+    };
+  }, [
+    draftLoaded,
+    user,
+    title,
+    subtitle,
+    fullContent,
+    description,
+    chapters,
+    saveBook,
+    syncFailed,
+    retryCount,
+  ]);
+
+  // MANUAL SAVE
+  const handleSaveDraft = async (returnAfterSave = false) => {
+    if (autoSaveTimer.current) {
+      clearTimeout(autoSaveTimer.current);
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [2, 3],
-      quality: 0.85,
-    });
-    if (!result.canceled && result.assets[0]) {
-      setCoverLocalUri(result.assets[0].uri);
-      setCoverUrl("");
+
+    setSaving(true);
+
+    const saved = await saveBook(BOOK_STATUS.draft, false);
+
+    setSaving(false);
+
+    if (saved) {
+      showAlert("Draft Saved", title.trim() ? "Your story is saved to My Drafts." : "Your untitled work is saved to My Drafts.", [
+        {
+          text: "OK",
+          onPress: () => {
+            if (returnAfterSave) router.back();
+          },
+        },
+      ]);
     }
   };
 
-  // ── ADD TAG ──────────────────────────────────────────────────────
-  const addTag = () => {
-    const cleaned = tagInput.trim().replace(/^#/, "");
-    if (!cleaned || tags.length >= 8 || tags.includes(cleaned)) return;
-    setTags([...tags, cleaned]);
+  // PUBLISH STORY
+  const handlePublish = async () => {
+    if (manuscriptProcessingStatus === "processing") {
+      showAlert("Manuscript still processing", "Wait for the imported text to finish loading before submitting this book.", [{ text: "OK" }]);
+      return;
+    }
+    if (!title.trim()) {
+      showAlert("Title Required", "Please add a title to your story.", [
+        { text: "OK" },
+      ]);
+      setActiveTab("Cover & Info");
+      return;
+    }
+
+    if (!canPublish) {
+      const missing = readinessItems
+        .filter((item) => !item.done)
+        .map((item) => item.label)
+        .join(", ");
+
+      showAlert(
+        "Almost There",
+        `Please complete the following before publishing: ${missing}`,
+        [{ text: "OK" }]
+      );
+      return;
+    }
+
+    if (!isFree && (!price.trim() || Number(price) <= 0)) {
+      showAlert("Price Required", "Enter a valid price for your paid book.", [
+        { text: "OK" },
+      ]);
+      return;
+    }
+
+    showAlert(
+      "Submit Story",
+      "Are you sure you want to submit this story for review?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Submit",
+          onPress: async () => {
+            if (autoSaveTimer.current) {
+              clearTimeout(autoSaveTimer.current);
+            }
+
+            setPublishing(true);
+
+            const saved = await saveBook(BOOK_STATUS.submitted, false);
+
+            setPublishing(false);
+
+            if (saved) {
+              showAlert(
+                "Story Submitted",
+                "Your story has been submitted successfully for review.",
+                [
+                  {
+                    text: "OK",
+                    onPress: () => router.replace("/"),
+                  },
+                ]
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  // CLOSE EDITOR
+  const handleClose = () => {
+    showAlert(
+      "Leave Writing Studio?",
+      "Would you like to save your progress before leaving?",
+      [
+        {
+          text: "Discard",
+          style: "destructive",
+          onPress: () => {
+            if (autoSaveTimer.current) {
+              clearTimeout(autoSaveTimer.current);
+            }
+            router.back();
+          },
+        },
+        {
+          text: "Save Draft",
+          onPress: () => handleSaveDraft(true),
+        },
+        {
+          text: "Stay",
+          style: "cancel",
+        },
+      ]
+    );
+  };
+
+  // ADD TAG
+  const handleAddTag = () => {
+    const newTag = tagInput.trim().replace(/^#/, "");
+
+    if (!newTag) return;
+
+    if (tags.some((tag) => tag.toLowerCase() === newTag.toLowerCase())) {
+      setTagInput("");
+      return;
+    }
+
+    if (tags.length >= 10) {
+      showAlert("Tag Limit", "You can add a maximum of 10 tags.", [
+        { text: "OK" },
+      ]);
+      return;
+    }
+
+    setTags((current) => [...current, newTag]);
     setTagInput("");
   };
 
-  // ── SAVE DRAFT ───────────────────────────────────────────────────
-  const saveDraft = async () => {
-    if (!title.trim()) {
-      showAlert("Title Required", "Add a title to save your draft.", [{ text: "OK" }]);
-      return;
-    }
-    if (!user) return;
-    setSaving(true);
-    try {
-      const docId = draftIdRef.current || `draft_${user.uid}_${Date.now()}`;
-      draftIdRef.current = docId;
-      await setDoc(
-        doc(db, "books", docId),
-        { ...buildBookData("draft"), createdAt: serverTimestamp() },
-        { merge: true }
-      );
-      setLastSaved(new Date());
-      showAlert("Draft Saved ✅", "Your work is safe in your library.", [
-        { text: "Keep Writing" },
-        { text: "Go to Library", onPress: () => router.replace("/(tabs)/library" as any) },
+  const handleRemoveTag = (tagToRemove: string) => {
+    setTags((current) => current.filter((tag) => tag !== tagToRemove));
+  };
+
+  // CHAPTER MANAGEMENT
+  const handleAddChapter = () => {
+    setChapters((current) => [
+      ...current,
+      {
+        title: `Chapter ${current.length + 1}`,
+        content: "",
+      },
+    ]);
+  };
+
+  const handleRemoveChapter = (index: number) => {
+    if (chapters.length <= 1) {
+      showAlert("Cannot Remove", "Your story must have at least one chapter.", [
+        { text: "OK" },
       ]);
-    } catch (e: any) {
-      showAlert("Save Error", e.message, [{ text: "OK" }]);
-    } finally { setSaving(false); }
-  };
-
-  // ── PUBLISH ──────────────────────────────────────────────────────
-  const publish = async () => {
-    if (!canPublish) {
-      const missing = readinessItems
-        .filter(i => !i.done)
-        .map(i => `• ${i.label}`)
-        .join("\n");
-      showAlert("Not Ready", `Complete these before publishing:\n\n${missing}`, [{ text: "OK" }]);
       return;
     }
-    if (!user) return;
 
-    setPublishing(true);
-    try {
-      const docId = draftIdRef.current || `draft_${user.uid}_${Date.now()}`;
-      draftIdRef.current = docId;
-      await setDoc(
-        doc(db, "books", docId),
+    showAlert(
+      "Remove Chapter",
+      "Are you sure you want to remove this chapter and its content?",
+      [
+        { text: "Cancel", style: "cancel" },
         {
-          ...buildBookData("submitted"),
-          views:        0,
-          likesCount:   0,
-          commentsCount: 0,
-          likedBy:      [],
-          purchasedBy:  [],
-          createdAt:    serverTimestamp(),
+          text: "Remove",
+          style: "destructive",
+          onPress: () => {
+            setChapters((current) =>
+              current.filter((_, chapterIndex) => chapterIndex !== index)
+            );
+          },
         },
-        { merge: true }
-      );
-
-      showAlert(
-        "Submitted! 🎉",
-        "Your manuscript is in the editorial queue. You'll be notified within 24–48 hours.",
-        [{ text: "Go to Library", onPress: () => router.replace("/(tabs)/library" as any) }]
-      );
-    } catch (e: any) {
-      showAlert("Publish Error", e.message, [{ text: "OK" }]);
-    } finally { setPublishing(false); }
+      ]
+    );
   };
 
-  // ── CHAPTER HELPERS ──────────────────────────────────────────────
-  const addChapter = () =>
-    setChapters([...chapters, { title: `Chapter ${chapters.length + 1}`, content: "" }]);
-
-  const updateChapter = (index: number, field: "title" | "content", value: string) => {
-    const updated = [...chapters];
-    updated[index][field] = value;
-    setChapters(updated);
+  const updateChapter = (
+    index: number,
+    field: "title" | "content",
+    value: string
+  ) => {
+    setChapters((current) =>
+      current.map((chapter, chapterIndex) =>
+        chapterIndex === index
+          ? { ...chapter, [field]: value }
+          : chapter
+      )
+    );
   };
 
-  const removeChapter = (index: number) => {
-    if (chapters.length === 1) return;
-    setChapters(chapters.filter((_, i) => i !== index));
+  // COVER IMAGE PICKER
+  const handlePickCover = async () => {
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        showAlert(
+          "Permission Required",
+          "Please allow access to your photos to select a book cover.",
+          [{ text: "OK" }]
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [2, 3],
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets?.length) {
+        setCoverLocalUri(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error("Cover picker error:", error);
+      showAlert("Error", "Could not open your photo library.", [
+        { text: "OK" },
+      ]);
+    }
   };
 
-  // ── STYLES (theme-aware) ─────────────────────────────────────────
-  const s = makeStyles(T);
+  // NAVIGATE BETWEEN TABS
+  const goToTab = (tab: Tab) => {
+    setActiveTab(tab);
+  };
+
+  const handleNext = () => {
+    if (activeTab === "Cover & Info") {
+      setActiveTab("Write Story");
+    } else if (activeTab === "Write Story") {
+      setActiveTab("Publish");
+    }
+    ScrollViewRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  const handlePrevious = () => {
+    if (activeTab === "Publish") {
+      setActiveTab("Write Story");
+    } else if (activeTab === "Write Story") {
+      setActiveTab("Cover & Info");
+    }
+    ScrollViewRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  const ScrollViewRef = useRef<ScrollView>(null);
+
+  // LOADING SCREEN
+  if (!draftLoaded) {
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: T.bg }]}>
+        <StatusBar barStyle={T.statusBar} backgroundColor={T.bg} />
+        <ActivityIndicator size="large" color={T.accent} />
+        <Text style={[styles.loadingText, { color: T.textMuted }]}>
+          Loading your writing studio...
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={[styles.container, { backgroundColor: T.bg }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <StatusBar barStyle={T.statusBar} />
-      <LinearGradient
-        colors={T.mode === "dark" ? ["#0F071A", T.bg] : ["#EDE8F8", T.bg]}
-        style={StyleSheet.absoluteFill}
-      />
+      <StatusBar barStyle={T.statusBar} backgroundColor={T.bg} />
 
-      {/* ── HEADER ── */}
-      <View style={[s.header, { paddingTop: insets.top + 10 }]}>
+      {/* HEADER */}
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: Math.max(insets.top, 12),
+            backgroundColor: T.ui,
+            borderBottomColor: T.ui2,
+          },
+        ]}
+      >
         <TouchableOpacity
-          style={s.headerClose}
-          onPress={() => {
-            if (title) {
-              showAlert("Leave Studio?", "You have unsaved changes.", [
-                { text: "Discard", style: "destructive", onPress: () => router.back() },
-                { text: "Save Draft", onPress: saveDraft },
-                { text: "Cancel", style: "cancel" },
-              ]);
-            } else {
-              router.back();
-            }
-          }}
+          onPress={handleClose}
+          style={styles.headerButton}
         >
-          <Ionicons name="close" size={22} color={T.text} />
+          <Ionicons name="arrow-back" size={23} color={T.text} />
         </TouchableOpacity>
 
-        <View style={s.tabRow}>
-          {TABS.map((tab) => (
-            <TouchableOpacity
-              key={tab}
-              onPress={() => setActiveTab(tab)}
-              style={[s.tab, activeTab === tab && s.tabActive]}
-            >
-              <Text style={[s.tabTxt, activeTab === tab && s.tabTxtActive]}>
-                {tab}
-              </Text>
-            </TouchableOpacity>
-          ))}
+        <View style={styles.headerCenter}>
+          <Text style={[styles.headerTitle, { color: T.text }]}>
+            Writing Studio
+          </Text>
+          <View style={styles.saveStatus}>
+            <View
+              style={[
+                styles.saveDot,
+                { backgroundColor: saving ? T.accent : syncFailed ? T.red : T.green },
+              ]}
+            />
+            <Text style={[styles.saveStatusText, { color: T.textMuted }]}>
+              {saving
+                ? "Saving..."
+                : syncFailed
+                ? localSavedAt
+                  ? `Offline — this device has a backup from ${localSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                  : "Offline — retrying save"
+                : lastSaved
+                ? `Saved at ${lastSaved.toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}`
+                : "Draft autosaves enabled"}
+            </Text>
+          </View>
         </View>
 
-        {/* Dark/Light toggle */}
         <TouchableOpacity
-          style={s.themeToggle}
-          onPress={() => setIsDark(!isDark)}
+          onPress={() => setIsDark((current) => !current)}
+          style={styles.headerButton}
         >
           <Ionicons
             name={isDark ? "sunny-outline" : "moon-outline"}
-            size={18}
-            color={T.accent}
+            size={21}
+            color={T.text}
           />
         </TouchableOpacity>
       </View>
 
+      {/* TAB NAVIGATION */}
+      <View style={[styles.tabBar, { backgroundColor: T.ui }]}>
+        {TABS.map((tab, index) => {
+          const active = activeTab === tab;
+
+          return (
+            <TouchableOpacity
+              key={tab}
+              onPress={() => goToTab(tab)}
+              style={[
+                styles.tabButton,
+                active && {
+                  borderBottomColor: T.accent,
+                  borderBottomWidth: 3,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.tabNumber,
+                  {
+                    backgroundColor: active ? T.accent : T.ui3,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tabNumberText,
+                    { color: active ? T.bg : T.textMuted },
+                  ]}
+                >
+                  {index + 1}
+                </Text>
+              </View>
+
+              <Text
+                style={[
+                  styles.tabText,
+                  { color: active ? T.accent : T.textMuted },
+                ]}
+              >
+                {tab}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 160 }}
+        ref={ScrollViewRef}
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: 120 + insets.bottom },
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-
-        {/* ══════════════════════════════════════════════
-            TAB 1 — COVER & INFO
-        ══════════════════════════════════════════════ */}
+        {/* COVER & INFO TAB */}
         {activeTab === "Cover & Info" && (
-          <View style={s.pane}>
+          <View>
+            <Text style={[styles.sectionHeading, { color: T.text }]}>
+              Tell us about your book
+            </Text>
 
-            {/* TITLE */}
-            <Text style={s.fieldLabel}>TITLE *</Text>
-            <TextInput
-              style={s.titleInput}
-              placeholder="Your book title..."
-              placeholderTextColor={T.ui3}
-              value={title}
-              onChangeText={setTitle}
-              maxLength={100}
-            />
-            <Text style={s.charCount}>{title.length}/100</Text>
-
-            {/* SUBTITLE */}
-            <Text style={s.fieldLabel}>SUBTITLE</Text>
-            <TextInput
-              style={s.fieldInput}
-              placeholder="Optional subtitle or tagline..."
-              placeholderTextColor={T.textMuted}
-              value={subtitle}
-              onChangeText={setSubtitle}
-            />
-
-            {/* AUTHOR NAME */}
-            <Text style={s.fieldLabel}>AUTHOR NAME *</Text>
-            {isAdmin ? (
-              // Admins can type any author name
-              <TextInput
-                style={s.fieldInput}
-                placeholder="Enter author name..."
-                placeholderTextColor={T.textMuted}
-                value={authorName}
-                onChangeText={setAuthorName}
-              />
-            ) : (
-              // Regular authors see their name locked
-              <View style={s.lockedField}>
-                <Ionicons name="person-circle-outline" size={18} color={T.accent} />
-                <Text style={s.lockedFieldTxt}>{authorName || "Loading..."}</Text>
-                <View style={[s.lockedBadge, { backgroundColor: T.accentDim }]}>
-                  <Ionicons name="lock-closed" size={10} color={T.accent} />
-                  <Text style={[s.lockedBadgeTxt, { color: T.accent }]}>Auto-filled</Text>
-                </View>
-              </View>
-            )}
-            {isAdmin && (
-              <View style={s.adminHint}>
-                <Ionicons name="shield-checkmark-outline" size={13} color={T.accent} />
-                <Text style={[s.adminHintTxt, { color: T.accent }]}>
-                  Admin mode — you can set any author name for sample books
-                </Text>
-              </View>
-            )}
+            <Text style={[styles.sectionDescription, { color: T.textMuted }]}>
+              Start with the details readers will see first.
+            </Text>
 
             {/* COVER IMAGE */}
-            <Text style={s.fieldLabel}>BOOK COVER</Text>
-            <View style={s.coverUrlRow}>
-              <Ionicons name="link-outline" size={16} color={T.textMuted} />
-              <TextInput
-                style={s.coverUrlInput}
-                placeholder="Paste cover URL (Canva, Imgur, Google Drive...)"
-                placeholderTextColor={T.textMuted}
-                value={coverUrl}
-                onChangeText={(t) => { setCoverUrl(t); setCoverLocalUri(null); }}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-              />
-              {coverUrl.length > 0 && (
-                <TouchableOpacity onPress={() => setCoverUrl("")}>
-                  <Ionicons name="close-circle" size={18} color={T.textMuted} />
-                </TouchableOpacity>
-              )}
-            </View>
+            <Text style={[styles.label, { color: T.text }]}>
+              Book Cover
+            </Text>
 
-            <View style={s.orDivider}>
-              <View style={s.orLine} />
-              <Text style={s.orTxt}>or upload from device</Text>
-              <View style={s.orLine} />
-            </View>
-
-            <TouchableOpacity style={s.coverPickerBtn} onPress={pickCover} activeOpacity={0.85}>
+            <TouchableOpacity
+              onPress={handlePickCover}
+              activeOpacity={0.85}
+              style={[
+                styles.coverPicker,
+                {
+                  backgroundColor: T.ui,
+                  borderColor: T.ui3,
+                },
+              ]}
+            >
               {finalCover ? (
-                <View style={s.coverPreviewWrap}>
-                  <Image source={{ uri: finalCover }} style={s.coverPreviewImg} resizeMode="cover" />
-                  <View style={s.coverPreviewOverlay}>
-                    <Ionicons name="camera-outline" size={20} color="#fff" />
-                    <Text style={s.coverPreviewOverlayTxt}>Change Cover</Text>
-                  </View>
-                </View>
+                <Image
+                  source={{ uri: finalCover }}
+                  style={styles.coverPreview}
+                  resizeMode="cover"
+                />
               ) : (
-                <View style={[s.coverEmpty, { backgroundColor: T.ui }]}>
-                  <Ionicons name="image-outline" size={34} color={T.textMuted} />
-                  <Text style={s.coverEmptyTxt}>Upload from Gallery</Text>
-                  <Text style={s.coverEmptyHint}>JPG or PNG · 2:3 ratio recommended</Text>
+                <View style={styles.coverPlaceholder}>
+                  <Ionicons
+                    name="image-outline"
+                    size={42}
+                    color={T.textMuted}
+                  />
+                  <Text style={[styles.coverPlaceholderTitle, { color: T.text }]}>
+                    Add your book cover
+                  </Text>
+                  <Text style={[styles.coverPlaceholderText, { color: T.textMuted }]}>
+                    Tap to choose an image
+                  </Text>
                 </View>
               )}
             </TouchableOpacity>
 
-            <View style={s.canvaHint}>
-              <MaterialCommunityIcons name="palette-outline" size={14} color={T.accent} />
-              <Text style={s.canvaHintTxt}>
-                Made your cover on Canva?{"  "}Share → Copy link → paste above.{"\n"}
-                Or export as PNG and upload from gallery.
-              </Text>
-            </View>
+            {finalCover ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setCoverLocalUri(null);
+                  setCoverUrl("");
+                }}
+                style={styles.removeCoverButton}
+              >
+                <Ionicons name="trash-outline" size={15} color={T.red} />
+                <Text style={[styles.removeCoverText, { color: T.red }]}>
+                  Remove cover
+                </Text>
+              </TouchableOpacity>
+            ) : null}
 
-            {/* GENRE */}
-            <Text style={s.fieldLabel}>GENRE *</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.genreScroll}>
-              <View style={s.genreRow}>
-                {GENRES.map((g) => (
+            <Text style={[styles.label, { color: T.text }]}>
+              Book Title *
+            </Text>
+
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              placeholder="Enter your book title"
+              placeholderTextColor={T.textMuted}
+              style={[
+                styles.input,
+                { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 },
+              ]}
+              maxLength={100}
+            />
+
+            <Text style={[styles.label, { color: T.text }]}>
+              Subtitle
+            </Text>
+
+            <TextInput
+              value={subtitle}
+              onChangeText={setSubtitle}
+              placeholder="Add a subtitle (optional)"
+              placeholderTextColor={T.textMuted}
+              style={[
+                styles.input,
+                { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 },
+              ]}
+              maxLength={150}
+            />
+
+            <Text style={[styles.label, { color: T.text }]}>
+              Author Name *
+            </Text>
+
+            <TextInput
+              value={authorName}
+              onChangeText={setAuthorName}
+              placeholder="Name readers will see"
+              placeholderTextColor={T.textMuted}
+              style={[
+                styles.input,
+                { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 },
+              ]}
+            />
+
+            <Text style={[styles.label, { color: T.text }]}>
+              Genre *
+            </Text>
+
+            <View style={styles.genreGrid}>
+              {GENRES.map((item) => {
+                const selected = genre === item;
+
+                return (
                   <TouchableOpacity
-                    key={g}
-                    style={[s.genrePill, genre === g && s.genrePillActive]}
-                    onPress={() => setGenre(g)}
+                    key={item}
+                    onPress={() => setGenre(item)}
+                    style={[
+                      styles.genreChip,
+                      {
+                        backgroundColor: selected ? T.accentDim : T.ui,
+                        borderColor: selected ? T.accent : T.ui3,
+                      },
+                    ]}
                   >
-                    <Text style={[s.genrePillTxt, genre === g && s.genrePillTxtActive]}>
-                      {g}
+                    <Text
+                      style={[
+                        styles.genreChipText,
+                        { color: selected ? T.accent : T.textMuted },
+                      ]}
+                    >
+                      {item}
                     </Text>
                   </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
+                );
+              })}
+            </View>
+
             {genre === "Other" && (
               <TextInput
-                style={[s.fieldInput, { marginTop: 10 }]}
-                placeholder="Enter your genre..."
-                placeholderTextColor={T.textMuted}
                 value={customGenre}
                 onChangeText={setCustomGenre}
-              />
-            )}
-
-            {/* TAGS */}
-            <Text style={s.fieldLabel}>TAGS (up to 8)</Text>
-            <View style={s.tagInputRow}>
-              <TextInput
-                style={s.tagInput}
-                placeholder="Add a tag and press +"
+                placeholder="Enter your genre"
                 placeholderTextColor={T.textMuted}
-                value={tagInput}
-                onChangeText={setTagInput}
-                onSubmitEditing={addTag}
+                style={[
+                  styles.input,
+                  { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 },
+                ]}
               />
-              <TouchableOpacity style={[s.tagAddBtn, { backgroundColor: T.accent }]} onPress={addTag}>
-                <Ionicons name="add" size={20} color="#000" />
-              </TouchableOpacity>
-            </View>
-            {tags.length > 0 && (
-              <View style={s.tagCloud}>
-                {tags.map((tag) => (
-                  <TouchableOpacity
-                    key={tag}
-                    style={s.tagPill}
-                    onPress={() => setTags(tags.filter(t => t !== tag))}
-                  >
-                    <Text style={s.tagPillTxt}>#{tag}</Text>
-                    <Ionicons name="close" size={11} color={T.accent} />
-                  </TouchableOpacity>
-                ))}
-              </View>
             )}
 
-            {/* SYNOPSIS */}
-            <Text style={s.fieldLabel}>SYNOPSIS / BLURB *</Text>
+            <Text style={[styles.label, { color: T.text }]}>
+              Synopsis *
+            </Text>
+
             <TextInput
-              style={s.synopsisInput}
-              placeholder="Write a compelling description that makes readers want to dive in..."
-              placeholderTextColor={T.textMuted}
-              multiline
               value={description}
               onChangeText={setDescription}
-              maxLength={1000}
+              placeholder="Give readers a reason to open your book..."
+              placeholderTextColor={T.textMuted}
+              multiline
               textAlignVertical="top"
+              style={[
+                styles.textArea,
+                { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 },
+              ]}
+              maxLength={2000}
             />
-            <Text style={s.charCount}>{description.length}/1000</Text>
-          </View>
-        )}
 
-        {/* ══════════════════════════════════════════════
-            TAB 2 — WRITE STORY
-        ══════════════════════════════════════════════ */}
-        {activeTab === "Write Story" && (
-          <View style={s.pane}>
-            <View style={s.modeSwitch}>
-              {(["full", "chapters"] as const).map((m) => (
+            <Text style={[styles.characterCount, { color: T.textMuted }]}>
+              {description.length}/2000 characters
+            </Text>
+
+            {/* TAGS */}
+            <Text style={[styles.label, { color: T.text }]}>
+              Tags
+            </Text>
+
+            <View style={styles.tagInputRow}>
+              <TextInput
+                value={tagInput}
+                onChangeText={setTagInput}
+                placeholder="Add a tag"
+                placeholderTextColor={T.textMuted}
+                onSubmitEditing={handleAddTag}
+                style={[
+                  styles.tagInput,
+                  {
+                    backgroundColor: T.ui,
+                    color: T.text,
+                    borderColor: T.ui3,
+                  },
+                ]}
+              />
+
+              <TouchableOpacity
+                onPress={handleAddTag}
+                style={[styles.addTagButton, { backgroundColor: T.accent }]}
+              >
+                <Ionicons name="add" size={22} color={T.bg} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.tagsContainer}>
+              {tags.map((tag) => (
                 <TouchableOpacity
-                  key={m}
-                  style={[s.modeBtn, manuscriptMode === m && s.modeBtnActive]}
-                  onPress={() => setManuscriptMode(m)}
+                  key={tag}
+                  onPress={() => handleRemoveTag(tag)}
+                  style={[
+                    styles.tagChip,
+                    { backgroundColor: T.accentDim, borderColor: T.accent },
+                  ]}
                 >
-                  <Ionicons
-                    name={m === "full" ? "document-text-outline" : "list-outline"}
-                    size={15}
-                    color={manuscriptMode === m ? "#000" : T.textMuted}
-                  />
-                  <Text style={[s.modeBtnTxt, manuscriptMode === m && s.modeBtnTxtActive]}>
-                    {m === "full" ? "FULL TEXT" : "CHAPTERS"}
+                  <Text style={[styles.tagText, { color: T.accent }]}>
+                    #{tag}
                   </Text>
+                  <Ionicons name="close" size={14} color={T.accent} />
                 </TouchableOpacity>
               ))}
             </View>
+          </View>
+        )}
+                {/* WRITE STORY TAB */}
+        {activeTab === "Write Story" && (
+          <View>
+            <Text style={[styles.sectionHeading, { color: T.text }]}>
+              Bring your story to life
+            </Text>
 
-            <View style={s.wordCountBar}>
-              <View style={s.wordCountLeft}>
-                <Text style={s.wordCountNum}>{wordCount.toLocaleString()}</Text>
-                <Text style={s.wordCountLbl}> words</Text>
-              </View>
-              <Text style={s.wordCountPages}>~{Math.ceil(wordCount / 250)} pages</Text>
-              <Text style={[
-                s.wordCountStatus,
-                { color: wordCount >= 500 ? T.green : T.textMuted },
-              ]}>
-                {wordCount >= 500 ? "✓ Ready" : `Need ${500 - wordCount} more`}
-              </Text>
-            </View>
+            <Text style={[styles.sectionDescription, { color: T.textMuted }]}>
+              Choose how you want to organise your manuscript.
+            </Text>
 
-            {lastSaved && (
-              <View style={s.autosaveNote}>
-                <Ionicons name="cloud-done-outline" size={12} color={T.green} />
-                <Text style={[s.autosaveNoteTxt, { color: T.green }]}>
-                  Saved at {lastSaved.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                </Text>
-              </View>
-            )}
+        <TouchableOpacity
+          onPress={() => router.push({ pathname: "/publish/upload", params: { draftId: Array.isArray(id) ? id[0] : id } } as any)}
+          style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, marginBottom: 14, borderRadius: 12, backgroundColor: T.ui, borderWidth: 1, borderColor: T.ui3 }}
+        >
+          <Ionicons name="cloud-upload-outline" size={20} color={T.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: T.text, fontWeight: "700" }}>Import a manuscript</Text>
+            <Text style={{ color: T.textMuted, fontSize: 12 }}>TXT, Word or PDF · updates this draft</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={T.textMuted} />
+        </TouchableOpacity>
 
-            {manuscriptMode === "full" ? (
-              <TextInput
-                style={s.manuscriptInput}
-                placeholder={"Start writing your manuscript here...\n\nTip: Your work auto-saves every 30 seconds."}
-                placeholderTextColor={T.textMuted}
-                multiline
-                scrollEnabled={false}
-                value={fullContent}
-                onChangeText={setFullContent}
-                textAlignVertical="top"
-              />
-            ) : (
-              <View>
-                {chapters.map((chapter, index) => (
-                  <View key={index} style={s.chapterBlock}>
-                    <View style={s.chapterBlockHeader}>
-                      <TextInput
-                        style={[s.chapterTitleInput, { color: T.accent }]}
-                        placeholder={`Chapter ${index + 1} title...`}
-                        placeholderTextColor={T.textMuted}
-                        value={chapter.title}
-                        onChangeText={(v) => updateChapter(index, "title", v)}
-                      />
-                      {chapters.length > 1 && (
-                        <TouchableOpacity onPress={() => removeChapter(index)}>
-                          <Ionicons name="trash-outline" size={16} color={T.red} />
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                    <Text style={[s.chapterWordCount, { color: T.textMuted }]}>
-                      {chapter.content.trim().split(/\s+/).filter(Boolean).length} words
-                    </Text>
-                    <TextInput
-                      style={[s.chapterContentInput, { color: T.text }]}
-                      placeholder="Write this chapter..."
-                      placeholderTextColor={T.textMuted}
-                      multiline
-                      scrollEnabled={false}
-                      value={chapter.content}
-                      onChangeText={(v) => updateChapter(index, "content", v)}
-                      textAlignVertical="top"
-                    />
-                  </View>
-                ))}
-                <TouchableOpacity style={s.addChapterBtn} onPress={addChapter}>
-                  <Ionicons name="add-circle-outline" size={20} color={T.accent} />
-                  <Text style={[s.addChapterBtnTxt, { color: T.accent }]}>ADD CHAPTER</Text>
-                </TouchableOpacity>
-              </View>
-            )}
+        {manuscriptProcessingStatus === "processing" && (
+          <View style={{ padding: 12, marginBottom: 12, borderRadius: 10, backgroundColor: T.accentDim }}>
+            <Text style={{ color: T.accent, fontWeight: "700" }}>Processing {manuscriptFileName || "your manuscript"}</Text>
+            <Text style={{ color: T.textMuted, marginTop: 4, fontSize: 12 }}>Your draft is saved. The text will appear here when processing finishes.</Text>
+          </View>
+        )}
+        {manuscriptProcessingStatus === "error" && (
+          <View style={{ padding: 12, marginBottom: 12, borderRadius: 10, backgroundColor: T.red + "18" }}>
+            <Text style={{ color: T.red, fontWeight: "700" }}>The file could not be processed</Text>
+            <Text style={{ color: T.textMuted, marginTop: 4, fontSize: 12 }}>Your draft remains available. Try importing the file again.</Text>
           </View>
         )}
 
-        {/* ══════════════════════════════════════════════
-            TAB 3 — PUBLISH
-        ══════════════════════════════════════════════ */}
-        {activeTab === "Publish" && (
-          <View style={s.pane}>
-
-            {/* READINESS */}
-            <View style={s.readinessCard}>
-              <View style={s.readinessHeader}>
-                <Text style={s.readinessTitle}>PUBLISH READINESS</Text>
-                <Text style={s.readinessScore}>{readinessScore}/{readinessItems.length}</Text>
-              </View>
-              <View style={s.readinessTrack}>
-                <View style={[
-                  s.readinessFill,
-                  { width: `${(readinessScore / readinessItems.length) * 100}%` },
-                ]} />
-              </View>
-              <View style={s.checklistRows}>
-                {readinessItems.map((item) => (
-                  <View key={item.label} style={s.checklistRow}>
-                    <Ionicons
-                      name={item.done ? "checkmark-circle" : "ellipse-outline"}
-                      size={18}
-                      color={item.done ? T.green : T.textMuted}
-                    />
-                    <Text style={[s.checklistTxt, item.done && { color: T.text }]}>
-                      {item.label}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            {/* MONETIZATION */}
-            <Text style={s.sectionLabel}>MONETIZATION</Text>
-            <View style={s.toggleCard}>
-              <View style={s.toggleLeft}>
-                <View style={[s.toggleIcon, {
-                  backgroundColor: isFree ? T.green + "20" : T.accentDim,
-                }]}>
-                  <Ionicons
-                    name={isFree ? "gift-outline" : "cash-outline"}
-                    size={20}
-                    color={isFree ? T.green : T.accent}
-                  />
-                </View>
-                <View>
-                  <Text style={s.toggleTitle}>{isFree ? "Free to Read" : "Paid Book"}</Text>
-                  <Text style={s.toggleSub}>
-                    {isFree ? "Everyone can access this book" : "Readers pay to access"}
-                  </Text>
-                </View>
-              </View>
-              <Switch
-                value={!isFree}
-                onValueChange={(v) => setIsFree(!v)}
-                trackColor={{ false: T.ui2, true: T.accent }}
-                thumbColor={!isFree ? "#000" : T.textMuted}
-              />
-            </View>
-
-            {!isFree && (
-              <View style={s.priceRow}>
-                <Text style={s.currencySymbol}>₦</Text>
-                <TextInput
-                  style={s.priceInput}
-                  placeholder="0.00"
-                  placeholderTextColor={T.ui3}
-                  keyboardType="numeric"
-                  value={price}
-                  onChangeText={setPrice}
-                />
-                <Text style={[s.revenueNote, { color: T.green }]}>You earn 80%</Text>
-              </View>
-            )}
-
-            {/* MATURE */}
-            <View style={[s.toggleCard, { marginTop: 12 }]}>
-              <View style={s.toggleLeft}>
-                <View style={[s.toggleIcon, {
-                  backgroundColor: isMature ? T.red + "20" : T.ui2,
-                }]}>
-                  <Ionicons name="warning-outline" size={20} color={isMature ? T.red : T.textMuted} />
-                </View>
-                <View>
-                  <Text style={s.toggleTitle}>Mature Content (18+)</Text>
-                  <Text style={s.toggleSub}>Contains adult themes or language</Text>
-                </View>
-              </View>
-              <Switch
-                value={isMature}
-                onValueChange={setIsMature}
-                trackColor={{ false: T.ui2, true: T.red }}
-                thumbColor={isMature ? "#fff" : T.textMuted}
-              />
-            </View>
-
-            {/* LEGAL */}
-            <Text style={[s.sectionLabel, { marginTop: 20 }]}>LEGAL DECLARATION</Text>
-            <View style={s.legalCard}>
-              <View style={s.legalHeader}>
-                <FontAwesome5 name="shield-alt" size={22} color={T.accent} />
-                <Text style={s.legalHeaderTxt}>INTELLECTUAL PROPERTY GUARD</Text>
-              </View>
-              <Text style={s.legalBody}>
-                By publishing, you declare that:{"\n\n"}
-                <Text style={s.legalPoint}>1. ORIGINAL WORK{"\n"}</Text>
-                This is your original creation. You hold full copyright.{"\n\n"}
-                <Text style={s.legalPoint}>2. ANTI-PIRACY{"\n"}</Text>
-                Submitting stolen or plagiarised content is a criminal offence under the Nigerian Copyright Act 2022.{"\n\n"}
-                <Text style={s.legalPoint}>3. PLATFORM LICENCE{"\n"}</Text>
-                You grant Writha a non-exclusive licence to distribute your work. You retain full ownership.{"\n\n"}
-                <Text style={s.legalPoint}>4. REVENUE SHARE{"\n"}</Text>
-                You earn 80% of all sales. Writha retains 20%.{"\n\n"}
-                <Text style={s.legalPoint}>5. EDITORIAL REVIEW{"\n"}</Text>
-                All books undergo review before going live (24–48 hours).
-              </Text>
+            {/* MANUSCRIPT MODE */}
+            <View style={styles.modeSelector}>
               <TouchableOpacity
-                style={s.agreeRow}
-                onPress={() => setAgreedToTerms(!agreedToTerms)}
+                onPress={() => setManuscriptMode("full")}
+                style={[
+                  styles.modeButton,
+                  {
+                    backgroundColor:
+                      manuscriptMode === "full" ? T.accentDim : T.ui,
+                    borderColor:
+                      manuscriptMode === "full" ? T.accent : T.ui3,
+                  },
+                ]}
               >
-                <View style={[s.agreeCheckbox, agreedToTerms && s.agreeCheckboxActive]}>
-                  {agreedToTerms && <Ionicons name="checkmark" size={14} color="#000" />}
-                </View>
-                <Text style={s.agreeTxt}>
-                  I confirm this is my original work and I agree to the terms above
+                <Ionicons
+                  name="document-text-outline"
+                  size={22}
+                  color={
+                    manuscriptMode === "full" ? T.accent : T.textMuted
+                  }
+                />
+                <Text
+                  style={[
+                    styles.modeTitle,
+                    {
+                      color:
+                        manuscriptMode === "full" ? T.accent : T.text,
+                    },
+                  ]}
+                >
+                  Full Manuscript
+                </Text>
+                <Text style={[styles.modeDescription, { color: T.textMuted }]}>
+                  Write your story in one editor.
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setManuscriptMode("chapters")}
+                style={[
+                  styles.modeButton,
+                  {
+                    backgroundColor:
+                      manuscriptMode === "chapters" ? T.accentDim : T.ui,
+                    borderColor:
+                      manuscriptMode === "chapters" ? T.accent : T.ui3,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="library-outline"
+                  size={22}
+                  color={
+                    manuscriptMode === "chapters" ? T.accent : T.textMuted
+                  }
+                />
+                <Text
+                  style={[
+                    styles.modeTitle,
+                    {
+                      color:
+                        manuscriptMode === "chapters" ? T.accent : T.text,
+                    },
+                  ]}
+                >
+                  Chapters
+                </Text>
+                <Text style={[styles.modeDescription, { color: T.textMuted }]}>
+                  Organise your story into chapters.
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {/* FULL MANUSCRIPT EDITOR */}
+            {manuscriptMode === "full" && (
+              <View>
+                <View style={styles.editorHeader}>
+                  <Text style={[styles.label, { color: T.text }]}>
+                    Your Manuscript
+                  </Text>
+                  <Text style={[styles.wordCount, { color: T.textMuted }]}>
+                    {wordCount.toLocaleString()} words
+                  </Text>
+                </View>
+
+                <TextInput
+                  value={fullContent}
+                  onChangeText={setFullContent}
+                  placeholder="Start writing your story here..."
+                  placeholderTextColor={T.textMuted}
+                  multiline
+                  textAlignVertical="top"
+                  style={[
+                    styles.manuscriptInput,
+                    {
+                      backgroundColor: T.ui,
+                      color: T.text,
+                      borderColor: T.ui3,
+                    },
+                  ]}
+                />
+              </View>
+            )}
+
+            {/* CHAPTER EDITOR */}
+            {manuscriptMode === "chapters" && (
+              <View>
+                <View style={styles.editorHeader}>
+                  <Text style={[styles.label, { color: T.text }]}>
+                    Your Chapters
+                  </Text>
+                  <Text style={[styles.wordCount, { color: T.textMuted }]}>
+                    {wordCount.toLocaleString()} words
+                  </Text>
+                </View>
+
+                {chapters.map((chapter, index) => (
+                  <View
+                    key={`chapter-${index}`}
+                    style={[
+                      styles.chapterCard,
+                      {
+                        backgroundColor: T.ui,
+                        borderColor: T.ui3,
+                      },
+                    ]}
+                  >
+                    <View style={styles.chapterHeader}>
+                      <Text style={[styles.chapterNumber, { color: T.accent }]}>
+                        CHAPTER {index + 1}
+                      </Text>
+
+                      <TouchableOpacity
+                        onPress={() => handleRemoveChapter(index)}
+                        style={styles.chapterDelete}
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={18}
+                          color={T.red}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
+                    <TextInput
+                      value={chapter.title}
+                      onChangeText={(value) =>
+                        updateChapter(index, "title", value)
+                      }
+                      placeholder="Chapter title"
+                      placeholderTextColor={T.textMuted}
+                      style={[
+                        styles.chapterTitleInput,
+                        {
+                          color: T.text,
+                          borderBottomColor: T.ui3,
+                        },
+                      ]}
+                    />
+
+                    <TextInput
+                      value={chapter.content}
+                      onChangeText={(value) =>
+                        updateChapter(index, "content", value)
+                      }
+                      placeholder="Write this chapter..."
+                      placeholderTextColor={T.textMuted}
+                      multiline
+                      textAlignVertical="top"
+                      style={[
+                        styles.chapterContentInput,
+                        {
+                          color: T.text,
+                        },
+                      ]}
+                    />
+
+                    <Text style={[styles.chapterWordCount, { color: T.textMuted }]}>
+                      {chapter.content.trim().split(/\s+/).filter(Boolean).length} words
+                    </Text>
+                  </View>
+                ))}
+
+                <TouchableOpacity
+                  onPress={handleAddChapter}
+                  style={[
+                    styles.addChapterButton,
+                    {
+                      borderColor: T.accent,
+                      backgroundColor: T.accentDim,
+                    },
+                  ]}
+                >
+                  <Ionicons name="add-circle-outline" size={21} color={T.accent} />
+                  <Text style={[styles.addChapterText, { color: T.accent }]}>
+                    Add Another Chapter
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* WRITING TIPS */}
+            <View
+              style={[
+                styles.tipCard,
+                {
+                  backgroundColor: T.accentDim,
+                  borderColor: T.accent,
+                },
+              ]}
+            >
+              <Ionicons name="bulb-outline" size={22} color={T.accent} />
+              <View style={styles.tipContent}>
+                <Text style={[styles.tipTitle, { color: T.accent }]}>
+                  Writing Tip
+                </Text>
+                <Text style={[styles.tipText, { color: T.text }]}>
+                  Your work is automatically saved after periods of inactivity.
+                  You can leave the studio and return to continue writing.
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* PUBLISH TAB */}
+        {activeTab === "Publish" && (
+          <View>
+            <Text style={[styles.sectionHeading, { color: T.text }]}>
+              Prepare your book
+            </Text>
+
+            <Text style={[styles.sectionDescription, { color: T.textMuted }]}>
+              Review your book details and publishing preferences.
+            </Text>
+
+            {/* BOOK PREVIEW */}
+            <View
+              style={[
+                styles.previewCard,
+                {
+                  backgroundColor: T.ui,
+                  borderColor: T.ui3,
+                },
+              ]}
+            >
+              {finalCover ? (
+                <Image
+                  source={{ uri: finalCover }}
+                  style={styles.previewCover}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.previewCoverPlaceholder,
+                    { backgroundColor: T.ui3 },
+                  ]}
+                >
+                  <Ionicons name="book-outline" size={36} color={T.textMuted} />
+                </View>
+              )}
+
+              <View style={styles.previewDetails}>
+                <Text
+                  numberOfLines={2}
+                  style={[styles.previewTitle, { color: T.text }]}
+                >
+                  {title || "Untitled Book"}
+                </Text>
+
+                <Text style={[styles.previewAuthor, { color: T.textMuted }]}>
+                  By {authorName || "Unknown Author"}
+                </Text>
+
+                <Text style={[styles.previewGenre, { color: T.accent }]}>
+                  {finalGenre || "No genre selected"}
+                </Text>
+
+                <Text style={[styles.previewWords, { color: T.textMuted }]}>
+                  {wordCount.toLocaleString()} words
+                </Text>
+              </View>
+            </View>
+
+            {/* READINESS CHECKLIST */}
+            <Text style={[styles.label, { color: T.text }]}>
+              Publishing Checklist
+            </Text>
+
+            <View
+              style={[
+                styles.readinessCard,
+                { backgroundColor: T.ui, borderColor: T.ui3 },
+              ]}
+            >
+              <View style={styles.readinessHeader}>
+                <Text style={[styles.readinessTitle, { color: T.text }]}>
+                  Your book is {Math.round((readinessScore / readinessItems.length) * 100)}% ready
+                </Text>
+
+                <Text style={[styles.readinessCount, { color: T.accent }]}>
+                  {readinessScore}/{readinessItems.length}
+                </Text>
+              </View>
+
+              <View style={[styles.progressTrack, { backgroundColor: T.ui3 }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${(readinessScore / readinessItems.length) * 100}%`,
+                      backgroundColor: T.accent,
+                    },
+                  ]}
+                />
+              </View>
+
+              {readinessItems.map((item) => (
+                <View key={item.label} style={styles.readinessItem}>
+                  <Ionicons
+                    name={item.done ? "checkmark-circle" : "ellipse-outline"}
+                    size={19}
+                    color={item.done ? T.green : T.textMuted}
+                  />
+
+                  <Text
+                    style={[
+                      styles.readinessItemText,
+                      {
+                        color: item.done ? T.text : T.textMuted,
+                      },
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* BOOK ACCESS */}
+            <Text style={[styles.label, { color: T.text }]}>
+              Book Access
+            </Text>
+
+            <View
+              style={[
+                styles.settingCard,
+                { backgroundColor: T.ui, borderColor: T.ui3 },
+              ]}
+            >
+              <View style={styles.settingRow}>
+                <View style={styles.settingTextContainer}>
+                  <Text style={[styles.settingTitle, { color: T.text }]}>
+                    Free Book
+                  </Text>
+                  <Text style={[styles.settingDescription, { color: T.textMuted }]}>
+                    Allow readers to access your book for free.
+                  </Text>
+                </View>
+
+                <Switch
+                  value={isFree}
+                  onValueChange={setIsFree}
+                  trackColor={{ false: T.ui3, true: T.accent }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              {!isFree && (
+                <View style={styles.priceContainer}>
+                  <Text style={[styles.label, { color: T.text }]}>
+                    Book Price (₦)
+                  </Text>
+
+                  <TextInput
+                    value={price}
+                    onChangeText={setPrice}
+                    placeholder="Enter price"
+                    placeholderTextColor={T.textMuted}
+                    keyboardType="numeric"
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: T.bg,
+                        color: T.text,
+                        borderColor: T.ui3,
+                      },
+                    ]}
+                  />
+                </View>
+              )}
+            </View>
+
+            {/* MATURE CONTENT */}
+            <View
+              style={[
+                styles.settingCard,
+                { backgroundColor: T.ui, borderColor: T.ui3 },
+              ]}
+            >
+              <View style={styles.settingRow}>
+                <View style={styles.settingTextContainer}>
+                  <Text style={[styles.settingTitle, { color: T.text }]}>
+                    Mature Content
+                  </Text>
+
+                  <Text style={[styles.settingDescription, { color: T.textMuted }]}>
+                    Mark this book if it contains mature themes or content.
+                  </Text>
+                </View>
+
+                <Switch
+                  value={isMature}
+                  onValueChange={setIsMature}
+                  trackColor={{ false: T.ui3, true: T.accent }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            </View>
+
+            {/* TERMS */}
+            <TouchableOpacity
+              onPress={() => setAgreedToTerms((current) => !current)}
+              activeOpacity={0.8}
+              style={styles.termsRow}
+            >
+              <Ionicons
+                name={agreedToTerms ? "checkbox" : "square-outline"}
+                size={23}
+                color={agreedToTerms ? T.accent : T.textMuted}
+              />
+
+              <Text style={[styles.termsText, { color: T.textMuted }]}>
+                I confirm that I own the rights to this work and agree to the
+                platform&apos;s publishing terms and conditions.
+              </Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.reviewNote, { color: T.textMuted }]}>
+              Submitted books may be reviewed before they become available to
+              readers.
+            </Text>
           </View>
         )}
       </ScrollView>
 
-      {/* ── FOOTER ── */}
-      <View style={[s.footer, { paddingBottom: insets.bottom + 16 }]}>
-        <TouchableOpacity style={s.draftBtn} onPress={saveDraft} disabled={saving}>
+      {/* BOTTOM ACTION BAR */}
+      <View
+        style={[
+          styles.bottomBar,
+          {
+            backgroundColor: T.ui,
+            borderTopColor: T.ui2,
+            paddingBottom: Math.max(insets.bottom, 12),
+          },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => handleSaveDraft(false)}
+          disabled={saving || publishing}
+          style={[
+            styles.saveButton,
+            {
+              borderColor: T.accent,
+              opacity: saving || publishing ? 0.5 : 1,
+            },
+          ]}
+        >
           {saving ? (
-            <ActivityIndicator size="small" color={T.textMuted} />
+            <ActivityIndicator size="small" color={T.accent} />
           ) : (
-            <Text style={s.draftBtnTxt}>SAVE DRAFT</Text>
+            <Ionicons name="save-outline" size={18} color={T.accent} />
           )}
+
+          <Text style={[styles.saveButtonText, { color: T.accent }]}>
+            Save Draft
+          </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[s.publishBtn, { backgroundColor: T.accent }, !canPublish && { opacity: 0.4 }]}
-          onPress={publish}
-          disabled={!canPublish || publishing}
-        >
-          {publishing ? (
-            <ActivityIndicator size="small" color="#000" />
-          ) : (
-            <>
-              <Ionicons name="rocket-outline" size={16} color="#000" />
-              <Text style={s.publishBtnTxt}>SUBMIT FOR REVIEW</Text>
-            </>
-          )}
-        </TouchableOpacity>
+        {activeTab !== "Publish" ? (
+          <TouchableOpacity
+            onPress={handleNext}
+            style={[styles.nextButton, { backgroundColor: T.accent }]}
+          >
+            <Text style={[styles.nextButtonText, { color: T.bg }]}>
+              Continue
+            </Text>
+            <Ionicons name="arrow-forward" size={18} color={T.bg} />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            onPress={handlePublish}
+            disabled={publishing || saving}
+            style={[
+              styles.nextButton,
+              {
+                backgroundColor: T.accent,
+                opacity: publishing || saving ? 0.5 : 1,
+              },
+            ]}
+          >
+            {publishing ? (
+              <ActivityIndicator size="small" color={T.bg} />
+            ) : (
+              <Ionicons name="cloud-upload-outline" size={18} color={T.bg} />
+            )}
+
+            <Text style={[styles.nextButtonText, { color: T.bg }]}>
+              Submit Book
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
     </KeyboardAvoidingView>
   );
 }
-
-// ── THEME-AWARE STYLES ───────────────────────────────────────────────────
-const makeStyles = (T: typeof DARK_THEME | typeof LIGHT_THEME) => StyleSheet.create({
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  loadingText: {
+    marginTop: 14,
+    fontSize: 14,
+  },
   header: {
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: 14, paddingBottom: 12,
-    borderBottomWidth: 1, borderBottomColor: T.ui2,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
   },
-  headerClose: {
-    width: 36, height: 36, borderRadius: 12,
-    backgroundColor: T.ui, justifyContent: "center", alignItems: "center",
+  headerButton: {
+    width: 42,
+    height: 42,
+    justifyContent: "center",
+    alignItems: "center",
   },
-  themeToggle: {
-    width: 36, height: 36, borderRadius: 12,
-    backgroundColor: T.ui, justifyContent: "center", alignItems: "center",
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
   },
-  tabRow: {
-    flexDirection: "row", backgroundColor: T.ui,
-    borderRadius: 12, padding: 3, gap: 3,
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: "800",
   },
-  tab:          { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 },
-  tabActive:    { backgroundColor: T.accent },
-  tabTxt:       { color: T.textMuted, fontSize: 9, fontWeight: "900" },
-  tabTxtActive: { color: "#000" },
-  pane:         { padding: 20 },
-  fieldLabel: {
-    color: T.accent, fontSize: 10, fontWeight: "900",
-    letterSpacing: 2, marginBottom: 10, marginTop: 20,
+  saveStatus: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 4,
   },
-  fieldInput: {
-    backgroundColor: T.ui, borderRadius: 12, padding: 14,
-    color: T.text, fontSize: 14,
-    borderWidth: 1, borderColor: T.ui2,
+  saveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 6,
   },
-  titleInput: {
-    backgroundColor: T.ui, borderRadius: 14, padding: 16,
-    color: T.text, fontSize: 22, fontWeight: "900",
-    borderWidth: 1, borderColor: T.ui2,
+  saveStatusText: {
+    fontSize: 10,
   },
-  charCount:  { color: T.textMuted, fontSize: 10, textAlign: "right", marginTop: 4 },
-
-  // Author name locked field
-  lockedField: {
-    flexDirection: "row", alignItems: "center", gap: 10,
-    backgroundColor: T.ui, borderRadius: 12, padding: 14,
-    borderWidth: 1, borderColor: T.ui2,
+  tabBar: {
+    flexDirection: "row",
+    paddingHorizontal: 8,
   },
-  lockedFieldTxt: { flex: 1, color: T.text, fontSize: 14, fontWeight: "700" },
-  lockedBadge: {
-    flexDirection: "row", alignItems: "center", gap: 4,
-    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8,
+  tabButton: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    paddingVertical: 13,
+    gap: 6,
+    borderBottomWidth: 3,
+    borderBottomColor: "transparent",
   },
-  lockedBadgeTxt: { fontSize: 9, fontWeight: "900" },
-
-  // Admin hint
-  adminHint: {
-    flexDirection: "row", alignItems: "center", gap: 6,
-    marginTop: 8, padding: 10, borderRadius: 10,
-    backgroundColor: "rgba(255,215,0,0.08)",
+  tabNumber: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  adminHintTxt: { fontSize: 11, fontWeight: "600", flex: 1 },
-
-  // Cover
-  coverUrlRow: {
-    flexDirection: "row", alignItems: "center", gap: 10,
-    backgroundColor: T.ui, borderRadius: 14,
-    paddingHorizontal: 14, paddingVertical: 13,
-    borderWidth: 1, borderColor: T.ui2, marginBottom: 14,
+  tabNumberText: {
+    fontSize: 11,
+    fontWeight: "800",
   },
-  coverUrlInput:        { flex: 1, color: T.text, fontSize: 13 },
-  orDivider:            { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 },
-  orLine:               { flex: 1, height: 1, backgroundColor: T.ui2 },
-  orTxt:                { color: T.textMuted, fontSize: 11, fontWeight: "600" },
-  coverPickerBtn: {
-    borderRadius: 16, overflow: "hidden",
-    borderWidth: 1.5, borderColor: T.ui2,
-    borderStyle: "dashed", marginBottom: 12,
+  tabText: {
+    fontSize: 11,
+    fontWeight: "700",
   },
-  coverPreviewWrap:        { width: "100%", height: 220, position: "relative" },
-  coverPreviewImg:         { width: "100%", height: "100%" },
-  coverPreviewOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "center", alignItems: "center", gap: 6,
+  scrollView: {
+    flex: 1,
   },
-  coverPreviewOverlayTxt:  { color: "#fff", fontWeight: "700", fontSize: 13 },
-  coverEmpty: {
-    height: 150, justifyContent: "center",
-    alignItems: "center", gap: 8,
+  scrollContent: {
+    paddingHorizontal: 18,
+    paddingTop: 22,
   },
-  coverEmptyTxt:  { color: T.textMuted, fontWeight: "800", fontSize: 13 },
-  coverEmptyHint: { color: T.ui3, fontSize: 10 },
-  canvaHint: {
-    flexDirection: "row", gap: 8, alignItems: "flex-start",
-    backgroundColor: T.accentDim, borderRadius: 12, padding: 12,
-    borderWidth: 1, borderColor: T.accent + "30", marginBottom: 4,
+  sectionHeading: {
+    fontSize: 22,
+    fontWeight: "900",
+    marginBottom: 7,
   },
-  canvaHintTxt: { flex: 1, color: T.accent, fontSize: 12, lineHeight: 18 },
-
-  // Genre
-  genreScroll:        { marginBottom: 4 },
-  genreRow:           { flexDirection: "row", gap: 8, paddingBottom: 4 },
-  genrePill: {
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12,
-    backgroundColor: T.ui, borderWidth: 1, borderColor: T.ui2,
+  sectionDescription: {
+    fontSize: 13,
+    lineHeight: 20,
+    marginBottom: 24,
   },
-  genrePillActive:    { backgroundColor: T.accent, borderColor: T.accent },
-  genrePillTxt:       { color: T.textMuted, fontWeight: "700", fontSize: 12 },
-  genrePillTxtActive: { color: "#000" },
-
-  // Tags
-  tagInputRow: { flexDirection: "row", gap: 10, marginBottom: 10 },
+  label: {
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 9,
+    marginTop: 19,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    fontSize: 14,
+    marginBottom: 4,
+  },
+  textArea: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    fontSize: 14,
+    minHeight: 130,
+    lineHeight: 21,
+  },
+  characterCount: {
+    textAlign: "right",
+    fontSize: 10,
+    marginTop: 6,
+  },
+  coverPicker: {
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderRadius: 16,
+    minHeight: 210,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  coverPreview: {
+    width: "100%",
+    height: 260,
+  },
+  coverPlaceholder: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 25,
+  },
+  coverPlaceholderTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    marginTop: 12,
+  },
+  coverPlaceholderText: {
+    fontSize: 12,
+    marginTop: 5,
+  },
+  removeCoverButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-end",
+    gap: 5,
+    marginTop: 9,
+  },
+  removeCoverText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  genreGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  genreChip: {
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  genreChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  tagInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
   tagInput: {
-    flex: 1, backgroundColor: T.ui, borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 12,
-    color: T.text, fontSize: 14,
-    borderWidth: 1, borderColor: T.ui2,
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 14,
   },
-  tagAddBtn:   { width: 46, height: 46, borderRadius: 13, justifyContent: "center", alignItems: "center" },
-  tagCloud:    { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 },
-  tagPill: {
-    flexDirection: "row", alignItems: "center", gap: 5,
-    backgroundColor: T.accentDim, paddingHorizontal: 12, paddingVertical: 6,
-    borderRadius: 10, borderWidth: 1, borderColor: T.accent + "40",
+  addTagButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  tagPillTxt: { color: T.accent, fontSize: 12, fontWeight: "700" },
-
-  // Synopsis
-  synopsisInput: {
-    backgroundColor: T.ui, borderRadius: 14, padding: 14,
-    color: T.text, fontSize: 14, minHeight: 120,
-    borderWidth: 1, borderColor: T.ui2, lineHeight: 22,
+  tagsContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 12,
   },
-
-  // Write tab
-  modeSwitch:       { flexDirection: "row", gap: 12, marginBottom: 16 },
-  modeBtn: {
-    flex: 1, flexDirection: "row", alignItems: "center",
-    justifyContent: "center", gap: 8, padding: 14,
-    borderRadius: 14, backgroundColor: T.ui,
-    borderWidth: 1, borderColor: T.ui2,
+  tagChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
   },
-  modeBtnActive:    { backgroundColor: T.accent, borderColor: T.accent },
-  modeBtnTxt:       { color: T.textMuted, fontSize: 11, fontWeight: "900" },
-  modeBtnTxtActive: { color: "#000" },
-  wordCountBar: {
-    flexDirection: "row", alignItems: "center",
-    backgroundColor: T.ui, borderRadius: 12, padding: 12,
-    marginBottom: 12, borderWidth: 1, borderColor: T.ui2, gap: 6,
+  tagText: {
+    fontSize: 11,
+    fontWeight: "700",
   },
-  wordCountLeft:  { flexDirection: "row", alignItems: "baseline" },
-  wordCountNum:   { color: T.text, fontSize: 18, fontWeight: "900" },
-  wordCountLbl:   { color: T.textMuted, fontSize: 12 },
-  wordCountPages: { flex: 1, color: T.textMuted, fontSize: 11, textAlign: "center" },
-  wordCountStatus:{ fontSize: 11, fontWeight: "700" },
-  autosaveNote:   { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 },
-  autosaveNoteTxt:{ fontSize: 11, fontWeight: "600" },
+  modeSelector: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 15,
+  },
+  modeButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 13,
+    minHeight: 125,
+  },
+  modeTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    marginTop: 10,
+  },
+  modeDescription: {
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 5,
+  },
+  editorHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  wordCount: {
+    fontSize: 11,
+    marginTop: 19,
+  },
   manuscriptInput: {
-    backgroundColor: T.ui, borderRadius: 16, padding: 16,
-    color: T.text, fontSize: 16, lineHeight: 28,
-    minHeight: 500, borderWidth: 1, borderColor: T.ui2,
+    borderWidth: 1,
+    borderRadius: 14,
+    minHeight: 420,
+    padding: 15,
+    fontSize: 15,
+    lineHeight: 25,
+    textAlignVertical: "top",
   },
-  chapterBlock: {
-    backgroundColor: T.ui, borderRadius: 16, padding: 16,
-    marginBottom: 14, borderWidth: 1, borderColor: T.ui2,
+  chapterCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
   },
-  chapterBlockHeader: {
-    flexDirection: "row", alignItems: "center",
-    justifyContent: "space-between", marginBottom: 6,
+  chapterHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  chapterTitleInput: { flex: 1, fontWeight: "800", fontSize: 15, marginRight: 10 },
-  chapterWordCount:  { fontSize: 10, marginBottom: 10 },
+  chapterNumber: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  chapterDelete: {
+    padding: 5,
+  },
+  chapterTitleInput: {
+    fontSize: 16,
+    fontWeight: "800",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
   chapterContentInput: {
-    fontSize: 15, lineHeight: 26,
-    minHeight: 200, textAlignVertical: "top",
+    minHeight: 220,
+    paddingTop: 14,
+    fontSize: 14,
+    lineHeight: 23,
+    textAlignVertical: "top",
   },
-  addChapterBtn: {
-    flexDirection: "row", alignItems: "center", justifyContent: "center",
-    gap: 8, padding: 16, borderRadius: 16,
-    borderWidth: 1.5, borderColor: T.accent + "40",
+  chapterWordCount: {
+    textAlign: "right",
+    fontSize: 10,
+  },
+  addChapterButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    padding: 15,
+    borderWidth: 1,
+    borderRadius: 12,
     borderStyle: "dashed",
   },
-  addChapterBtnTxt: { fontWeight: "900", fontSize: 12 },
-
-  // Publish tab
+  addChapterText: {
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  tipCard: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 22,
+    gap: 12,
+  },
+  tipContent: {
+    flex: 1,
+  },
+  tipTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    marginBottom: 5,
+  },
+  tipText: {
+    fontSize: 12,
+    lineHeight: 19,
+  },
+  previewCard: {
+    flexDirection: "row",
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 13,
+    gap: 14,
+    marginBottom: 22,
+  },
+  previewCover: {
+    width: 90,
+    height: 130,
+    borderRadius: 7,
+  },
+  previewCoverPlaceholder: {
+    width: 90,
+    height: 130,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewDetails: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  previewTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    marginBottom: 7,
+  },
+  previewAuthor: {
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  previewGenre: {
+    fontSize: 11,
+    fontWeight: "800",
+    marginBottom: 7,
+  },
+  previewWords: {
+    fontSize: 11,
+  },
   readinessCard: {
-    backgroundColor: T.ui, borderRadius: 20, padding: 18,
-    borderWidth: 1, borderColor: T.ui2, marginBottom: 20,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 15,
+    marginBottom: 22,
   },
   readinessHeader: {
-    flexDirection: "row", justifyContent: "space-between",
-    alignItems: "center", marginBottom: 10,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
   },
-  readinessTitle:  { color: T.accent, fontSize: 10, fontWeight: "900", letterSpacing: 2 },
-  readinessScore:  { color: T.text, fontWeight: "900", fontSize: 15 },
-  readinessTrack: {
-    height: 4, backgroundColor: T.ui2,
-    borderRadius: 2, overflow: "hidden", marginBottom: 16,
+  readinessTitle: {
+    fontSize: 13,
+    fontWeight: "800",
   },
-  readinessFill:   { height: "100%", backgroundColor: T.green, borderRadius: 2 },
-  checklistRows:   { gap: 12 },
-  checklistRow:    { flexDirection: "row", alignItems: "center", gap: 10 },
-  checklistTxt:    { color: T.textMuted, fontSize: 13 },
-  sectionLabel: {
-    color: T.accent, fontSize: 10, fontWeight: "900",
-    letterSpacing: 2, marginBottom: 12,
+  readinessCount: {
+    fontSize: 14,
+    fontWeight: "900",
   },
-  toggleCard: {
-    flexDirection: "row", alignItems: "center",
-    backgroundColor: T.ui, borderRadius: 16, padding: 16,
-    borderWidth: 1, borderColor: T.ui2,
+  progressTrack: {
+    height: 7,
+    borderRadius: 5,
+    overflow: "hidden",
+    marginBottom: 14,
   },
-  toggleLeft:  { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
-  toggleIcon: {
-    width: 42, height: 42, borderRadius: 13,
-    justifyContent: "center", alignItems: "center",
+  progressFill: {
+    height: "100%",
+    borderRadius: 5,
   },
-  toggleTitle: { color: T.text, fontWeight: "800", fontSize: 14 },
-  toggleSub:   { color: T.textMuted, fontSize: 11, marginTop: 2 },
-  priceRow: {
-    flexDirection: "row", alignItems: "center",
-    backgroundColor: T.ui, borderRadius: 14, padding: 14,
-    marginTop: 10, borderWidth: 1, borderColor: T.ui2, gap: 8,
+  readinessItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    paddingVertical: 7,
   },
-  currencySymbol: { color: T.accent, fontSize: 24, fontWeight: "900" },
-  priceInput:     { flex: 1, color: T.text, fontSize: 28, fontWeight: "900" },
-  revenueNote:    { fontSize: 11, fontWeight: "700" },
-  legalCard: {
-    backgroundColor: T.ui, borderRadius: 20, padding: 18,
-    borderWidth: 1, borderColor: T.ui2,
+  readinessItemText: {
+    fontSize: 12,
   },
-  legalHeader: {
-    flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14,
+  settingCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 13,
   },
-  legalHeaderTxt: { color: T.accent, fontSize: 11, fontWeight: "900", letterSpacing: 1 },
-  legalBody:      { color: T.textMuted, fontSize: 12, lineHeight: 20 },
-  legalPoint:     { color: T.text, fontWeight: "900" },
-  agreeRow: {
-    flexDirection: "row", alignItems: "flex-start", gap: 12,
-    marginTop: 18, paddingTop: 14,
-    borderTopWidth: 1, borderTopColor: T.ui2,
+  settingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
   },
-  agreeCheckbox: {
-    width: 24, height: 24, borderRadius: 8,
-    borderWidth: 2, borderColor: T.textMuted,
-    justifyContent: "center", alignItems: "center", flexShrink: 0,
+  settingTextContainer: {
+    flex: 1,
   },
-  agreeCheckboxActive: { backgroundColor: T.accent, borderColor: T.accent },
-  agreeTxt: { flex: 1, color: T.textMuted, fontSize: 12, lineHeight: 18 },
-
-  // Footer
-  footer: {
-    position: "absolute", bottom: 0, width: "100%",
-    flexDirection: "row", padding: 16, gap: 12,
-    backgroundColor: T.ui, borderTopWidth: 1, borderTopColor: T.ui2,
+  settingTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 5,
   },
-  draftBtn: {
-    flex: 1, paddingVertical: 16, alignItems: "center",
-    borderRadius: 16, backgroundColor: T.bg,
-    borderWidth: 1, borderColor: T.ui2,
+  settingDescription: {
+    fontSize: 11,
+    lineHeight: 17,
   },
-  draftBtnTxt:  { color: T.textMuted, fontWeight: "900", fontSize: 12 },
-  publishBtn: {
-    flex: 2, paddingVertical: 16, alignItems: "center",
-    borderRadius: 16, flexDirection: "row",
-    justifyContent: "center", gap: 8,
+  priceContainer: {
+    marginTop: 12,
   },
-  publishBtnTxt: { color: "#000", fontWeight: "900", fontSize: 12 },
+  termsRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginTop: 16,
+  },
+  termsText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 19,
+  },
+  reviewNote: {
+    fontSize: 11,
+    lineHeight: 18,
+    marginTop: 16,
+    marginBottom: 20,
+  },
+  bottomBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    gap: 10,
+  },
+  saveButton: {
+    flex: 1,
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 7,
+  },
+  saveButtonText: {
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  nextButton: {
+    flex: 1.2,
+    minHeight: 48,
+    borderRadius: 12,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+  },
+  nextButtonText: {
+    fontSize: 13,
+    fontWeight: "900",
+  },
 });

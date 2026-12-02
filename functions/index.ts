@@ -20,15 +20,14 @@ export const processManuscript = getFunctions().storage
   .onFinalize(async (object: any) => {
 
     const filePath    = object.name || "";
-    const contentType = object.contentType || "";
-
     if (!filePath.startsWith("manuscripts/")) return null;
 
     const pathParts = filePath.split("/");
     if (pathParts.length < 3) return null;
 
     const uid      = pathParts[1];
-    const fileName = pathParts[2];
+    const bookId   = object.metadata?.bookId || (pathParts.length >= 4 ? pathParts[2] : null);
+    const fileName = pathParts[pathParts.length - 1];
     const ext      = fileName.split(".").pop()?.toLowerCase() ?? "";
 
     console.log(`Processing: ${filePath} for user: ${uid}`);
@@ -63,15 +62,22 @@ export const processManuscript = getFunctions().storage
       const pageCount    = Math.ceil(wordCount / 250);
       const readingTime  = formatReadingTime(wordCount);
 
-      const draftsSnap = await db
-        .collection("books")
-        .where("authorId", "==", uid)
-        .where("status",   "==", "processing")
-        .orderBy("createdAt", "desc")
-        .limit(1)
-        .get();
+      const targetRef = bookId ? db.collection("books").doc(bookId) : null;
+      const targetSnap = targetRef ? await targetRef.get() : null;
+      if (targetSnap?.exists && targetSnap.data()?.authorId !== uid) {
+        throw new Error("The manuscript storage path does not match the book owner.");
+      }
+      const legacyBooks = !targetSnap?.exists
+        ? await db.collection("books").where("authorId", "==", uid).limit(50).get()
+        : null;
+      const legacyDraft = legacyBooks?.docs.find((candidate: any) => {
+        const data = candidate.data();
+        return (data.status === "processing" || data.manuscriptProcessingStatus === "processing")
+          && (!data.fileName || data.fileName === fileName);
+      });
+      const draftRef = targetSnap?.exists ? targetRef : (legacyDraft?.ref || null);
 
-      if (draftsSnap.empty) {
+      if (!draftRef) {
         await db.collection("manuscripts_processed").add({
           uid,
           fileName,
@@ -85,13 +91,16 @@ export const processManuscript = getFunctions().storage
         return null;
       }
 
-      await draftsSnap.docs[0].ref.update({
+      await draftRef.update({
         content:     cleanedText,
+        manuscriptMode: "full",
+        chapters:    [],
         wordCount,
         chapterCount,
         pageCount,
         readingTime,
-        status:      "ready",
+        status:      "draft",
+        manuscriptProcessingStatus: "ready",
         processedAt: admin.firestore.FieldValue.serverTimestamp(),
       });
 
@@ -106,7 +115,7 @@ export const processManuscript = getFunctions().storage
               title: "Manuscript Ready! 📚",
               body:  `Your manuscript has been processed — ${wordCount.toLocaleString()} words, ${chapterCount} chapters.`,
             },
-            data: { type: "manuscript_ready", bookId: draftsSnap.docs[0].id },
+            data: { type: "manuscript_ready", bookId: draftRef.id },
           });
         }
       }
@@ -116,15 +125,13 @@ export const processManuscript = getFunctions().storage
     } catch (error) {
       console.error("Error processing manuscript:", error);
       try {
-        const draftsSnap = await db
-          .collection("books")
-          .where("authorId", "==", uid)
-          .where("status",   "==", "processing")
-          .limit(1)
-          .get();
-        if (!draftsSnap.empty) {
-          await draftsSnap.docs[0].ref.update({
-            status:       "processing_error",
+        const bookId = object.metadata?.bookId || (pathParts.length >= 4 ? pathParts[2] : null);
+        const target = bookId ? db.collection("books").doc(bookId) : null;
+        const snap = target ? await target.get() : null;
+        if (snap?.exists && snap.data()?.authorId === uid) {
+          await target!.update({
+            status: "draft",
+            manuscriptProcessingStatus: "error",
             errorMessage: (error as Error).message,
           });
         }

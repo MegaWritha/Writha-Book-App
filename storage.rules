@@ -1,0 +1,34 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function ownsDraft(uid, bookId) {
+      let book = firestore.get(/databases/(default)/documents/books/$(bookId));
+      return book.data.authorId == uid && book.data.status == 'draft';
+    }
+    function ownsBook(uid, bookId) {
+      return firestore.get(/databases/(default)/documents/books/$(bookId)).data.authorId == uid;
+    }
+
+    // Each manuscript is stored beneath its author's book ID. Limit imports to
+    // the same 10 MB maximum shown in the app and permit only supported formats.
+    match /manuscripts/{uid}/{bookId}/{fileName} {
+      allow read: if isOwner(uid) && ownsBook(uid, bookId);
+      allow create, update: if isOwner(uid) && ownsDraft(uid, bookId)
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType in [
+          'application/pdf',
+          'text/plain',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ];
+      allow delete: if isOwner(uid);
+    }
+
+    // This checkout has no prior Storage policy to merge. Other upload paths
+    // remain closed until their app-specific policies are restored here.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

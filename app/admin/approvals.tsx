@@ -194,7 +194,7 @@ export default function ApprovalsScreen() {
       {
         text: "Reject", style: "destructive", onPress: async () => {
           try {
-            await updateDoc(doc(db, "books", item.id), { status: "rejected", rejectedAt: serverTimestamp(), isPublished: false });
+            await updateDoc(doc(db, "books", item.id), { status: "draft", reviewStatus: "rejected", rejectedAt: serverTimestamp(), updatedAt: serverTimestamp(), isPublished: false });
             const uid = item.authorId || item.userId;
             if (uid) {
               await addDoc(collection(db, "users", uid, "notifications"), { type: "book_rejected", message: "Your book " + item.title + " needs revisions before resubmission.", read: false, createdAt: serverTimestamp() });

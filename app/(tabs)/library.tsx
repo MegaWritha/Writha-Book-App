@@ -217,7 +217,7 @@ export default function LibraryScreen() {
   const handleBookPress = (item: BookItem) => {
     if (item.status === "submitted" || item.status === "under_review") return;
     if (item.status === "draft") {
-      router.replace({ pathname: "/write/[id]", params: { id: item.id } } as any);
+      router.replace({ pathname: "/write", params: { id: item.id } } as any);
     } else {
       router.push({ pathname: "/book/[id]", params: { id: item.bookId || item.id } } as any);
     }
@@ -227,18 +227,22 @@ export default function LibraryScreen() {
     if (!user) return;
     setCreatingDraft(true);
     try {
-      const newId = `draft_${user.uid}_${Date.now()}`;
-      await setDoc(doc(db, "books", newId), {
+      const draftRef = doc(collection(db, "books"));
+      const newId = draftRef.id;
+      await setDoc(draftRef, {
         title: "",
         authorId: user.uid,
         status: "draft",
         mode: "write",
+        manuscriptMode: "full",
         content: "",
+        chapters: [],
+        wordCount: 0,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
       setShowWriteModal(false);
-      router.push({ pathname: "/write/[id]", params: { id: newId } } as any);
+      router.push({ pathname: "/write", params: { id: newId } } as any);
     } catch {
       Alert.alert("Error", "Could not create a new draft. Please try again.");
     } finally {
@@ -248,7 +252,7 @@ export default function LibraryScreen() {
 
   const drafts      = myWorks.filter((w) => w.status === "draft");
   const published   = myWorks.filter((w) => w.status === "published");
-  const submissions = myWorks.filter((w) => ["submitted", "under_review", "rejected"].includes(w.status || ""));
+  const submissions = myWorks.filter((w) => ["submitted", "under_review"].includes(w.status || ""));
 
   const getCurrentData = (): BookItem[] => {
     switch (activeTab) {
@@ -508,7 +512,7 @@ export default function LibraryScreen() {
                   <View style={styles.reviewInfoBox}>
                     <Ionicons name="shield-checkmark-outline" size={16} color={THEME.accent} />
                     <Text style={styles.reviewInfoTxt}>
-                      Works in queue are reviewed within 24–48 hours. You'll be notified on approval or if changes are needed.
+                      Works in queue are reviewed within 24–48 hours. You&apos;ll be notified on approval or if changes are needed.
                     </Text>
                   </View>
                 )}

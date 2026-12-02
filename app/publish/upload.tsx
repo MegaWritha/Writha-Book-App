@@ -4,14 +4,14 @@ import {
   Animated, Platform, Alert, ScrollView, Dimensions, TextInput
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
 import { auth, db, storage } from "@/lib/firebase";
 import {
-  doc, setDoc, serverTimestamp,
+  collection, doc, setDoc, serverTimestamp,
 } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 
@@ -92,6 +92,7 @@ type UploadStage =
   | "error";
 
 interface ManuscriptReport {
+  draftId?: string;
   wordCount:     number;
   chapterCount:  number;
   pageCount:     number;
@@ -104,6 +105,7 @@ interface ManuscriptReport {
 
 export default function UploadManuscript() {
   const router  = useRouter();
+  const params = useLocalSearchParams<{ draftId?: string }>();
   const insets  = useSafeAreaInsets();
   const user    = auth.currentUser;
 
@@ -335,7 +337,13 @@ export default function UploadManuscript() {
           [{ text: "OK" }]
         );
         // Still upload to Firebase Storage for Cloud Function to handle
-        await uploadToStorage(file.uri, file.name);
+        clearInterval(progressInterval);
+        setStage("uploading");
+        setUploadProgress(0);
+        const draftId = await uploadToStorage(file.uri, file.name);
+        if (!draftId) throw new Error("Sign in before uploading a manuscript.");
+        setUploadProgress(100);
+        router.replace({ pathname: "/write", params: { id: draftId } } as any);
         setStage("idle");
         return;
       }
@@ -351,15 +359,6 @@ export default function UploadManuscript() {
       clearInterval(progressInterval);
       setUploadProgress(100);
 
-      // Validate minimum content
-      if (wordCount < 500) {
-        setStage("error");
-        setError(
-          `Your manuscript only contains ${wordCount} words. Minimum is 500 words to publish on Writha.`
-        );
-        return;
-      }
-
       // Build report
       const manuscriptReport: ManuscriptReport = {
         wordCount,
@@ -373,8 +372,10 @@ export default function UploadManuscript() {
       };
 
       setReport(manuscriptReport);
+      const draftId = await saveDraft(manuscriptReport);
+      if (!draftId) throw new Error("Sign in before saving this manuscript.");
+      manuscriptReport.draftId = draftId;
       setStage("done");
-      saveDraft(manuscriptReport);
 
     } catch (e: any) {
       setStage("error");
@@ -384,28 +385,50 @@ export default function UploadManuscript() {
 
   // ── UPLOAD TO FIREBASE STORAGE (for Cloud Function) ──────────────
   const uploadToStorage = async (uri: string, fileName: string) => {
-    if (!user) return;
+    if (!user) return null;
+    const draftId = typeof params.draftId === "string" ? params.draftId : doc(collection(db, "books")).id;
+    const bookRef = doc(db, "books", draftId);
+    const existingId = typeof params.draftId === "string";
+    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const storagePath = `manuscripts/${user.uid}/${draftId}/${safeName}`;
+    await setDoc(bookRef, {
+      authorId: user.uid,
+      ...(!existingId ? { title: fileName.replace(/\.[^/.]+$/, ""), content: "", chapters: [], wordCount: 0, createdAt: serverTimestamp() } : {}),
+      status: "draft", manuscriptMode: "full", mode: "upload",
+      fileName, fileType: fileName.split(".").pop()?.toUpperCase() || "PDF",
+      storagePath, manuscriptProcessingStatus: "processing",
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
     try {
       const response  = await fetch(uri);
       const blob      = await response.blob();
-      const storageRef = ref(
-        storage,
-        `manuscripts/${user.uid}/${Date.now()}_${fileName}`
-      );
-      await uploadBytesResumable(storageRef, blob);
+      const storageRef = ref(storage, storagePath);
+      const task = uploadBytesResumable(storageRef, blob, { customMetadata: { bookId: draftId, authorId: user.uid } });
+      await new Promise<void>((resolve, reject) => {
+        task.on("state_changed", (snapshot) => {
+          setUploadProgress(Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100));
+        }, reject, () => resolve());
+      });
+      await setDoc(bookRef, { fileUrl: await getDownloadURL(storageRef), manuscriptProcessingStatus: "processing", updatedAt: serverTimestamp() }, { merge: true });
+      return draftId;
     } catch (e) {
       console.error("Storage upload failed:", e);
+      await setDoc(bookRef, { manuscriptProcessingStatus: "error", updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+      throw e;
     }
   };
 
   const saveDraft = async (manuscriptReport: ManuscriptReport) => {
-  if (!user) return;
+  if (!user) return null;
   try {
-    const draftId = `draft_${user.uid}_${Date.now()}`;
+    const existingId = typeof params.draftId === "string" ? params.draftId : "";
+    const draftId = existingId || doc(collection(db, "books")).id;
     await setDoc(doc(db, "books", draftId), {
-      id: draftId,
       authorId: user.uid,
-      title: manuscriptReport.fileName.replace(/\.[^/.]+$/, ""),
+      ...(!existingId ? { authorName: user.displayName || "Author" } : {}),
+      manuscriptMode: "full",
+      mode: "upload",
+      ...(!existingId ? { title: manuscriptReport.fileName.replace(/\.[^/.]+$/, "") } : {}),
       status: "draft",
       wordCount: manuscriptReport.wordCount,
       chapterCount: manuscriptReport.chapterCount,
@@ -415,48 +438,25 @@ export default function UploadManuscript() {
       fileName: manuscriptReport.fileName,
       fileSize: manuscriptReport.fileSize,
       content: manuscriptReport.content,
-      isbn: isbn,
-      cover: "",
-      coverUrl: "",
-      views: 0,
-      likesCount: 0,
-      createdAt: serverTimestamp(),
+      chapters: [],
+      isUpload: true,
+      manuscriptProcessingStatus: "ready",
+      ...(isbn ? { isbn } : {}),
+      ...(!existingId ? { createdAt: serverTimestamp() } : {}),
       updatedAt: serverTimestamp(),
-    });
+    }, { merge: true });
     console.log("Draft saved to books collection");
+    return draftId;
   } catch (e) {
     console.error("Failed to save draft:", e);
+    throw e;
   }
 };
 
   // ── PROCEED TO DETAILS ───────────────────────────────────────────
   const proceedToDetails = () => {
     if (!report) return;
-    // Pass report data to details screen via router params
-    router.push({
-      pathname: "/publish/details" as any,
-      params: {
-        wordCount:    report.wordCount,
-        chapterCount: report.chapterCount,
-        pageCount:    report.pageCount,
-        readingTime:  report.readingTime,
-        fileType:     report.fileType,
-        fileName:     report.fileName,
-        // Content stored in a ref to avoid URL length limits
-        contentKey:   storeContent(report.content),
-      },
-    });
-  };
-
-  // ── STORE CONTENT IN MEMORY ──────────────────────────────────────
-  // Avoids passing huge strings through URL params
-  const contentStore = useRef<Record<string, string>>({});
-  const storeContent = (content: string): string => {
-    const key = `manuscript_${Date.now()}`;
-    contentStore.current[key] = content;
-    // Store globally so details screen can access it
-    (global as any).__manuscriptContent = content;
-    return key;
+    if (report.draftId) router.replace({ pathname: "/write", params: { id: report.draftId } } as any);
   };
 
   // ── RESET ────────────────────────────────────────────────────────
@@ -549,7 +549,7 @@ export default function UploadManuscript() {
                 <Text style={s.tipsHeaderTxt}>For best results</Text>
               </View>
               {[
-                "Use .txt or .docx for fastest processing",
+      "Use .txt or .docx to import immediately",
                 "Make sure chapters start with 'Chapter 1', 'Chapter 2' etc.",
                 "Remove headers, footers and page numbers before uploading",
                 "PDF processing may take a few minutes",
@@ -653,7 +653,7 @@ export default function UploadManuscript() {
             </View>
 
             <Text style={s.processingNote}>
-              This usually takes 10–30 seconds{"\n"}depending on your book's length
+              This usually takes 10–30 seconds{"\n"}depending on your book&apos;s length
             </Text>
           </View>
         )}
@@ -674,7 +674,7 @@ export default function UploadManuscript() {
                 Manuscript Ready!
               </Text>
               <Text style={s.successSub}>
-                Here's what we found in your book
+                Here&apos;s what we found in your book
               </Text>
             </View>
 
@@ -750,7 +750,7 @@ export default function UploadManuscript() {
                 style={[s.proceedBtn, { backgroundColor: T.accent }]}
                 onPress={proceedToDetails}
               >
-                <Text style={s.proceedBtnTxt}>ADD BOOK DETAILS</Text>
+                <Text style={s.proceedBtnTxt}>CONTINUE WRITING</Text>
                 <Ionicons name="arrow-forward" size={16} color="#000" />
               </TouchableOpacity>
             </View>
