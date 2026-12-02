@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 // app/privacy-policy.tsx
 import React from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platform } from "react-native";
@@ -23,7 +24,7 @@ export default function PrivacyPolicyScreen() {
     <View style={s.container}>
       <StatusBar barStyle="light-content" />
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={s.backBtn}>
           <Ionicons name="chevron-back" size={24} color={T.accent} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Privacy Policy</Text>

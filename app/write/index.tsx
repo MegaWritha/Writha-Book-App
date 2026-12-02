@@ -1,3 +1,5 @@
+import { useTheme } from "@/contexts/ThemeContext";
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
@@ -91,7 +93,7 @@ export default function WriteStudio() {
   const [localSavedAt, setLocalSavedAt] = useState<Date | null>(null);
 
   const [draftLoaded, setDraftLoaded] = useState(false);
-  const [isDark, setIsDark] = useState(true);
+  const { isDark, toggleNightMode } = useTheme();
   const T = isDark ? DARK_THEME : LIGHT_THEME;
 
   const [activeTab, setActiveTab] = useState<Tab>("Cover & Info");
@@ -247,7 +249,7 @@ export default function WriteStudio() {
             setLocalSavedAt(new Date(local.savedAt));
           } else {
             showAlert("Draft Not Found", "This book could not be found.", [
-              { text: "OK", onPress: () => router.back() },
+              { text: "OK", onPress: () => safeBack(router, "/drafts") },
             ]);
           }
           return;
@@ -257,7 +259,7 @@ export default function WriteStudio() {
 
         if (data.authorId && data.authorId !== user.uid) {
           showAlert("Access Denied", "You cannot edit this book.", [
-            { text: "OK", onPress: () => router.back() },
+            { text: "OK", onPress: () => safeBack(router, "/drafts") },
           ]);
           return;
         }
@@ -584,7 +586,7 @@ export default function WriteStudio() {
         {
           text: "OK",
           onPress: () => {
-            if (returnAfterSave) router.back();
+            if (returnAfterSave) safeBack(router, "/drafts");
           },
         },
       ]);
@@ -675,7 +677,7 @@ export default function WriteStudio() {
             if (autoSaveTimer.current) {
               clearTimeout(autoSaveTimer.current);
             }
-            router.back();
+            safeBack(router, "/drafts");
           },
         },
         {
@@ -892,7 +894,7 @@ export default function WriteStudio() {
         </View>
 
         <TouchableOpacity
-          onPress={() => setIsDark((current) => !current)}
+          onPress={toggleNightMode}
           style={styles.headerButton}
         >
           <Ionicons
@@ -1685,7 +1687,7 @@ export default function WriteStudio() {
         ]}
       >
         <TouchableOpacity
-          onPress={() => handleSaveDraft(false)}
+          onPress={() => handleSaveDraft(true)}
           disabled={saving || publishing}
           style={[
             styles.saveButton,

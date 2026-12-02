@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useRef } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -297,7 +298,7 @@ export default function DiscussionDetailScreen() {
         <Text style={styles.errorTxt}>Discussion not found</Text>
         <TouchableOpacity
           style={styles.backBtnLarge}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router)}
         >
           <Text style={styles.backBtnLargeTxt}>Go Back</Text>
         </TouchableOpacity>
@@ -321,7 +322,7 @@ export default function DiscussionDetailScreen() {
       ]}>
         <TouchableOpacity
           style={styles.floatingBtn}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router)}
         >
           <Ionicons name="arrow-back" size={22} color={THEME.text} />
         </TouchableOpacity>

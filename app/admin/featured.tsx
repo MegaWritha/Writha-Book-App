@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
@@ -156,7 +157,7 @@ export default function FeaturedScreen() {
 
       {/* HEADER */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={22} color={THEME.accent} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>FEATURED BOOKS</Text>

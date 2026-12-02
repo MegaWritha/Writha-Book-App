@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState } from "react";
 import {
   View, Text, StyleSheet, ScrollView, ActivityIndicator,
@@ -71,7 +72,7 @@ export default function VanguardDictionary() {
         colors={["#1A0B2E", THEME.bg]}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="chevron-back" size={22} color={THEME.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>

@@ -107,7 +107,7 @@ export default function RootLayout() {
                       } as any),
                     },
                     headerShadowVisible: false,
-                    contentStyle: { backgroundColor: '#000' }
+                    contentStyle: { backgroundColor: '#FDF8F3' }
                   }}
                 >
                   {/* Auth Screens */}

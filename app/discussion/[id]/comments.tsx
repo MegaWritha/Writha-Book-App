@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState } from "react";
 import { 
   View, Text, StyleSheet, FlatList, TextInput, 
@@ -189,7 +190,7 @@ export default function DiscussionComments() {
       keyboardVerticalOffset={100}
     >
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={28} color="#FFD700" />
         </TouchableOpacity>
         <View>

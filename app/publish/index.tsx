@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useRef, useEffect } from "react";
 import {
   View, Text, StyleSheet, TouchableOpacity,
@@ -57,7 +58,7 @@ export default function PublishLanding() {
 
       {/* BACK */}
       <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="chevron-back" size={22} color={THEME.accent} />
         </TouchableOpacity>
       </View>

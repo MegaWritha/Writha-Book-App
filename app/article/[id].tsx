@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useRef } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -203,7 +204,7 @@ export default function ArticleDetailScreen() {
       <View style={styles.loadingScreen}>
         <MaterialCommunityIcons name="newspaper-remove" size={48} color={THEME.textMuted} />
         <Text style={styles.errorTxt}>Article not found</Text>
-        <TouchableOpacity style={styles.backBtnLarge} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtnLarge} onPress={() => safeBack(router)}>
           <Text style={styles.backBtnLargeTxt}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -216,7 +217,7 @@ export default function ArticleDetailScreen() {
 
       {/* FLOATING HEADER */}
       <Animated.View style={[styles.floatingHeader, { backgroundColor: headerBg, paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.floatingBack} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.floatingBack} onPress={() => safeBack(router)}>
           <Ionicons name="arrow-back" size={22} color={THEME.text} />
         </TouchableOpacity>
         <Text style={styles.floatingTitle} numberOfLines={1}>

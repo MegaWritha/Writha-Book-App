@@ -1,3 +1,5 @@
+import { useTheme } from "@/contexts/ThemeContext";
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
@@ -133,7 +135,7 @@ export default function EditWeaveScreen() {
   const user    = auth.currentUser;
 
   // ── THEME ────────────────────────────────────────────────────────
-  const [isDark, setIsDark] = useState(true);
+  const { isDark, toggleNightMode } = useTheme();
   const T = isDark ? DARK_THEME : LIGHT_THEME;
   const s = makeStyles(T);
 
@@ -171,7 +173,7 @@ export default function EditWeaveScreen() {
         if (!snap.exists()) {
           showAlert("Not Found", "This Weave no longer exists.", [{
             text: "OK",
-            onPress: () => router.back(),
+            onPress: () => safeBack(router),
           }]);
           return;
         }
@@ -182,7 +184,7 @@ export default function EditWeaveScreen() {
         if (data.userId !== user?.uid) {
           showAlert("Access Denied", "You can only edit your own Weaves.", [{
             text: "OK",
-            onPress: () => router.back(),
+            onPress: () => safeBack(router),
           }]);
           return;
         }
@@ -201,7 +203,7 @@ export default function EditWeaveScreen() {
         setIsExternal(data.isExternalBook || false);
 
       } catch (e: any) {
-        showAlert("Error", e.message, [{ text: "OK", onPress: () => router.back() }]);
+        showAlert("Error", e.message, [{ text: "OK", onPress: () => safeBack(router) }]);
       } finally {
         setLoading(false);
       }
@@ -356,11 +358,11 @@ export default function EditWeaveScreen() {
                   "You have unsaved changes. Discard them?",
                   [
                     { text: "Keep Editing", style: "cancel" },
-                    { text: "Discard", style: "destructive", onPress: () => router.back() },
+                    { text: "Discard", style: "destructive", onPress: () => safeBack(router) },
                   ]
                 );
               } else {
-                router.back();
+                safeBack(router);
               }
             }}
           >
@@ -374,7 +376,7 @@ export default function EditWeaveScreen() {
             )}
           </View>
 
-          <TouchableOpacity style={s.themeBtn} onPress={() => setIsDark(!isDark)}>
+          <TouchableOpacity style={s.themeBtn} onPress={() => toggleNightMode()}>
             <Ionicons
               name={isDark ? "sunny-outline" : "moon-outline"}
               size={18}
@@ -668,7 +670,7 @@ export default function EditWeaveScreen() {
         <View style={[s.footer, { paddingBottom: insets.bottom + 16 }]}>
           <TouchableOpacity
             style={s.discardBtn}
-            onPress={() => router.back()}
+            onPress={() => safeBack(router)}
           >
             <Text style={[s.discardBtnTxt, { color: T.textMuted }]}>Discard</Text>
           </TouchableOpacity>

@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useMemo } from 'react';
 import { 
   View, Text, StyleSheet, Image, TouchableOpacity, 
@@ -6,7 +7,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { db } from "@/lib/firebase";
 import { doc, onSnapshot, collection, query, where } from "firebase/firestore";
 import { offlineBookKey } from './types';
@@ -63,7 +64,7 @@ export default function BookIndex() {
       } else {
         setLoading(false);
         Alert.alert("Archive Error", "This manuscript could not be found.");
-        router.back();
+        safeBack(router);
       }
     });
 
@@ -125,7 +126,7 @@ export default function BookIndex() {
       
       {/* HERO SECTION */}
       <View style={styles.hero}>
-        <TouchableOpacity style={styles.back} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.back} onPress={() => safeBack(router)}>
           <Ionicons name="chevron-back" size={28} color="#FFF" />
         </TouchableOpacity>
 

@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import {
   View, Text, StyleSheet, ScrollView, Image, TouchableOpacity,
@@ -233,7 +234,7 @@ export default function ScholarProfileScreen() {
         <Ionicons name="person-circle-outline" size={64} color={THEME.purpleLight} />
         <Text style={styles.errorTitle}>Profile Not Found</Text>
         <Text style={styles.errorSub}>This scholar may have deleted their account.</Text>
-        <TouchableOpacity style={styles.errorBackBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.errorBackBtn} onPress={() => safeBack(router)}>
           <Text style={styles.errorBackTxt}>← Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -269,7 +270,7 @@ export default function ScholarProfileScreen() {
           <View style={styles.coverOverlay} />
         </View>
 
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="arrow-back" size={22} color="#FFF" />
         </TouchableOpacity>
         <TouchableOpacity

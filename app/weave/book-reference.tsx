@@ -1,3 +1,4 @@
+import { useTheme } from "@/contexts/ThemeContext";
 import React, { useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
@@ -91,7 +92,7 @@ interface Props {
 export default function BookReferenceScreen({ onSelect, onClose }: Props) {
   const insets = useSafeAreaInsets();
 
-  const [isDark,         setIsDark]         = useState(true);
+  const { isDark, toggleNightMode } = useTheme();
   const [searchQuery,    setSearchQuery]     = useState("");
   const [searchResults,  setSearchResults]   = useState<any[]>([]);
   const [searching,      setSearching]       = useState(false);
@@ -290,7 +291,7 @@ export default function BookReferenceScreen({ onSelect, onClose }: Props) {
           <Ionicons name="close" size={20} color={T.accent} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>SELECT BOOK</Text>
-        <TouchableOpacity style={s.themeBtn} onPress={() => setIsDark(!isDark)}>
+        <TouchableOpacity style={s.themeBtn} onPress={() => toggleNightMode()}>
           <Ionicons
             name={isDark ? "sunny-outline" : "moon-outline"}
             size={18}

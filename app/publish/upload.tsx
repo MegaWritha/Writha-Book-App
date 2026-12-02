@@ -1,3 +1,5 @@
+import { useTheme } from "@/contexts/ThemeContext";
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useRef, useEffect } from "react";
 import {
   View, Text, StyleSheet, TouchableOpacity, StatusBar,
@@ -8,7 +10,7 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import { auth, db, storage } from "@/lib/firebase";
 import {
   collection, doc, setDoc, serverTimestamp,
@@ -110,7 +112,7 @@ export default function UploadManuscript() {
   const user    = auth.currentUser;
 
   // ── THEME ────────────────────────────────────────────────────────
-  const [isDark, setIsDark] = useState(true);
+  const { isDark, toggleNightMode } = useTheme();
   const T = isDark ? DARK_THEME : LIGHT_THEME;
   const s = makeStyles(T);
 
@@ -478,12 +480,12 @@ export default function UploadManuscript() {
 
       {/* HEADER */}
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={s.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="chevron-back" size={22} color={T.accent} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>UPLOAD MANUSCRIPT</Text>
         {/* Theme toggle */}
-        <TouchableOpacity style={s.themeBtn} onPress={() => setIsDark(!isDark)}>
+        <TouchableOpacity style={s.themeBtn} onPress={() => toggleNightMode()}>
           <Ionicons
             name={isDark ? "sunny-outline" : "moon-outline"}
             size={18}

@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch } from "react-native";
 import { Ionicons, Feather, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -34,7 +35,7 @@ export default function SocialSettings() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}><Ionicons name="close" size={28} color={THEME.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => safeBack(router)}><Ionicons name="close" size={28} color={THEME.text} /></TouchableOpacity>
         <Text style={styles.title}>SOCIAL SETTINGS</Text>
         <View style={{ width: 28 }} />
       </View>

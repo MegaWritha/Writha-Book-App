@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState } from "react";
 import {
   View,
@@ -165,7 +166,7 @@ export default function AdvertiseScreen() {
           </Text>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={() => safeBack(router)}
           >
             <Text style={styles.backButtonText}>Back to Feed</Text>
           </TouchableOpacity>
@@ -180,7 +181,7 @@ export default function AdvertiseScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router)}
         >
           <Ionicons name="arrow-back" size={24} color={THEME.text} />
         </TouchableOpacity>

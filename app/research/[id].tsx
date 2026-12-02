@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useRef } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -234,7 +235,7 @@ export default function ResearchDetailScreen() {
       <View style={styles.loadingScreen}>
         <MaterialCommunityIcons name="flask-remove-outline" size={48} color={THEME.textMuted} />
         <Text style={styles.errorTxt}>Research not found</Text>
-        <TouchableOpacity style={styles.backBtnLarge} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtnLarge} onPress={() => safeBack(router)}>
           <Text style={styles.backBtnLargeTxt}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -261,7 +262,7 @@ export default function ResearchDetailScreen() {
         styles.floatingHeader,
         { backgroundColor: headerBg, paddingTop: insets.top + 8 },
       ]}>
-        <TouchableOpacity style={styles.floatingBack} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.floatingBack} onPress={() => safeBack(router)}>
           <Ionicons name="arrow-back" size={22} color={THEME.text} />
         </TouchableOpacity>
         <Text style={styles.floatingTitle} numberOfLines={1}>{research.title}</Text>

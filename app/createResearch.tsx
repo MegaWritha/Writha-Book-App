@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useRef } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -389,14 +390,14 @@ export default function CreateResearch() {
           ? "Draft Saved!\n\nYou can continue editing later from your profile."
           : "Submitted for Review! 🎓\n\nYour research is now in the admin queue. You'll be notified when approved (24–48 hours)."
       );
-      router.back();
+      safeBack(router);
     } else {
       Alert.alert(
         isDraft ? "Draft Saved 📁" : "Submitted! 🎓",
         isDraft
           ? "Your draft has been saved. You can continue editing later."
           : "Your research is now in the admin queue. You'll be notified when approved within 24–48 hours.",
-        [{ text: "Done", onPress: () => router.back() }]
+        [{ text: "Done", onPress: () => safeBack(router) }]
       );
     }
   } catch (e: any) {
@@ -410,11 +411,11 @@ export default function CreateResearch() {
   // ── BACK GUARD ────────────────────────────────────────────────────
   const handleBack = () => {
     const hasContent = resTitle || resAbstract || resManualContent;
-    if (!hasContent) { router.back(); return; }
+    if (!hasContent) { safeBack(router); return; }
     webConfirm(
       "Discard Research?",
       "You have unsaved content. Are you sure you want to leave?",
-      () => router.back(),
+      () => safeBack(router),
       "Discard"
     );
   };

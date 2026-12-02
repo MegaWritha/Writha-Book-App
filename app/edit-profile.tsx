@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -70,7 +71,11 @@ export default function EditProfileScreen() {
       await updateDoc(doc(db, "users", user.uid), {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
+        displayName: `${firstName.trim()} ${lastName.trim()}`.trim(),
+        displayNameLower: `${firstName.trim()} ${lastName.trim()}`.trim().toLowerCase(),
         username: username.trim().toLowerCase(),
+        usernameLower: username.trim().toLowerCase(),
         bio: bio.trim(),
         website: website.trim(),
         profilePic,
@@ -78,7 +83,7 @@ export default function EditProfileScreen() {
         updatedAt: new Date(),
       });
       Alert.alert("Success", "Profile updated successfully!", [
-        { text: "OK", onPress: () => router.back() }
+        { text: "OK", onPress: () => safeBack(router) }
       ]);
     } catch (error) {
       Alert.alert("Error", "Failed to update profile. Please try again.");
@@ -99,7 +104,7 @@ export default function EditProfileScreen() {
 
       {/* HEADER */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color="#FFD700" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit Profile</Text>

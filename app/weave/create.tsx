@@ -1,3 +1,5 @@
+import { useTheme } from "@/contexts/ThemeContext";
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useRef, useEffect } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
@@ -133,7 +135,7 @@ export default function CreateWeave() {
   const params  = useLocalSearchParams();
 
   // ── THEME ────────────────────────────────────────────────────────
-  const [isDark, setIsDark] = useState(true);
+  const { isDark, toggleNightMode } = useTheme();
   const T = isDark ? DARK_THEME : LIGHT_THEME;
   const s = makeStyles(T);
 
@@ -327,7 +329,7 @@ if (isPublic) {
       }
 
       setPublished(true);
-      setTimeout(() => router.back(), 2000);
+      setTimeout(() => safeBack(router), 2000);
 
     } catch (e: any) {
       showAlert("Error", e.message || "Failed to publish. Check your connection.", [{ text: "OK" }]);
@@ -350,11 +352,11 @@ if (isPublic) {
 
         {/* HEADER */}
         <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-          <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>
+          <TouchableOpacity style={s.backBtn} onPress={() => safeBack(router)}>
             <Ionicons name="close" size={20} color={T.accent} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>WEAVE SUITE</Text>
-          <TouchableOpacity style={s.themeBtn} onPress={() => setIsDark(!isDark)}>
+          <TouchableOpacity style={s.themeBtn} onPress={() => toggleNightMode()}>
             <Ionicons
               name={isDark ? "sunny-outline" : "moon-outline"}
               size={18}
@@ -736,7 +738,7 @@ if (isPublic) {
           presentationStyle="pageSheet"
           onRequestClose={() => {
             if (selectedBook) setShowBookSelector(false);
-            else router.back();
+            else safeBack(router);
           }}
         >
           <BookReferenceScreen
@@ -746,7 +748,7 @@ if (isPublic) {
             }}
             onClose={() => {
               if (selectedBook) setShowBookSelector(false);
-              else router.back();
+              else safeBack(router);
             }}
           />
         </Modal>

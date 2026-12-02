@@ -1,3 +1,5 @@
+import { useTheme } from "@/contexts/ThemeContext";
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect, useRef } from "react";
 import {
   View, Text, StyleSheet, TouchableOpacity, StatusBar,
@@ -151,7 +153,7 @@ export default function PreviewScreen() {
   const params  = useLocalSearchParams();
 
   // ── THEME ────────────────────────────────────────────────────────
-  const [isDark, setIsDark] = useState(true);
+  const { isDark, toggleNightMode } = useTheme();
   const T = isDark ? DARK_THEME : LIGHT_THEME;
   const s = makeStyles(T);
 
@@ -303,7 +305,7 @@ export default function PreviewScreen() {
           style={s.topBarGradient}
         >
           <View style={s.topBarInner}>
-            <TouchableOpacity style={s.topBarBtn} onPress={() => router.back()}>
+            <TouchableOpacity style={s.topBarBtn} onPress={() => safeBack(router)}>
               <Ionicons name="chevron-back" size={20} color={T.accent} />
             </TouchableOpacity>
 
@@ -316,7 +318,7 @@ export default function PreviewScreen() {
               </Text>
             </View>
 
-            <TouchableOpacity style={s.topBarBtn} onPress={() => setIsDark(!isDark)}>
+            <TouchableOpacity style={s.topBarBtn} onPress={() => toggleNightMode()}>
               <Ionicons
                 name={isDark ? "sunny-outline" : "moon-outline"}
                 size={18}
@@ -436,7 +438,7 @@ export default function PreviewScreen() {
             {/* Theme toggle */}
             <TouchableOpacity
               style={[s.modeBtn, { backgroundColor: T.ui }]}
-              onPress={() => setIsDark(!isDark)}
+              onPress={() => toggleNightMode()}
             >
               <Ionicons
                 name={isDark ? "sunny-outline" : "moon-outline"}
@@ -451,7 +453,7 @@ export default function PreviewScreen() {
             {/* Done button */}
             <TouchableOpacity
               style={[s.doneBtn, { backgroundColor: T.accent }]}
-              onPress={() => router.back()}
+              onPress={() => safeBack(router)}
             >
               <Ionicons name="checkmark" size={16} color="#000" />
               <Text style={s.doneBtnTxt}>LOOKS GOOD</Text>

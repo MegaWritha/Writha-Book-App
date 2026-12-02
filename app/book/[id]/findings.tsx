@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
@@ -91,7 +92,7 @@ export default function PublishFinding() {
         shareToFeed
           ? "Your finding has been added to the Vanguard and shared to the feed."
           : "Your finding has been added to the Vanguard.",
-        [{ text: "Done", onPress: () => router.back() }]
+        [{ text: "Done", onPress: () => safeBack(router) }]
       );
     } catch (e) {
       console.error(e);
@@ -111,7 +112,7 @@ export default function PublishFinding() {
         colors={["#1A0B2E", THEME.bg]}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="close" size={22} color={THEME.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>

@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,7 +9,7 @@ export default function GenericActivityScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}><Ionicons name="arrow-back" size={26} color="#4A00E0" /></TouchableOpacity>
+        <TouchableOpacity onPress={() => safeBack(router)}><Ionicons name="arrow-back" size={26} color="#4A00E0" /></TouchableOpacity>
         <Text style={styles.title}>The Collective Archive</Text>
       </View>
       <View style={styles.empty}>

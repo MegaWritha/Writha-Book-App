@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect } from "react";
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -74,7 +75,7 @@ export default function UserFeeds() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={["#4A00E0", "#8E2DE2"]} style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={28} color="#fff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>My Feeds</Text>

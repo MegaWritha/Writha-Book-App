@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useRef } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -88,7 +89,7 @@ export default function GroupScreen() {
     return (
       <View style={styles.loadingScreen}>
         <Text style={styles.errorText}>VOID: WEAVE NOT FOUND</Text>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
           <Text style={styles.backBtnText}>RETURN</Text>
         </TouchableOpacity>
       </View>
@@ -120,7 +121,7 @@ export default function GroupScreen() {
 
       {/* Fixed top nav */}
       <View style={styles.topNav}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.navBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={styles.navBtn}>
           <Ionicons name="chevron-back" size={26} color="#FFF" />
         </TouchableOpacity>
         <View style={styles.navCenter}>

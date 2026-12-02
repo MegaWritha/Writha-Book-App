@@ -337,7 +337,7 @@ export default function SocialScreen() {
         <View style={s.chatInfo}>
           <View style={s.chatRow1}>
             <Text style={s.chatName} numberOfLines={1}>
-              {user.displayName || user.username || "Writha Scholar"}
+              {user.username ? `@${user.username}` : user.displayName || "User"}
             </Text>
             <Text style={s.chatTime}>{formatTime(item.lastMessageAt)}</Text>
           </View>
@@ -383,10 +383,10 @@ export default function SocialScreen() {
         </View>
 
         <Text style={s.friendName} numberOfLines={1}>
-          {item.displayName || "Scholar"}
+          {item.displayName || (item.username ? `@${item.username}` : "User")}
         </Text>
         <Text style={s.friendHandle} numberOfLines={1}>
-          @{item.username || "writha"}
+          @{item.username || "username"}
         </Text>
 
         {!compact && item.bio && (
@@ -452,7 +452,7 @@ export default function SocialScreen() {
             )}
           </TouchableOpacity>
 
-          {isMutual && (
+          {!compact && (
             <TouchableOpacity
               style={s.chatIconBtn}
               onPress={() => router.push(`/chat/${item.id}` as any)}

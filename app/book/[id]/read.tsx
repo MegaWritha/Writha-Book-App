@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useRef, useMemo, useCallback, useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -246,7 +247,7 @@ export default function ReaderScreen() {
         </Text>
         <TouchableOpacity
           style={[s.errorBtn, { backgroundColor: T.accent }]}
-          onPress={() => router.back()}
+          onPress={() => safeBack(router)}
         >
           <Text style={s.errorBtnTxt}>GO BACK</Text>
         </TouchableOpacity>
@@ -268,7 +269,7 @@ export default function ReaderScreen() {
         style={[s.topBar, { backgroundColor: T.ui, opacity: fadeAnim }]}
         pointerEvents={showControls ? "auto" : "none"}
       >
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={s.iconBtn}>
           <Ionicons name="chevron-back" size={26} color={T.accent} />
         </TouchableOpacity>
 

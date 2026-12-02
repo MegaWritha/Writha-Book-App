@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -56,7 +57,7 @@ export default function HelpScreen() {
       <StatusBar barStyle="light-content" />
 
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={T.accent} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Help & FAQ</Text>

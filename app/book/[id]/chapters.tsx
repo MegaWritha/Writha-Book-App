@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -161,7 +162,7 @@ export default function ChaptersScreen() {
         colors={["#1A0B2E", THEME.bg]}
         style={[styles.header, { paddingTop: insets.top + 16 }]}
       >
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="chevron-back" size={24} color={THEME.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>

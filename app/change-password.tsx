@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
@@ -86,7 +87,7 @@ export default function ChangePasswordScreen() {
       Alert.alert(
         "Password Updated ✅",
         "Your password has been changed successfully.",
-        [{ text: "Done", onPress: () => router.back() }]
+        [{ text: "Done", onPress: () => safeBack(router) }]
       );
     } catch (e: any) {
       if (e.code === "auth/wrong-password" || e.code === "auth/invalid-credential") {
@@ -113,7 +114,7 @@ export default function ChangePasswordScreen() {
 
         {/* HEADER */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
             <Ionicons name="arrow-back" size={20} color={THEME.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Change Password</Text>

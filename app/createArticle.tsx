@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useRef } from "react";
 import {
   View,
@@ -252,7 +253,7 @@ export default function CreateArticleScreen() {
       } else {
         Alert.alert("Draft Saved ✅", "Your article draft has been saved.", [
           { text: "Keep Writing" },
-          { text: "Go Back", onPress: () => router.back() },
+          { text: "Go Back", onPress: () => safeBack(router) },
         ]);
       }
     } catch (e: any) {
@@ -337,12 +338,12 @@ export default function CreateArticleScreen() {
         window.alert(
           "Submitted for Review! 📝\n\nYour article is in the admin queue. You'll be notified when it goes live."
         );
-        router.back();
+        safeBack(router);
       } else {
         Alert.alert(
           "Submitted for Review! 📝",
           "Your article is in the admin queue. You'll be notified when it goes live.",
-          [{ text: "Done", onPress: () => router.back() }]
+          [{ text: "Done", onPress: () => safeBack(router) }]
         );
       }
     } catch (e: any) {
@@ -354,11 +355,11 @@ export default function CreateArticleScreen() {
 
   // ── BACK GUARD ────────────────────────────────────────────────────────
   const handleBack = () => {
-    if (!title && !body) { router.back(); return; }
+    if (!title && !body) { safeBack(router); return; }
     webConfirm(
       "Discard Article?",
       "You have unsaved content. Are you sure?",
-      () => router.back()
+      () => safeBack(router)
     );
   };
 

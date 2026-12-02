@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState } from "react";
 import {
   View, Text, StyleSheet, Image, TouchableOpacity,
@@ -117,7 +118,7 @@ export default function CheckoutScreen() {
         const itemSnap = await getDoc(doc(db, config.collection, id));
         if (!itemSnap.exists()) {
           Alert.alert("Not Found", `This ${config.label.toLowerCase()} could not be found.`);
-          router.back();
+          safeBack(router);
           return;
         }
         const itemData: ItemData = { id: itemSnap.id, ...itemSnap.data() };
@@ -141,7 +142,7 @@ export default function CheckoutScreen() {
       } catch (e) {
         console.error(e);
         Alert.alert("Error", "Failed to load checkout details.");
-        router.back();
+        safeBack(router);
       } finally {
         setLoading(false);
       }
@@ -293,7 +294,7 @@ export default function CheckoutScreen() {
 
       {/* HEADER */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="arrow-back" size={22} color={THEME.text} />
         </TouchableOpacity>
         <View>

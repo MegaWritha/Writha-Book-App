@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState } from "react";
 import {
   View, Text, FlatList, StyleSheet, Image, TouchableOpacity,
@@ -167,7 +168,7 @@ export default function BookStatsList() {
 
       {/* HEADER */}
       <LinearGradient colors={["#1A0B2E", THEME.bg]} style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="arrow-back" size={22} color={THEME.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>

@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -38,7 +39,7 @@ export default function GroupHeader({ groupId, groupData, onMenuPress }: HeaderP
       <View style={styles.glowSpot} />
       <View style={styles.glowSpot2} />
 
-      <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+      <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
         <Ionicons name="chevron-back" size={28} color="#FFF" />
       </TouchableOpacity>
 

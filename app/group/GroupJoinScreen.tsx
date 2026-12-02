@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect, useRef } from "react";
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
@@ -153,7 +154,7 @@ export default function GroupJoinScreen() {
     return (
       <View style={styles.stateScreen}>
         <Text style={styles.errorText}>VOID: WEAVE NOT FOUND</Text>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backAction}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={styles.backAction}>
           <Text style={styles.backActionText}>RETURN</Text>
         </TouchableOpacity>
       </View>
@@ -262,7 +263,7 @@ export default function GroupJoinScreen() {
       {/* Background glow */}
       <Animated.View style={[styles.glowBgAnimated, { opacity: glowOpacity }]} />
 
-      <TouchableOpacity style={styles.topBack} onPress={() => router.back()}>
+      <TouchableOpacity style={styles.topBack} onPress={() => safeBack(router)}>
         <Ionicons name="chevron-back" size={28} color="#FFF" />
       </TouchableOpacity>
 

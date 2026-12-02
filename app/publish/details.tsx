@@ -1,3 +1,5 @@
+import { useTheme } from "@/contexts/ThemeContext";
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
@@ -83,7 +85,7 @@ export default function PublishDetails() {
   const params  = useLocalSearchParams();
 
   // ── THEME ────────────────────────────────────────────────────────
-  const [isDark, setIsDark] = useState(true);
+  const { isDark, toggleNightMode } = useTheme();
   const T = isDark ? DARK_THEME : LIGHT_THEME;
   const s = makeStyles(T);
 
@@ -265,11 +267,11 @@ export default function PublishDetails() {
 
       {/* HEADER */}
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={s.backBtn} onPress={() => safeBack(router)}>
           <Ionicons name="chevron-back" size={22} color={T.accent} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>BOOK DETAILS</Text>
-        <TouchableOpacity style={s.themeBtn} onPress={() => setIsDark(!isDark)}>
+        <TouchableOpacity style={s.themeBtn} onPress={() => toggleNightMode()}>
           <Ionicons
             name={isDark ? "sunny-outline" : "moon-outline"}
             size={18}

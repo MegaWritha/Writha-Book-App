@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
@@ -9,6 +10,7 @@ import { auth, db } from "@/lib/firebase";
 import { doc, onSnapshot, updateDoc, deleteDoc } from "firebase/firestore";
 import { signOut, deleteUser } from "firebase/auth";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useTheme } from "@/contexts/ThemeContext";
 
 type SectionItem = {
   icon: string;
@@ -27,10 +29,10 @@ type Section = {
 export default function SettingsScreen() {
   const router = useRouter();
   const user = auth.currentUser;
+  const { isDark, colors, setNightMode } = useTheme();
 
   const [profile,        setProfile]        = useState<any>(null);
   const [loading,        setLoading]        = useState(true);
-  const [darkMode,       setDarkMode]       = useState(true);
   const [notifications,  setNotifications]  = useState(true);
   const [emailNotifs,    setEmailNotifs]    = useState(false);
   const [privateAccount, setPrivateAccount] = useState(false);
@@ -42,7 +44,6 @@ export default function SettingsScreen() {
       if (snap.exists()) {
         const data = snap.data();
         setProfile(data);
-        setDarkMode(data.darkMode ?? true);
         setNotifications(data.notifications ?? true);
         setEmailNotifs(data.emailNotifs ?? false);
         setPrivateAccount(data.privateAccount ?? false);
@@ -154,8 +155,8 @@ export default function SettingsScreen() {
       title: "APPEARANCE",
       items: [
         {
-          icon: "moon-outline", label: "Dark Mode", type: "toggle", value: darkMode,
-          onToggle: (val) => { setDarkMode(val); updateSetting("darkMode", val); },
+          icon: "moon-outline", label: "Dark Mode", type: "toggle", value: isDark,
+          onToggle: (val) => { setNightMode(val); updateSetting("darkMode", val); },
         },
       ],
     },
@@ -198,36 +199,36 @@ export default function SettingsScreen() {
 
   if (loading) return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#FFD700" />
+      <View style={[styles.loader, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     </GestureHandlerRootView>
   );
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" />
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color="#FFD700" />
+        <View style={[styles.header, { backgroundColor: colors.background }]}>
+          <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
+            <Ionicons name="chevron-back" size={24} color={colors.primary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Settings</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Settings</Text>
           <View style={{ width: 40 }} />
         </View>
 
-        <View style={styles.profilePreview}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarLetter}>
+        <View style={[styles.profilePreview, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.avatarCircle, { backgroundColor: colors.surfaceSecondary, borderColor: colors.primary }]}>
+            <Text style={[styles.avatarLetter, { color: colors.primary }]}>
               {profile?.firstName?.[0]?.toUpperCase() || "U"}
             </Text>
           </View>
           <View>
-            <Text style={styles.profileName}>
+            <Text style={[styles.profileName, { color: colors.text }]}>
               {profile?.firstName} {profile?.lastName}
             </Text>
-            <Text style={styles.profileUsername}>
+            <Text style={[styles.profileUsername, { color: colors.primary }]}>
               @{profile?.username || "thinker"}
             </Text>
           </View>
@@ -239,38 +240,38 @@ export default function SettingsScreen() {
         >
           {sections.map((section) => (
             <View key={section.title} style={styles.section}>
-              <Text style={styles.sectionTitle}>{section.title}</Text>
-              <View style={styles.sectionCard}>
+              <Text style={[styles.sectionTitle, { color: colors.primary }]}>{section.title}</Text>
+              <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 {section.items.map((item, index) => (
                   <TouchableOpacity
                     key={item.label}
                     style={[
                       styles.row,
-                      index < section.items.length - 1 && styles.rowBorder,
+                      index < section.items.length - 1 && [styles.rowBorder, { borderBottomColor: colors.border }],
                     ]}
                     onPress={item.type !== "toggle" ? item.onPress : undefined}
                     activeOpacity={item.type === "toggle" ? 1 : 0.7}
                   >
                     <View style={styles.rowLeft}>
-                      <View style={styles.iconWrap}>
+                      <View style={[styles.iconWrap, { backgroundColor: colors.surfaceSecondary }]}>
                         <Ionicons
                           name={item.icon as any}
                           size={18}
-                          color="#FFD700"
+                          color={colors.primary}
                         />
                       </View>
-                      <Text style={styles.rowLabel}>{item.label}</Text>
+                      <Text style={[styles.rowLabel, { color: colors.text }]}>{item.label}</Text>
                     </View>
                     {item.type === "toggle" && (
                       <Switch
                         value={item.value}
                         onValueChange={item.onToggle}
-                        trackColor={{ false: "#1E1135", true: "#4C1D95" }}
-                        thumbColor={item.value ? "#FFD700" : "#666"}
+                        trackColor={{ false: colors.border, true: colors.primaryLight }}
+                        thumbColor={item.value ? colors.primary : colors.textMuted}
                       />
                     )}
                     {item.type === "arrow" && (
-                      <Ionicons name="chevron-forward" size={18} color="#4C1D95" />
+                      <Ionicons name="chevron-forward" size={18} color={colors.primary} />
                     )}
                   </TouchableOpacity>
                 ))}
@@ -281,7 +282,7 @@ export default function SettingsScreen() {
           {/* Danger zone rendered directly */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>DANGER ZONE</Text>
-            <View style={styles.sectionCard}>
+            <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <TouchableOpacity
                 style={[styles.row, styles.rowBorder]}
                 onPress={handleLogout}
@@ -312,7 +313,7 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          <Text style={styles.version}>MegaWritha Limited • Writha v1.0.0</Text>
+          <Text style={[styles.version, { color: colors.textMuted }]}>MegaWritha Limited • Writha v1.0.0</Text>
           <View style={{ height: 100 }} />
         </ScrollView>
       </View>
@@ -321,25 +322,25 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container:       { flex: 1, backgroundColor: "#0F071A" },
-  loader:          { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#0F071A" },
+  container:       { flex: 1, backgroundColor: "#FDF8F3" },
+  loader:          { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#FDF8F3" },
   header:          { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
   backBtn:         { width: 40, height: 40, borderRadius: 20, backgroundColor: "#1E1135", justifyContent: "center", alignItems: "center" },
   headerTitle:     { fontSize: 20, fontWeight: "800", color: "#FFF" },
-  profilePreview:  { flexDirection: "row", alignItems: "center", marginHorizontal: 20, marginBottom: 20, backgroundColor: "#1E1135", padding: 16, borderRadius: 16, gap: 14, borderWidth: 1, borderColor: "#4C1D95" },
+  profilePreview:  { flexDirection: "row", alignItems: "center", marginHorizontal: 20, marginBottom: 20, backgroundColor: "#FFFFFF", padding: 16, borderRadius: 16, gap: 14, borderWidth: 1, borderColor: "#E8E0D8" },
   avatarCircle:    { width: 50, height: 50, borderRadius: 25, backgroundColor: "#4C1D95", justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: "#FFD700" },
   avatarLetter:    { fontSize: 22, fontWeight: "900", color: "#FFD700" },
   profileName:     { fontSize: 16, fontWeight: "800", color: "#FFF" },
   profileUsername: { color: "#A78BFA", marginTop: 2, fontSize: 13 },
   section:         { marginHorizontal: 20, marginBottom: 24 },
   sectionTitle:    { fontSize: 11, fontWeight: "800", color: "#4C1D95", letterSpacing: 1.5, marginBottom: 8, marginLeft: 4 },
-  sectionCard:     { backgroundColor: "#1E1135", borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#2D1B4E" },
+  sectionCard:     { backgroundColor: "#FFFFFF", borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#E8E0D8" },
   row:             { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 16 },
   rowBorder:       { borderBottomWidth: 1, borderBottomColor: "#2D1B4E" },
   rowLeft:         { flexDirection: "row", alignItems: "center", gap: 12 },
-  iconWrap:        { width: 34, height: 34, borderRadius: 10, backgroundColor: "#2D1B4E", justifyContent: "center", alignItems: "center" },
+  iconWrap:        { width: 34, height: 34, borderRadius: 10, backgroundColor: "#F5EDE6", justifyContent: "center", alignItems: "center" },
   iconDanger:      { width: 34, height: 34, borderRadius: 10, backgroundColor: "#2D0A0A", justifyContent: "center", alignItems: "center" },
-  rowLabel:        { fontSize: 15, color: "#FFF", fontWeight: "600" },
+  rowLabel:        { fontSize: 15, color: "#1A1A1A", fontWeight: "600" },
   dangerLabel:     { fontSize: 15, color: "#FF4444", fontWeight: "600" },
   version:         { textAlign: "center", color: "#2D1B4E", fontSize: 12, marginBottom: 10, fontWeight: "600" },
 });

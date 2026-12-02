@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useMemo, useRef } from "react";
 import {
   View,
@@ -32,7 +33,13 @@ import {
   getDoc,
 } from "firebase/firestore";
 import { Ionicons } from "@expo/vector-icons";
-import { Audio } from "expo-av";
+import {
+  AudioModule,
+  RecordingPresets,
+  setAudioModeAsync,
+  useAudioPlayer,
+  useAudioRecorder,
+} from "expo-audio";
 
 interface Message {
   id: string;
@@ -81,11 +88,13 @@ const formatLastSeen = (timestamp: any) => {
 };
 
 export default function ChatScreen() {
-  const { id } = useLocalSearchParams();
+  const { id } = useLocalSearchParams<{ id: string | string[] }>();
   const router = useRouter();
   const currentUser = auth.currentUser?.uid;
-  const otherId = id as string;
-  const chatId = currentUser! < otherId ? `${currentUser}_${otherId}` : `${otherId}_${currentUser}`;
+  const otherId = Array.isArray(id) ? id[0] : id;
+  const chatId = currentUser && otherId
+    ? currentUser < otherId ? `${currentUser}_${otherId}` : `${otherId}_${currentUser}`
+    : "";
 
   // Core state
   const [messages, setMessages] = useState<Message[]>([]);
@@ -110,7 +119,8 @@ export default function ChatScreen() {
   // Voice recording state
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
-  const recordingRef = useRef<Audio.Recording | null>(null);
+  const recordingRef = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const voicePlayer = useAudioPlayer(null);
   const recordingTimer = useRef<any>(null);
   const recordPulse = useRef(new Animated.Value(1)).current;
 
@@ -132,7 +142,11 @@ export default function ChatScreen() {
   };
 
   useEffect(() => {
-    if (!currentUser || !otherId) return;
+    if (!currentUser || !otherId) {
+      setError("This chat link is missing a user ID. Return to Friends and open the chat again.");
+      setLoading(false);
+      return;
+    }
     let unsubMsgs: any, unsubChat: any, unsubUser: any;
 
     const init = async () => {
@@ -258,12 +272,12 @@ export default function ChatScreen() {
   // ── VOICE RECORDING ───────────────────────────────────────────────────────
   const startRecording = async () => {
     try {
-      const { granted } = await Audio.requestPermissionsAsync();
+      const { granted } = await AudioModule.requestRecordingPermissionsAsync();
       if (!granted) return Alert.alert("Permission needed", "Allow microphone access to send voice notes.");
 
-      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
-      const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
-      recordingRef.current = recording;
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recordingRef.prepareToRecordAsync();
+      recordingRef.record();
       setIsRecording(true);
       setRecordingDuration(0);
 
@@ -288,10 +302,8 @@ export default function ChatScreen() {
       recordPulse.setValue(1);
       setIsRecording(false);
 
-      if (!recordingRef.current) return;
-      await recordingRef.current.stopAndUnloadAsync();
-      const uri = recordingRef.current.getURI();
-      recordingRef.current = null;
+      await recordingRef.stop();
+      const uri = recordingRef.uri;
 
       if (!uri) return;
       const duration = recordingDuration;
@@ -326,18 +338,16 @@ export default function ChatScreen() {
     recordPulse.stopAnimation();
     recordPulse.setValue(1);
     setIsRecording(false);
-    if (recordingRef.current) {
-      await recordingRef.current.stopAndUnloadAsync();
-      recordingRef.current = null;
-    }
+    try { await recordingRef.stop(); } catch {}
     setRecordingDuration(0);
   };
 
   // ── VOICE PLAYBACK ────────────────────────────────────────────────────────
   const playVoiceNote = async (uri: string) => {
     try {
-      const { sound } = await Audio.Sound.createAsync({ uri });
-      await sound.playAsync();
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      voicePlayer.replace(uri);
+      voicePlayer.play();
     } catch (e) {
       Alert.alert("Playback Error", "Could not play voice note.");
     }
@@ -410,7 +420,7 @@ export default function ChatScreen() {
     <View style={styles.centered}>
       <Ionicons name="warning-outline" size={48} color={THEME.accent} />
       <Text style={{ color: THEME.text, marginTop: 10 }}>{error}</Text>
-      <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20 }}>
+      <TouchableOpacity onPress={() => safeBack(router, "/(tabs)/friends")} style={{ marginTop: 20 }}>
         <Text style={{ color: THEME.accent }}>← Go Back</Text>
       </TouchableOpacity>
     </View>
@@ -431,18 +441,20 @@ export default function ChatScreen() {
       <View style={styles.header}>
         {!isSearchVisible ? (
           <>
-            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <TouchableOpacity onPress={() => safeBack(router, "/(tabs)/friends")} style={styles.backBtn}>
               <Ionicons name="chevron-back" size={24} color={THEME.text} />
             </TouchableOpacity>
 
             <View style={styles.avatarCircle}>
               <Text style={styles.avatarText}>
-                {(otherUser?.displayName || "?")[0].toUpperCase()}
+                {(otherUser?.username || otherUser?.displayName || "U")[0].toUpperCase()}
               </Text>
             </View>
 
             <TouchableOpacity onPress={openSettings} style={styles.headerInfo}>
-              <Text style={styles.headerName}>{otherUser?.displayName || "Chat"}</Text>
+              <Text style={styles.headerName}>
+                {otherUser?.username ? `@${otherUser.username}` : otherUser?.displayName || "User"}
+              </Text>
               <View style={styles.statusRow}>
                 {otherUser?.isOnline && <View style={styles.onlineDot} />}
                 <Text style={styles.statusText}>
@@ -637,7 +649,7 @@ export default function ChatScreen() {
               renderItem={({ item }) => (
                 <View style={styles.starredItem}>
                   <Text style={styles.starredSender}>
-                    {item.senderId === currentUser ? "You" : otherUser?.displayName || "Them"}
+                    {item.senderId === currentUser ? "You" : otherUser?.username ? `@${otherUser.username}` : otherUser?.displayName || "User"}
                   </Text>
                   <Text style={styles.starredText}>{item.text}</Text>
                   <Text style={styles.starredTime}>{formatTime(item.createdAt)}</Text>

@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
 import { Feather, Ionicons } from "@expo/vector-icons";
@@ -17,7 +18,7 @@ export default function AuthorHub() {
         <View style={styles.s}><Text style={styles.n}>0</Text><Text style={styles.l}>Readers</Text></View>
         <View style={styles.s}><Text style={styles.n}>$0</Text><Text style={styles.l}>Earnings</Text></View>
       </View>
-      <TouchableOpacity style={styles.btn} onPress={() => router.back()}><Text style={styles.btnT}>Go Back</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.btn} onPress={() => safeBack(router)}><Text style={styles.btnT}>Go Back</Text></TouchableOpacity>
     </ScrollView>
   );
 }

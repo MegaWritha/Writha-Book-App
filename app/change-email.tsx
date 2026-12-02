@@ -1,3 +1,4 @@
+import { safeBack } from "@/lib/navigation";
 import React, { useState } from "react";
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
@@ -66,7 +67,7 @@ export default function ChangeEmailScreen() {
       <View style={styles.container}>
         <StatusBar barStyle="light-content" />
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={24} color={T.accent} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Change Email</Text>
@@ -84,7 +85,7 @@ export default function ChangeEmailScreen() {
           </Text>
           <TouchableOpacity
             style={styles.doneBtn}
-            onPress={() => router.back()}
+            onPress={() => safeBack(router)}
           >
             <Text style={styles.doneBtnTxt}>BACK TO SETTINGS</Text>
           </TouchableOpacity>
@@ -98,7 +99,7 @@ export default function ChangeEmailScreen() {
       <StatusBar barStyle="light-content" />
 
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => safeBack(router)} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={T.accent} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Change Email</Text>

@@ -162,7 +162,7 @@ export const friendsService = {
         );
         snaps.forEach((snap, idx) => {
           if (snap.exists()) {
-            const data = snap.data() as UserProfile;
+            const data = { id: snap.id, ...snap.data() } as UserProfile;
             cache.set(toFetch[idx], data);
           }
         });
@@ -172,8 +172,12 @@ export const friendsService = {
     }
 
     return mutualIds
-      .map((id) => cache.get(id))
-      .filter((user): user is UserProfile => !!user);
+      .map((id) => {
+        const user = cache.get(id);
+        // Older cache entries may not carry their Firestore document ID.
+        return user ? ({ ...user, id } as UserProfile) : null;
+      })
+      .filter((user): user is UserProfile => user !== null);
   },
 
   async searchUsers(
@@ -186,18 +190,35 @@ export const friendsService = {
     const q = searchQuery.toLowerCase();
 
     try {
-      const q2 = firestoreQuery(
-        collection(db, "users"),
-        where("displayNameLower", ">=", q),
-        where("displayNameLower", "<", q + "\uf8ff"),
-        limit(limit_)
-      );
+      const [nameSnap, usernameSnap, legacyUsernameSnap] = await Promise.all([
+        getDocs(firestoreQuery(
+          collection(db, "users"),
+          where("displayNameLower", ">=", q),
+          where("displayNameLower", "<", q + "\uf8ff"),
+          limit(limit_)
+        )),
+        getDocs(firestoreQuery(
+          collection(db, "users"),
+          where("usernameLower", ">=", q),
+          where("usernameLower", "<", q + "\uf8ff"),
+          limit(limit_)
+        )),
+        // Older accounts may not have usernameLower yet; sign-up stored lowercase usernames.
+        getDocs(firestoreQuery(
+          collection(db, "users"),
+          where("username", ">=", q),
+          where("username", "<", q + "\uf8ff"),
+          limit(limit_)
+        )),
+      ]);
 
-      const snap = await getDocs(q2);
-
-      return snap.docs
-        .map((d) => ({ id: d.id, ...d.data() } as UserProfile))
-        .filter((u) => u.id !== userId);
+      const results = new Map<string, UserProfile>();
+      for (const userDoc of [...nameSnap.docs, ...usernameSnap.docs, ...legacyUsernameSnap.docs]) {
+        if (userDoc.id !== userId) {
+          results.set(userDoc.id, { id: userDoc.id, ...userDoc.data() } as UserProfile);
+        }
+      }
+      return [...results.values()].slice(0, limit_);
     } catch (error) {
       console.error("Search error:", error);
       return [];
