@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Alert, AppState, AppStateStatus } from "react-native";
 import * as FileSystem from "expo-file-system";
-import { useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { db, auth } from "@/lib/firebase";
 import {
   doc, onSnapshot, updateDoc,
@@ -13,7 +12,7 @@ import {
   buildPages, extractContent, buildChapterMap,
   ChapterEntry,
 } from "../parser";
-import { Paragraph, estimateReadingTime } from "../types";
+import { Paragraph, estimateReadingTime, offlineBookKey } from "../types";
 
 export interface BookData {
   id:            string;
@@ -45,7 +44,6 @@ export function useReaderBook(
   fontSize:      number = 18,
   margins:       number = 26,
 ): UseReaderBookReturn {
-  const router = useRouter();
   const user   = auth.currentUser;
 
   const [book,       setBook]       = useState<BookData | null>(null);
@@ -113,24 +111,22 @@ export function useReaderBook(
         try {
           const base = (FileSystem as any).documentDirectory
             || (FileSystem as any).cacheDirectory;
-          const uri  = `${base}manuscripts/${bookId}.json`;
-          const info = await FileSystem.getInfoAsync(uri);
-
-          if (!info.exists) {
-            Alert.alert(
-              "Not Downloaded",
-              "This book isn't saved offline. Please download it first.",
-              [{ text: "Go Back", onPress: () => router.back() }]
-            );
+          let raw: string | null = null;
+          if (base) {
+            const uri = `${base}manuscripts/${bookId}.json`;
+            const info = await FileSystem.getInfoAsync(uri).catch(() => ({ exists: false } as any));
+            if (info.exists) raw = await FileSystem.readAsStringAsync(uri);
+          }
+          raw ||= await AsyncStorage.getItem(offlineBookKey(bookId));
+          if (!raw) {
+            setError("This book is not saved on this device for offline reading.");
+            setLoading(false);
             return;
           }
-
-          const raw  = await FileSystem.readAsStringAsync(uri);
           processBookData({ ...JSON.parse(raw), id: bookId });
         } catch (e) {
-          Alert.alert("Archive Error", "Could not load offline manuscript.", [
-            { text: "Go Back", onPress: () => router.back() },
-          ]);
+          setError("Could not load the saved offline manuscript.");
+          setLoading(false);
         }
       })();
     } else {

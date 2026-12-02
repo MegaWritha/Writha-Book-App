@@ -5,8 +5,11 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FileSystem from 'expo-file-system';
 import { db } from "@/lib/firebase";
 import { doc, onSnapshot, collection, query, where } from "firebase/firestore";
+import { offlineBookKey } from './types';
 
 const { width } = Dimensions.get('window');
 
@@ -22,6 +25,25 @@ export default function BookIndex() {
   const [stats, setStats] = useState({ weaves: 0 });
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [offlineSaved, setOfflineSaved] = useState(false);
+
+  useEffect(() => {
+    if (!bookId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const cached = await AsyncStorage.getItem(offlineBookKey(bookId));
+        const base = (FileSystem as any).documentDirectory || (FileSystem as any).cacheDirectory;
+        let exists = false;
+        if (base) {
+          const info = await FileSystem.getInfoAsync(`${base}manuscripts/${bookId}.json`).catch(() => ({ exists: false } as any));
+          exists = info.exists;
+        }
+        if (!cancelled) setOfflineSaved(!!cached || exists);
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [bookId]);
 
   useEffect(() => {
     if (!bookId) return;
@@ -63,12 +85,31 @@ export default function BookIndex() {
   };
 
   const handleDownload = async () => {
+    if (!book) return;
     setDownloading(true);
-    // Simulate background download
-    setTimeout(() => {
+    try {
+      const serialized = JSON.stringify(book);
+      const base = (FileSystem as any).documentDirectory || (FileSystem as any).cacheDirectory;
+      if (base) {
+        const folder = `${base}manuscripts/`;
+        await FileSystem.makeDirectoryAsync(folder, { intermediates: true }).catch(() => {});
+        await FileSystem.writeAsStringAsync(`${folder}${bookId}.json`, serialized);
+      } else {
+        await AsyncStorage.setItem(offlineBookKey(bookId), serialized);
+      }
+      setOfflineSaved(true);
+      Alert.alert("Saved for offline reading", "This book is now available in your offline copy.");
+    } catch {
+      try {
+        await AsyncStorage.setItem(offlineBookKey(bookId), JSON.stringify(book));
+        setOfflineSaved(true);
+        Alert.alert("Saved for offline reading", "This book is now available in your offline copy.");
+      } catch {
+        Alert.alert("Could not save", "Please try again when you have a stronger connection or more space on your device.");
+      }
+    } finally {
       setDownloading(false);
-      Alert.alert("Success", "Manuscript archived for offline reading.");
-    }, 2000);
+    }
   };
 
   if (loading) return (
@@ -151,6 +192,14 @@ export default function BookIndex() {
         >
           <Text style={styles.readTxt}>START READING</Text>
         </TouchableOpacity>
+        {offlineSaved && (
+          <TouchableOpacity
+            style={[styles.readBtn, styles.offlineReadBtn]}
+            onPress={() => router.push({ pathname: "/book/[id]/read", params: { id: bookId, mode: "offline" } })}
+          >
+            <Text style={styles.readTxt}>READ OFFLINE COPY</Text>
+          </TouchableOpacity>
+        )}
 
         {/* SECONDARY NAVIGATION */}
         <View style={styles.secondaryActions}>
@@ -195,6 +244,7 @@ const styles = StyleSheet.create({
   statLab: { color: '#6D28D9', fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', marginTop: 4 },
   desc: { color: '#A78BFA', textAlign: 'center', lineHeight: 24, marginBottom: 35, fontSize: 15 },
   readBtn: { backgroundColor: '#FFD700', padding: 22, borderRadius: 18, alignItems: 'center' },
+  offlineReadBtn: { marginTop: 12, backgroundColor: '#2A1B42', borderWidth: 1, borderColor: '#FFD700' },
   readTxt: { fontWeight: '900', letterSpacing: 2, color: '#000', fontSize: 16 },
   secondaryActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 },
   actionItem: { flex: 0.48, backgroundColor: '#1E1135', padding: 15, borderRadius: 15, alignItems: 'center', borderWidth: 1, borderColor: '#4C1D95' },

@@ -6,6 +6,7 @@ export const positionKey   = (id: string) => `writha_pos_v2_${id}`;
 export const bookmarkKey   = (id: string) => `writha_bm_v2_${id}`;
 export const highlightKey  = (id: string) => `writha_hl_v2_${id}`;
 export const noteKey       = (id: string) => `writha_note_v2_${id}`;
+export const offlineBookKey = (id: string) => `writha_offline_book_v1_${id}`;
 
 // ── THEME ────────────────────────────────────────────────────────────────
 export interface ReaderTheme {

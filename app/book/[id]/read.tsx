@@ -10,7 +10,7 @@ import {
   FontAwesome5, Feather,
 } from "@expo/vector-icons";
 
-import { THEMES, Paragraph, formatReadingTime, estimateReadingTime } from "./types";
+import { THEMES, Paragraph, formatReadingTime } from "./types";
 import { useReaderSettings }  from "./hooks/useReaderSettings";
 import { useReaderBook }      from "./hooks/useReaderBook";
 import { useReaderProgress }  from "./hooks/useReaderProgress";
@@ -28,6 +28,8 @@ export default function ReaderScreen() {
   const router        = useRouter();
   const flatListRef   = useRef<FlatList>(null);
   const scrollRef     = useRef<ScrollView>(null);
+  const scrollPageOffsets = useRef<Record<number, number>>({});
+  const previousReadingMode = useRef<"scroll" | "swipe">("scroll");
 
   const bookId        = useMemo(() => (Array.isArray(id) ? id[0] : id) as string, [id]);
   const isOfflineMode = mode === "offline";
@@ -39,6 +41,7 @@ export default function ReaderScreen() {
     useReaderBook(bookId, isOfflineMode, settings.fontSize, settings.margins);
 
   const prog  = useReaderProgress(bookId, pages.length);
+  const jumpToPage = prog.jumpToPage;
   const speech = useReaderSpeech(pages, prog.currentPage);
   const bm    = useBookmarks(bookId, prog.currentPage, pages);
 
@@ -59,6 +62,10 @@ export default function ReaderScreen() {
   const hasRecordedView = useRef(false);
 
   const T = settings.theme;
+  const pageStartIndices = useMemo(
+    () => new Set(pages.map((page) => page[0]?.index).filter((index): index is number => index != null)),
+    [pages],
+  );
 
   // ── RECORD VIEW ONCE LOADED ───────────────────────────────────────
   useEffect(() => {
@@ -78,16 +85,24 @@ export default function ReaderScreen() {
     }
   }, [prog.savedPage]);
 
-  // ── RESTORE SAVED POSITION IN SWIPE MODE ─────────────────────────
+  // ── KEEP THE SAME READING POSITION WHEN CHANGING MODES ────────────
   useEffect(() => {
-    if (prog.savedPage === null || pages.length === 0 || readingMode !== "swipe") return;
-    setTimeout(() => {
-      flatListRef.current?.scrollToIndex({
-        index:    Math.min(prog.savedPage!, pages.length - 1),
-        animated: false,
-      });
-    }, 300);
-  }, [prog.savedPage, pages.length, readingMode]);
+    const previous = previousReadingMode.current;
+    previousReadingMode.current = readingMode;
+    if (previous === readingMode || pages.length === 0) return;
+    const page = Math.max(0, Math.min(prog.currentPage, pages.length - 1));
+    const timer = setTimeout(() => {
+      if (readingMode === "swipe") {
+        flatListRef.current?.scrollToIndex({ index: page, animated: false });
+      } else {
+        const anchor = pages[page]?.[0]?.index;
+        const y = anchor == null ? undefined : scrollPageOffsets.current[anchor];
+        if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 110), animated: false });
+      }
+      jumpToPage(page);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [readingMode, pages, prog.currentPage, jumpToPage]);
 
   // ── TOGGLE CONTROLS ───────────────────────────────────────────────
   const toggleControls = useCallback(() => {
@@ -103,27 +118,24 @@ export default function ReaderScreen() {
   }, [fadeAnim]);
 
   // ── NAVIGATE TO BOOKMARK ──────────────────────────────────────────
-  const navigateToBookmark = useCallback((page: number) => {
+  const navigateToPage = useCallback((page: number) => {
+    if (!pages.length) return;
+    const target = Math.max(0, Math.min(page, pages.length - 1));
     if (readingMode === "swipe") {
-      flatListRef.current?.scrollToIndex({
-        index:    Math.min(page, pages.length - 1),
-        animated: true,
-      });
-      prog.handlePageChange(page);
+      flatListRef.current?.scrollToIndex({ index: target, animated: true });
+    } else {
+      const anchor = pages[target]?.[0]?.index;
+      const y = anchor == null ? undefined : scrollPageOffsets.current[anchor];
+      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 110), animated: true });
     }
-  }, [readingMode, pages.length, prog]);
+    jumpToPage(target);
+  }, [readingMode, pages, jumpToPage]);
 
   // ── NAVIGATE TO CHAPTER ───────────────────────────────────────────
   const navigateToChapter = useCallback((pageIndex: number) => {
-    if (readingMode === "swipe") {
-      flatListRef.current?.scrollToIndex({
-        index:    Math.min(pageIndex, pages.length - 1),
-        animated: true,
-      });
-      prog.handlePageChange(pageIndex);
-    }
+    navigateToPage(pageIndex);
     setShowChapters(false);
-  }, [readingMode, pages.length, prog]);
+  }, [navigateToPage]);
 
   // ── RENDER PARAGRAPH ──────────────────────────────────────────────
   const renderParagraph = useCallback((p: Paragraph, key: string, pageIndex?: number) => {
@@ -320,7 +332,7 @@ export default function ReaderScreen() {
           <TouchableOpacity
             style={[s.resumeBtn, { backgroundColor: T.accent }]}
             onPress={() => {
-              navigateToBookmark(prog.savedPage!);
+              navigateToPage(prog.savedPage!);
               setShowResumeBar(false);
             }}
           >
@@ -394,7 +406,18 @@ export default function ReaderScreen() {
           </View>
 
           {/* Paragraphs */}
-          {paragraphs.map((p, i) => renderParagraph(p, `line-${i}`))}
+          {paragraphs.map((p, i) => {
+            return (
+              <View
+                key={`scroll-line-${i}`}
+                onLayout={pageStartIndices.has(p.index) ? (event) => {
+                  scrollPageOffsets.current[p.index] = event.nativeEvent.layout.y;
+                } : undefined}
+              >
+                {renderParagraph(p, `line-${i}`)}
+              </View>
+            );
+          })}
         </ScrollView>
 
       ) : (
@@ -738,7 +761,7 @@ export default function ReaderScreen() {
         bookmarks={bm.bookmarks}
         currentPage={prog.currentPage}
         totalPages={pages.length}
-        onNavigate={navigateToBookmark}
+        onNavigate={navigateToPage}
         onDelete={bm.deleteBookmark}
         onClearAll={bm.clearAllBookmarks}
         onColorChange={bm.updateBookmarkColor}
