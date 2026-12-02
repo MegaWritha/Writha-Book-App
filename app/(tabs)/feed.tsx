@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback, memo } from "react";
+import React, { useEffect, useState, useRef, useCallback, useMemo, memo } from "react";
 import {
   View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity,
   Image, StatusBar, RefreshControl, Alert, Share, Animated,
@@ -15,26 +15,23 @@ import {
   deleteDoc, addDoc, serverTimestamp, where, increment,
 } from "firebase/firestore";
 import CommentsModal from "@/components/CommentsModal";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width } = Dimensions.get("window");
 const PAGE_SIZE = 15;
 
-const THEME = {
-  bg:          "#F8FAFC",
-  ui:          "#FFFFFF",
-  ui2:         "#F1F5F9",
-  ui3:         "#E2E8F0",
-  accent:      "#4F46E5",
-  accentDim:   "rgba(79,70,229,0.08)",
-  purple:      "#4F46E5",
-  purpleLight: "#4F46E5",
-  purpleDim:   "rgba(79,70,229,0.15)",
-  text:        "#1A1A1A",
-  textMuted:   "#6B6B6B",
-  green:       "#22C55E",
-  red:         "#EF4444",
-  blue:        "#38BDF8",
-  border:      "#E2E8F0",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D", ui3: "#3B2560",
+  accent: "#FFD700", accentDim: "rgba(255,215,0,0.10)",
+  purple: "#6D28D9", purpleLight: "#A78BFA", purpleDim: "rgba(167,139,250,0.16)",
+  text: "#EDE8F5", textMuted: "#A99BBE", green: "#22C55E",
+  red: "#EF4444", blue: "#38BDF8", border: "#4C1D95",
+} : {
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9", ui3: "#E2E8F0",
+  accent: "#2563EB", accentDim: "rgba(37,99,235,0.10)",
+  purple: "#4F46E5", purpleLight: "#4F46E5", purpleDim: "rgba(79,70,229,0.12)",
+  text: "#0F172A", textMuted: "#64748B", green: "#16A34A",
+  red: "#DC2626", blue: "#0284C7", border: "#E2E8F0",
 };
 
 const showAlert = (
@@ -56,7 +53,7 @@ const showAlert = (
   }
 };
 
-const TYPE_CONFIG: Record<string, { label: string; color: string; icon: string; bg: string }> = {
+const getTypeConfig = (THEME: ReturnType<typeof getTheme>): Record<string, { label: string; color: string; icon: string; bg: string }> => ({
   discussion:  { label: "DISCUSSION",   color: THEME.purpleLight, icon: "chatbubbles",  bg: THEME.purpleDim          },
   article:     { label: "ARTICLE",      color: THEME.blue,        icon: "newspaper",    bg: "rgba(56,189,248,0.1)"   },
   book:        { label: "NEW BOOK",     color: THEME.accent,      icon: "book",         bg: THEME.accentDim          },
@@ -65,7 +62,7 @@ const TYPE_CONFIG: Record<string, { label: string; color: string; icon: string; 
   admin:       { label: "ANNOUNCEMENT", color: THEME.purple,      icon: "megaphone",    bg: THEME.purpleDim          },
   ad:          { label: "SPONSORED",    color: THEME.textMuted,   icon: "star-outline", bg: "rgba(15,23,42,0.03)" },
   weave:       { label: "WEAVE",        color: "#F59E0B",         icon: "feather",      bg: "rgba(245,158,11,0.1)"   },
-};
+});
 
 const WEAVE_TYPE_COLOR: Record<string, string> = {
   Analysis:   "#38BDF8",
@@ -108,10 +105,13 @@ const formatTime = (ts: any): string => {
 };
 
 // ── STORY RING ────────────────────────────────────────────────────────────
-const StoryRing = memo(({ user, onPress }: { user: any; onPress: () => void }) => (
-  <TouchableOpacity style={styles.storyItem} onPress={onPress} activeOpacity={0.8}>
+const StoryRing = memo(({ user, onPress }: { user: any; onPress: () => void }) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  return <TouchableOpacity style={styles.storyItem} onPress={onPress} activeOpacity={0.8}>
     <LinearGradient
-      colors={["#4F46E5", "#4F46E5", "#4F46E5"]}
+      colors={isDark ? ["#FFD700", "#A78BFA", "#6D28D9"] : ["#2563EB", "#4F46E5", "#93C5FD"]}
       style={styles.storyRing}
       start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }}
     >
@@ -128,12 +128,15 @@ const StoryRing = memo(({ user, onPress }: { user: any; onPress: () => void }) =
     <Text style={styles.storyName} numberOfLines={1}>
       {user.displayName?.split(" ")[0] || "Scholar"}
     </Text>
-  </TouchableOpacity>
-));
+  </TouchableOpacity>;
+});
 
 // ── AD CARD ───────────────────────────────────────────────────────────────
 // FIX 7: Added onPress to CTA button
 const AdCard = memo(({ item }: { item: any }) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   
   return (
@@ -165,6 +168,8 @@ const AdCard = memo(({ item }: { item: any }) => {
 const ReactionStrip = memo(({ postId, uid, reactions }: {
   postId: string; uid: string; reactions: Record<string, string[]>;
 }) => {
+  const { isDark } = useTheme();
+  const styles = useMemo(() => createStyles(getTheme(isDark)), [isDark]);
   const [visible,  setVisible]  = useState(false);
   const scaleAnim = useRef(new Animated.Value(0)).current;
 
@@ -235,6 +240,9 @@ const ReactionStrip = memo(({ postId, uid, reactions }: {
 const NotificationsModal = memo(({ visible, onClose, uid }: {
   visible: boolean; onClose: () => void; uid: string;
 }) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
@@ -336,9 +344,13 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
 
 // ── POST CARD ─────────────────────────────────────────────────────────────
 const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePress }: any) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const liked = item.likedBy?.includes(uid);
   const isOwner = uid === item.userId || uid === item.authorId;
+  const TYPE_CONFIG = getTypeConfig(THEME);
   const typeConfig = TYPE_CONFIG[item.type] || TYPE_CONFIG.discussion;
   
   // FIX 1: State for showing comments section
@@ -762,6 +774,9 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
 
 // ── MAIN SCREEN ───────────────────────────────────────────────────────────
 export default function GlobalFeedTab() {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const uid = auth.currentUser?.uid;
 
@@ -934,7 +949,7 @@ export default function GlobalFeedTab() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* Header */}
       <Animated.View style={[styles.header, { opacity: headerOpacity }]}>
@@ -1090,7 +1105,7 @@ export default function GlobalFeedTab() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: THEME.bg },
   

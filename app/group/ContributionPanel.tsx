@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TextInput,
   TouchableOpacity, Animated, Dimensions, Alert, ActivityIndicator,
@@ -6,13 +6,18 @@ import {
 import { doc, updateDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { db, auth } from "../../lib/firebase";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width, height } = Dimensions.get("window");
 
-const THEME = {
-  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#4F46E5",
-  purple: "#8E2DE2", text: "#0F172A", textMuted: "#555555",
-  border: "#E2E8F0", success: "#22C55E", danger: "#FF3B30",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", surface: "#1E1135", raised: "#2D1B4D", accent: "#FFD700",
+  purple: "#A78BFA", text: "#EDE8F5", textMuted: "#A99BBE", border: "#3B2560",
+  success: "#22C55E", danger: "#FF3B30",
+} : {
+  bg: "#F8FAFC", surface: "#FFFFFF", raised: "#F1F5F9", accent: "#2563EB",
+  purple: "#4F46E5", text: "#0F172A", textMuted: "#64748B", border: "#E2E8F0",
+  success: "#16A34A", danger: "#DC2626",
 };
 
 // Every role has its own fields
@@ -71,6 +76,9 @@ interface ContributionPanelProps {
 }
 
 export default function ContributionPanel({ groupId, groupData }: ContributionPanelProps) {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const uid = auth.currentUser?.uid || "";
   const role: string = groupData?.memberRoles?.[uid] || "member";
   const fields = ROLE_FIELDS[role] || ROLE_FIELDS.member;
@@ -410,10 +418,10 @@ export default function ContributionPanel({ groupId, groupData }: ContributionPa
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   scroll: { padding: 20 },
-  sectionTitle: { color: "#333", fontSize: 10, fontWeight: "900", letterSpacing: 2, marginBottom: 14, marginTop: 28 },
+  sectionTitle: { color: THEME.textMuted, fontSize: 10, fontWeight: "900", letterSpacing: 2, marginBottom: 14, marginTop: 28 },
 
   roleCard: {
     flexDirection: "row", alignItems: "center", gap: 14,
@@ -421,82 +429,82 @@ const styles = StyleSheet.create({
     borderWidth: 1, marginBottom: 24,
   },
   roleIconCircle: { width: 48, height: 48, borderRadius: 16, justifyContent: "center", alignItems: "center" },
-  roleCardLabel: { color: "#444", fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  roleCardLabel: { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   roleCardTitle: { fontSize: 18, fontWeight: "900", letterSpacing: -0.3 },
-  roleCardSub: { color: "#444", fontSize: 11, marginTop: 2, lineHeight: 15 },
+  roleCardSub: { color: THEME.textMuted, fontSize: 11, marginTop: 2, lineHeight: 15 },
   roleProgress: { alignItems: "center" },
   roleProgressNum: { fontSize: 22, fontWeight: "900" },
-  roleProgressLabel: { color: "#333", fontSize: 9, fontWeight: "700" },
+  roleProgressLabel: { color: THEME.textMuted, fontSize: 9, fontWeight: "700" },
 
   fieldCard: {
     backgroundColor: THEME.surface, borderRadius: 20,
     borderWidth: 1, padding: 18, marginBottom: 14,
   },
   fieldHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
-  fieldLabel: { color: "#555", fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  fieldLabel: { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   fieldMeta: { flexDirection: "row", alignItems: "center", gap: 8 },
   requiredTag: { color: THEME.danger, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
-  fieldInput: { color: "#888", fontSize: 14, lineHeight: 22, minHeight: 80 },
-  charCount: { color: "#222", fontSize: 9, textAlign: "right", marginTop: 8 },
+  fieldInput: { color: THEME.text, fontSize: 14, lineHeight: 22, minHeight: 80 },
+  charCount: { color: THEME.textMuted, fontSize: 9, textAlign: "right", marginTop: 8 },
 
   submitBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center",
     gap: 10, padding: 22, borderRadius: 20, marginTop: 10,
   },
   submitBtnText: { color: "#000", fontWeight: "900", fontSize: 14, letterSpacing: 1 },
-  submitHint: { color: "#333", fontSize: 11, textAlign: "center", marginTop: 12 },
+  submitHint: { color: THEME.textMuted, fontSize: 11, textAlign: "center", marginTop: 12 },
 
   // Sealed state
   sealedCard: {
     backgroundColor: THEME.surface, borderRadius: 24, padding: 24,
-    borderWidth: 1, borderColor: "#1A1A1A", alignItems: "center",
+    borderWidth: 1, borderColor: THEME.border, alignItems: "center",
     marginBottom: 28, gap: 10,
   },
   sealedStamp: { width: 72, height: 72, borderRadius: 36, borderWidth: 2, justifyContent: "center", alignItems: "center", marginBottom: 8 },
   sealedTitle: { fontSize: 16, fontWeight: "900", letterSpacing: 1 },
-  sealedSub: { color: "#555", fontSize: 12, textAlign: "center" },
-  sealedField: { width: "100%", borderTopWidth: 1, borderColor: "#E2E8F0", paddingTop: 14, marginTop: 6 },
-  sealedFieldLabel: { color: "#444", fontSize: 9, fontWeight: "900", letterSpacing: 1, marginBottom: 6 },
-  sealedFieldValue: { color: "#888", fontSize: 13, lineHeight: 20 },
+  sealedSub: { color: THEME.textMuted, fontSize: 12, textAlign: "center" },
+  sealedField: { width: "100%", borderTopWidth: 1, borderColor: THEME.border, paddingTop: 14, marginTop: 6 },
+  sealedFieldLabel: { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1, marginBottom: 6 },
+  sealedFieldValue: { color: THEME.text, fontSize: 13, lineHeight: 20 },
 
   // Member contribution cards
   memberContribCard: { backgroundColor: THEME.surface, borderRadius: 20, padding: 18, borderWidth: 1, marginBottom: 12, gap: 12 },
   memberContribHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
   memberContribAvatar: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, justifyContent: "center", alignItems: "center" },
   memberContribInitial: { fontSize: 16, fontWeight: "900" },
-  memberContribName: { color: "#0F172A", fontWeight: "800", fontSize: 14 },
+  memberContribName: { color: THEME.text, fontWeight: "800", fontSize: 14 },
   memberContribRole: { fontSize: 9, fontWeight: "900", letterSpacing: 1, marginTop: 2 },
   sealedMini: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, justifyContent: "center", alignItems: "center" },
-  memberContribPreview: { color: "#444", fontSize: 12, lineHeight: 18 },
+  memberContribPreview: { color: THEME.textMuted, fontSize: 12, lineHeight: 18 },
   reactionsRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  reactionChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: "#F1F5F9", borderWidth: 1, borderColor: "#1A1A1A" },
-  reactionChipActive: { borderColor: THEME.accent + "60", backgroundColor: "#EEF2FF" },
+  reactionChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: THEME.raised, borderWidth: 1, borderColor: THEME.border },
+  reactionChipActive: { borderColor: THEME.accent + "60", backgroundColor: THEME.raised },
   reactionEmoji: { fontSize: 12 },
-  reactionCount: { color: "#666", fontSize: 10, fontWeight: "700" },
-  addReactionBtn: { width: 28, height: 28, borderRadius: 8, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#1A1A1A", justifyContent: "center", alignItems: "center" },
+  reactionCount: { color: THEME.textMuted, fontSize: 10, fontWeight: "700" },
+  addReactionBtn: { width: 28, height: 28, borderRadius: 8, backgroundColor: THEME.surface, borderWidth: 1, borderColor: THEME.border, justifyContent: "center", alignItems: "center" },
 
-  pendingCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: THEME.surface, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: "#E2E8F0", marginBottom: 10 },
+  pendingCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: THEME.surface, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: THEME.border, marginBottom: 10 },
   pendingDot: { width: 10, height: 10, borderRadius: 5 },
-  pendingName: { color: "#444", fontWeight: "700", fontSize: 13 },
-  pendingRole: { color: "#2A2A2A", fontSize: 9, fontWeight: "900", letterSpacing: 1, marginTop: 2 },
-  pendingBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#1A1A1A" },
-  pendingBadgeText: { color: "#2A2A2A", fontSize: 8, fontWeight: "900", letterSpacing: 1 },
+  pendingName: { color: THEME.text, fontWeight: "700", fontSize: 13 },
+  pendingRole: { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1, marginTop: 2 },
+  pendingBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: THEME.surface, borderWidth: 1, borderColor: THEME.border },
+  pendingBadgeText: { color: THEME.textMuted, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
 
   // Viewing member
   backRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 20 },
-  backRowText: { color: "#FFF", fontWeight: "900", fontSize: 12, letterSpacing: 1 },
+  backRowText: { color: THEME.text, fontWeight: "900", fontSize: 12, letterSpacing: 1 },
   viewingHeader: { alignItems: "center", backgroundColor: THEME.surface, padding: 24, borderRadius: 20, borderWidth: 1, marginBottom: 20, gap: 10 },
   viewingAvatar: { width: 64, height: 64, borderRadius: 20, justifyContent: "center", alignItems: "center" },
   viewingInitial: { fontSize: 28, fontWeight: "900" },
-  viewingName: { color: "#0F172A", fontSize: 20, fontWeight: "900" },
+  viewingName: { color: THEME.text, fontSize: 20, fontWeight: "900" },
   viewingRoleTag: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 10, borderWidth: 1 },
   viewingRoleText: { fontSize: 10, fontWeight: "900", letterSpacing: 1 },
-  viewingField: { backgroundColor: THEME.surface, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: "#E2E8F0", marginBottom: 12 },
-  viewingFieldLabel: { color: "#444", fontSize: 9, fontWeight: "900", letterSpacing: 1, marginBottom: 10 },
-  viewingFieldValue: { color: "#AAA", fontSize: 14, lineHeight: 22 },
+  viewingField: { backgroundColor: THEME.surface, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: THEME.border, marginBottom: 12 },
+  viewingFieldLabel: { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1, marginBottom: 10 },
+  viewingFieldValue: { color: THEME.text, fontSize: 14, lineHeight: 22 },
   allReactionsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  bigReactionBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, backgroundColor: THEME.surface, borderWidth: 1, borderColor: "#1A1A1A" },
+  bigReactionBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, backgroundColor: THEME.surface, borderWidth: 1, borderColor: THEME.border },
   bigReactionEmoji: { fontSize: 18 },
-  bigReactionLabel: { color: "#555", fontSize: 12, fontWeight: "700" },
+  bigReactionLabel: { color: THEME.textMuted, fontSize: 12, fontWeight: "700" },
   bigReactionCount: { color: THEME.accent, fontSize: 11, fontWeight: "900", marginLeft: 4 },
 });

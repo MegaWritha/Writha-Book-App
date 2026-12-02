@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -24,6 +24,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth } from "@/lib/firebase";
 import { useSocialData } from "../_social/hooks/useSocialData";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width, height } = Dimensions.get("window");
 
@@ -50,22 +51,18 @@ const showAlert = (
 type GroupType = "reading" | "research" | "discussion" | "study";
 type TabType = "Chats" | "Friends" | "Groups";
 
-const THEME = {
-  bg: "#F8FAFC",
-  ui: "#FFFFFF",
-  ui2: "#F1F5F9",
-  ui3: "#E2E8F0",
-  accent: "#4F46E5",
-  accentDim: "rgba(79,70,229,0.12)",
-  purple: "#4F46E5",
-  purpleBright: "#8E2DE2",
-  purpleLight: "#4F46E5",
-  text: "#1A1A1A",
-  textMuted: "#6B6B6B",
-  online: "#22C55E",
-  red: "#EF4444",
-  blue: "#38BDF8",
-  border: "#E2E8F0",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D", ui3: "#3B2560",
+  accent: "#FFD700", accentDim: "rgba(255,215,0,0.12)",
+  purple: "#6D28D9", purpleBright: "#A78BFA", purpleLight: "#A78BFA",
+  text: "#EDE8F5", textMuted: "#A99BBE", online: "#22C55E",
+  red: "#EF4444", blue: "#38BDF8", border: "#4C1D95",
+} : {
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9", ui3: "#E2E8F0",
+  accent: "#2563EB", accentDim: "rgba(37,99,235,0.10)",
+  purple: "#4F46E5", purpleBright: "#4F46E5", purpleLight: "#4F46E5",
+  text: "#0F172A", textMuted: "#64748B", online: "#16A34A",
+  red: "#DC2626", blue: "#0284C7", border: "#E2E8F0",
 };
 
 const GROUP_ICONS: Record<GroupType, any> = {
@@ -75,7 +72,7 @@ const GROUP_ICONS: Record<GroupType, any> = {
   discussion: "chatbubbles-outline",
 };
 
-const NOTIF_ICONS: Record<string, { icon: string; color: string }> = {
+const getNotifIcons = (THEME: ReturnType<typeof getTheme>): Record<string, { icon: string; color: string }> => ({
   like: { icon: "heart", color: THEME.red },
   comment: { icon: "chatbubble", color: THEME.blue },
   follow: { icon: "person-add", color: THEME.purple },
@@ -86,7 +83,7 @@ const NOTIF_ICONS: Record<string, { icon: string; color: string }> = {
   book_approved: { icon: "checkmark-circle", color: THEME.online },
   book_rejected: { icon: "close-circle", color: THEME.red },
   default: { icon: "notifications", color: THEME.textMuted },
-};
+});
 
 const formatTime = (ts: any): string => {
   if (!ts) return "";
@@ -111,9 +108,10 @@ const Avatar = ({
   size?: number;
   radius?: number;
 }) => {
+  const { isDark } = useTheme();
   const fallbackUri = `https://ui-avatars.com/api/?name=${encodeURIComponent(
     name || "W"
-  )}&background=F1F5F9&color=4F46E5&bold=true&size=128`;
+  )}&background=${isDark ? "1E1135" : "F1F5F9"}&color=${isDark ? "FFD700" : "4F46E5"}&bold=true&size=128`;
   return (
     <Image
       source={{ uri: uri || fallbackUri }}
@@ -123,6 +121,10 @@ const Avatar = ({
 };
 
 export default function SocialScreen() {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const s = useMemo(() => createStyles(THEME), [isDark]);
+  const NOTIF_ICONS = getNotifIcons(THEME);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const userId = auth.currentUser?.uid;
@@ -611,7 +613,7 @@ export default function SocialScreen() {
 
   return (
     <View style={s.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <View style={s.glow1} />
@@ -1175,7 +1177,7 @@ export default function SocialScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   centered: {
     flex: 1,

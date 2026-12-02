@@ -33,6 +33,7 @@ import {
   getDoc,
 } from "firebase/firestore";
 import { Ionicons } from "@expo/vector-icons";
+import { useTheme } from "@/contexts/ThemeContext";
 import {
   AudioModule,
   RecordingPresets,
@@ -57,16 +58,14 @@ interface Message {
   voiceDuration?: number;
 }
 
-const THEME = {
-  bg: "#F8FAFC",
-  ui: "#FFFFFF",
-  ui2: "#F1F5F9",
-  accent: "#4F46E5",
-  accentDim: "rgba(79,70,229,0.15)",
-  text: "#1A1A1A",
-  textMuted: "#6B6B6B",
-  purple: "#4F46E5",
-  green: "#22C55E",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
+  accent: "#FFD700", accentDim: "rgba(255,215,0,0.12)",
+  text: "#EDE8F5", textMuted: "#A99BBE", purple: "#A78BFA", green: "#22C55E",
+} : {
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9",
+  accent: "#2563EB", accentDim: "rgba(37,99,235,0.10)",
+  text: "#0F172A", textMuted: "#64748B", purple: "#4F46E5", green: "#16A34A",
 };
 
 const EMOJI_LIST = ["❤️", "😂", "😮", "😢", "😡", "👍", "🔥", "🙌", "📚", "✍️"];
@@ -88,6 +87,9 @@ const formatLastSeen = (timestamp: any) => {
 };
 
 export default function ChatScreen() {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const { id } = useLocalSearchParams<{ id: string | string[] }>();
   const router = useRouter();
   const currentUser = auth.currentUser?.uid;
@@ -748,7 +750,7 @@ export default function ChatScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   centered: { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center" },
 

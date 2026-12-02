@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   TextInput, Alert, Image, ActivityIndicator, Animated,
@@ -15,21 +15,18 @@ import {
 } from "firebase/firestore";
 import { LinearGradient } from "expo-linear-gradient";
 import { countBookWords } from "@/lib/bookWorkflow";
+import { useTheme } from "@/contexts/ThemeContext";
 
-const THEME = {
-  bg: "#F8FAFC",
-  ui: "#FFFFFF",
-  ui2: "#F1F5F9",
-  ui3: "#E2E8F0",
-  accent: "#4F46E5",
-  accentDim: "rgba(79,70,229,0.10)",
-  purple: "#4F46E5",
-  purpleLight: "#4F46E5",
-  text: "#1A1A1A",
-  textMuted: "#6B6B6B",
-  green: "#22C55E",
-  red: "#EF4444",
-  blue: "#38BDF8",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D", ui3: "#3B2560",
+  accent: "#FFD700", accentDim: "rgba(255,215,0,0.12)",
+  purple: "#6D28D9", purpleLight: "#A78BFA", text: "#EDE8F5",
+  textMuted: "#A99BBE", green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
+} : {
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9", ui3: "#E2E8F0",
+  accent: "#2563EB", accentDim: "rgba(37,99,235,0.10)",
+  purple: "#4F46E5", purpleLight: "#4F46E5", text: "#0F172A",
+  textMuted: "#64748B", green: "#16A34A", red: "#DC2626", blue: "#0284C7",
 };
 
 type SortOrder = "recent" | "manual";
@@ -97,6 +94,9 @@ const DraftCard = ({
   onPress: () => void;
   onDelete: () => void;
 }) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const hints = getCompletionHints(draft);
   const wc = getWordCount(draft);
@@ -202,6 +202,9 @@ const DraftCard = ({
 };
 
 export default function DraftsScreen() {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const insets = useSafeAreaInsets();
   const user = auth.currentUser;
 
@@ -452,7 +455,7 @@ export default function DraftsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   centered: { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center" },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 16, gap: 12 },

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, ActivityIndicator, Alert, Dimensions,
@@ -6,13 +6,18 @@ import {
 import { doc, updateDoc, addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db, auth } from "../../lib/firebase";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#4F46E5",
-  purple: "#8E2DE2", text: "#0F172A", textMuted: "#555555",
-  border: "#E2E8F0", success: "#22C55E", danger: "#FF3B30",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", surface: "#1E1135", raised: "#2D1B4D", accent: "#FFD700",
+  purple: "#A78BFA", text: "#EDE8F5", textMuted: "#A99BBE", border: "#3B2560",
+  success: "#22C55E", danger: "#FF3B30",
+} : {
+  bg: "#F8FAFC", surface: "#FFFFFF", raised: "#F1F5F9", accent: "#2563EB",
+  purple: "#4F46E5", text: "#0F172A", textMuted: "#64748B", border: "#E2E8F0",
+  success: "#16A34A", danger: "#DC2626",
 };
 
 const ROLE_COLORS: Record<string, string> = {
@@ -68,6 +73,9 @@ function ContribSection({
   memberUid: string;
   groupData: any;
 }) {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const contributions: Record<string, any> = groupData?.contributions || {};
   const contrib = contributions[memberUid] || {};
   const memberRole: string = groupData?.memberRoles?.[memberUid] || "member";
@@ -117,6 +125,9 @@ function ApprovalThumb({
   groupData: any;
   approvals: string[];
 }) {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const approved = approvals.includes(memberUid);
   const name: string = groupData?.memberNames?.[memberUid] || "S";
   return (
@@ -134,6 +145,9 @@ interface OutputPanelProps {
 }
 
 export default function OutputPanel({ groupId, groupData }: OutputPanelProps) {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const [publishing, setPublishing] = useState(false);
   const [approvals, setApprovals] = useState<string[]>(
     groupData?.outputApprovals || []
@@ -382,7 +396,7 @@ export default function OutputPanel({ groupId, groupData }: OutputPanelProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   scroll: { padding: 20 },
 

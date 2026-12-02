@@ -14,29 +14,31 @@ import {
 } from "firebase/firestore";
 
 import CommentsModal from "@/components/CommentsModal";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg: "#F8FAFC",
-  ui: "#FFFFFF",
-  ui2: "#F1F5F9",
-  accent: "#4F46E5",
-  accentDim: "rgba(79,70,229,0.10)",
-  purple: "#4F46E5",
-  purpleLight: "#4F46E5",
-  text: "#1A1A1A",
-  textMuted: "#6B6B6B",
-  green: "#22C55E",
-  red: "#EF4444",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
+  accent: "#FFD700", accentDim: "rgba(255,215,0,0.12)",
+  purple: "#6D28D9", purpleLight: "#A78BFA", text: "#EDE8F5",
+  textMuted: "#A99BBE", green: "#22C55E", red: "#EF4444",
+} : {
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9",
+  accent: "#2563EB", accentDim: "rgba(37,99,235,0.10)",
+  purple: "#4F46E5", purpleLight: "#4F46E5", text: "#0F172A",
+  textMuted: "#64748B", green: "#16A34A", red: "#DC2626",
 };
 
 const SectionHeader = ({
   title, subtitle, icon, onSeeAll,
 }: {
   title: string; subtitle?: string; icon?: string; onSeeAll?: () => void;
-}) => (
-  <View style={styles.sectionHeader}>
+}) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  return <View style={styles.sectionHeader}>
     <View style={styles.sectionHeaderLeft}>
       {icon && (
         <View style={styles.sectionIconCircle}>
@@ -54,15 +56,19 @@ const SectionHeader = ({
         <Ionicons name="chevron-forward" size={12} color={THEME.purpleLight} />
       </TouchableOpacity>
     )}
-  </View>
-);
+  </View>;
+};
 
-const EmptyCard = ({ emoji, text }: { emoji: string; text: string }) => (
-  <View style={styles.emptyCard}>
-    <Text style={{ fontSize: 28 }}>{emoji}</Text>
-    <Text style={styles.emptyCardTxt}>{text}</Text>
-  </View>
-);
+const EmptyCard = ({ emoji, text }: { emoji: string; text: string }) => {
+  const { isDark } = useTheme();
+  const styles = useMemo(() => createStyles(getTheme(isDark)), [isDark]);
+  return (
+    <View style={styles.emptyCard}>
+      <Text style={{ fontSize: 28 }}>{emoji}</Text>
+      <Text style={styles.emptyCardTxt}>{text}</Text>
+    </View>
+  );
+};
 
 function FeedCard({
   item,
@@ -71,6 +77,9 @@ function FeedCard({
   item: any;
   onLike: (id: string, likedBy: string[]) => void;
 }) {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const user = auth.currentUser;
   const isLiked = item.likedBy?.includes(user?.uid);
@@ -186,6 +195,8 @@ function FeedFilterTabs({
   feedItems: any[];
   onLike: (id: string, likedBy: string[]) => void;
 }) {
+  const { isDark } = useTheme();
+  const styles = useMemo(() => createStyles(getTheme(isDark)), [isDark]);
   const [activeFilter, setActiveFilter] = useState<
     "all" | "discussions" | "articles" | "research"
   >("all");
@@ -252,6 +263,9 @@ function FeedFilterTabs({
 }
 
 export default function HomeScreen() {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const user = auth.currentUser;
 
@@ -532,7 +546,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       <View style={styles.header}>
         <View>
@@ -823,7 +837,7 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   loader: { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center" },
   header: { paddingTop: 58, paddingHorizontal: 20, paddingBottom: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

@@ -44,7 +44,7 @@ export function useReaderSettings(): UseReaderSettingsReturn {
   const [fontSize,     setFontSizeRaw]     = useState(DEFAULT_SETTINGS.fontSize);
   const [lineSpacing,  setLineSpacingRaw]  = useState(DEFAULT_SETTINGS.lineSpacing);
   const [alignment,    setAlignmentRaw]    = useState<"left" | "center" | "justify">(DEFAULT_SETTINGS.alignment);
-  const [theme,        setThemeRaw]        = useState<ReaderTheme>(THEMES[appIsDark ? "slate" : "paper"]);
+  const [theme,        setThemeRaw]        = useState<ReaderTheme>(THEMES[appIsDark ? "void" : "paper"]);
   const [fontKey,      setFontKeyRaw]      = useState(DEFAULT_SETTINGS.fontKey);
   const [margins,      setMarginsRaw]      = useState(DEFAULT_SETTINGS.margins);
   const [paragraphGap, setParagraphGapRaw] = useState(DEFAULT_SETTINGS.paragraphGap);
@@ -79,7 +79,7 @@ export function useReaderSettings(): UseReaderSettingsReturn {
           if (s.themeName && THEMES[s.themeName]) {
             // Migrate the previous out-of-box reader theme to the app appearance.
             const savedThemeName = s.themeName === "void"
-              ? (appIsDark ? "slate" : "paper")
+              ? (appIsDark ? "void" : "paper")
               : s.themeName;
             setThemeRaw(THEMES[savedThemeName]);
             valuesRef.current.themeName = savedThemeName;
@@ -118,7 +118,7 @@ export function useReaderSettings(): UseReaderSettingsReturn {
   useEffect(() => {
     if (previousAppTheme.current === appIsDark) return;
     previousAppTheme.current = appIsDark;
-    const nextTheme = THEMES[appIsDark ? "slate" : "paper"];
+    const nextTheme = THEMES[appIsDark ? "void" : "paper"];
     setThemeRaw(nextTheme);
     persist({ themeName: nextTheme.name });
   }, [appIsDark, persist]);
@@ -187,7 +187,7 @@ export function useReaderSettings(): UseReaderSettingsReturn {
     setFontSizeRaw(DEFAULT_SETTINGS.fontSize);
     setLineSpacingRaw(DEFAULT_SETTINGS.lineSpacing);
     setAlignmentRaw(DEFAULT_SETTINGS.alignment);
-    const defaultTheme = THEMES[appIsDark ? "slate" : "paper"];
+    const defaultTheme = THEMES[appIsDark ? "void" : "paper"];
     setThemeRaw(defaultTheme);
     setFontKeyRaw(DEFAULT_SETTINGS.fontKey);
     setMarginsRaw(DEFAULT_SETTINGS.margins);

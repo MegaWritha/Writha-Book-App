@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity,
   KeyboardAvoidingView, Platform, Image, Modal, ScrollView,
@@ -10,13 +10,16 @@ import {
   serverTimestamp, doc, updateDoc,
 } from "firebase/firestore";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width, height } = Dimensions.get("window");
 
-const THEME = {
-  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#4F46E5",
-  purple: "#8E2DE2", text: "#0F172A", textMuted: "#666666",
-  border: "#E2E8F0",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", surface: "#1E1135", raised: "#2D1B4D", accent: "#FFD700",
+  purple: "#A78BFA", text: "#EDE8F5", textMuted: "#A99BBE", border: "#3B2560",
+} : {
+  bg: "#F8FAFC", surface: "#FFFFFF", raised: "#F1F5F9", accent: "#2563EB",
+  purple: "#4F46E5", text: "#0F172A", textMuted: "#64748B", border: "#E2E8F0",
 };
 
 // ---- AI message helper ----
@@ -42,6 +45,9 @@ interface GroupChatProps {
 }
 
 export default function GroupChat({ groupId, groupData }: GroupChatProps) {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
@@ -353,71 +359,71 @@ export default function GroupChat({ groupId, groupData }: GroupChatProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   glowLeft: { position: "absolute", top: 100, left: -60, width: 300, height: 300, borderRadius: 150, backgroundColor: THEME.purple, opacity: 0.06 },
   glowRight: { position: "absolute", bottom: 200, right: -60, width: 300, height: 300, borderRadius: 150, backgroundColor: THEME.accent, opacity: 0.04 },
   loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
   listContent: { padding: 20, paddingBottom: 20 },
 
-  techPanel: { backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderColor: "#E2E8F0", paddingHorizontal: 16, paddingTop: 12 },
+  techPanel: { backgroundColor: THEME.surface, borderBottomWidth: 1, borderColor: THEME.border, paddingHorizontal: 16, paddingTop: 12 },
   techScroll: { marginBottom: 8 },
-  techChip: { backgroundColor: "#F1F5F9", borderWidth: 1, borderColor: THEME.purple + "60", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, marginRight: 8 },
+  techChip: { backgroundColor: THEME.raised, borderWidth: 1, borderColor: THEME.purple + "60", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, marginRight: 8 },
   techChipText: { color: THEME.purple, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
-  techHint: { color: "#333", fontSize: 10, marginBottom: 10 },
+  techHint: { color: THEME.textMuted, fontSize: 10, marginBottom: 10 },
   techBroadcastBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: THEME.accent, padding: 12, borderRadius: 14, marginBottom: 12 },
   techBroadcastText: { color: "#000", fontWeight: "900", fontSize: 11, letterSpacing: 1 },
 
   msgWrapper: { flexDirection: "row", alignItems: "flex-end", marginVertical: 6, maxWidth: "85%" },
   myMsg: { alignSelf: "flex-end" },
   theirMsg: { alignSelf: "flex-start" },
-  avatar: { width: 28, height: 28, borderRadius: 8, marginRight: 8, marginBottom: 14, borderWidth: 1, borderColor: "#E2E8F0" },
+  avatar: { width: 28, height: 28, borderRadius: 8, marginRight: 8, marginBottom: 14, borderWidth: 1, borderColor: THEME.border },
   msgContent: { flexShrink: 1 },
   senderName: { color: THEME.accent, fontSize: 9, fontWeight: "900", marginBottom: 4, marginLeft: 4, letterSpacing: 1 },
-  replyPreview: { backgroundColor: "#FFFFFF", borderLeftWidth: 2, borderColor: THEME.accent, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginBottom: 4 },
+  replyPreview: { backgroundColor: THEME.surface, borderLeftWidth: 2, borderColor: THEME.accent, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginBottom: 4 },
   replyName: { color: THEME.accent, fontSize: 9, fontWeight: "900" },
-  replyText: { color: "#555", fontSize: 11, marginTop: 2 },
+  replyText: { color: THEME.textMuted, fontSize: 11, marginTop: 2 },
   bubble: { padding: 14, borderRadius: 20 },
-  myBubble: { backgroundColor: "#F1F5F9", borderBottomRightRadius: 4, borderWidth: 1, borderColor: "#1A1A1A" },
-  theirBubble: { backgroundColor: "#FFFFFF", borderBottomLeftRadius: 4, borderWidth: 1, borderColor: "#E2E8F0" },
-  msgText: { color: "#E0E0E0", fontSize: 15, lineHeight: 22 },
-  timeText: { color: "#333", fontSize: 8, marginTop: 4, fontWeight: "700" },
+  myBubble: { backgroundColor: THEME.accent, borderBottomRightRadius: 4 },
+  theirBubble: { backgroundColor: THEME.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: THEME.border },
+  msgText: { color: THEME.text, fontSize: 15, lineHeight: 22 },
+  timeText: { color: THEME.textMuted, fontSize: 8, marginTop: 4, fontWeight: "700" },
 
-  systemAlert: { alignSelf: "center", marginVertical: 16, paddingHorizontal: 18, paddingVertical: 8, backgroundColor: "#FFFFFF", borderRadius: 10, borderWidth: 1, borderColor: THEME.purple + "40" },
+  systemAlert: { alignSelf: "center", marginVertical: 16, paddingHorizontal: 18, paddingVertical: 8, backgroundColor: THEME.surface, borderRadius: 10, borderWidth: 1, borderColor: THEME.purple + "40" },
   systemText: { color: THEME.purple, fontSize: 10, fontWeight: "900", textAlign: "center", letterSpacing: 1 },
 
   aiMsgWrapper: { flexDirection: "row", alignItems: "flex-end", marginVertical: 8, alignSelf: "flex-start", maxWidth: "85%" },
   aiAvatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: THEME.accent, justifyContent: "center", alignItems: "center", marginRight: 8, marginBottom: 14 },
   aiContent: { flexShrink: 1 },
   aiLabel: { color: THEME.accent, fontSize: 9, fontWeight: "900", letterSpacing: 1, marginBottom: 4, marginLeft: 4 },
-  aiBubble: { padding: 14, borderRadius: 20, borderBottomLeftRadius: 4, backgroundColor: "#EEF2FF", borderWidth: 1, borderColor: THEME.accent + "30" },
-  aiText: { color: "#C8A800", fontSize: 14, lineHeight: 20 },
+  aiBubble: { padding: 14, borderRadius: 20, borderBottomLeftRadius: 4, backgroundColor: THEME.raised, borderWidth: 1, borderColor: THEME.accent + "30" },
+  aiText: { color: THEME.text, fontSize: 14, lineHeight: 20 },
   aiThinking: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, marginHorizontal: 20 },
-  aiThinkingText: { color: "#444", fontSize: 11, fontStyle: "italic" },
+  aiThinkingText: { color: THEME.textMuted, fontSize: 11, fontStyle: "italic" },
 
-  replyBar: { flexDirection: "row", alignItems: "center", backgroundColor: "#FFFFFF", borderTopWidth: 1, borderColor: "#E2E8F0", paddingHorizontal: 16, paddingVertical: 10 },
+  replyBar: { flexDirection: "row", alignItems: "center", backgroundColor: THEME.surface, borderTopWidth: 1, borderColor: THEME.border, paddingHorizontal: 16, paddingVertical: 10 },
   replyBarContent: { flex: 1, borderLeftWidth: 2, borderColor: THEME.accent, paddingLeft: 10 },
   replyBarName: { color: THEME.accent, fontSize: 10, fontWeight: "900" },
-  replyBarText: { color: "#555", fontSize: 12, marginTop: 2 },
+  replyBarText: { color: THEME.textMuted, fontSize: 12, marginTop: 2 },
 
-  inputDeck: { paddingHorizontal: 12, paddingBottom: Platform.OS === "ios" ? 36 : 16, paddingTop: 10, backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "flex-end", gap: 8 },
-  techToggle: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#1A1A1A", justifyContent: "center", alignItems: "center" },
+  inputDeck: { paddingHorizontal: 12, paddingBottom: Platform.OS === "ios" ? 36 : 16, paddingTop: 10, backgroundColor: THEME.surface, flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  techToggle: { width: 44, height: 44, borderRadius: 22, backgroundColor: THEME.surface, borderWidth: 1, borderColor: THEME.border, justifyContent: "center", alignItems: "center" },
   techToggleActive: { backgroundColor: THEME.accent, borderColor: THEME.accent },
-  inputFrame: { flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 25, borderWidth: 1, borderColor: "#E2E8F0", paddingHorizontal: 6, paddingVertical: 6 },
-  input: { flex: 1, color: "#0F172A", fontSize: 15, paddingHorizontal: 10, maxHeight: 100 },
+  inputFrame: { flex: 1, flexDirection: "row", alignItems: "center", backgroundColor: THEME.surface, borderRadius: 25, borderWidth: 1, borderColor: THEME.border, paddingHorizontal: 6, paddingVertical: 6 },
+  input: { flex: 1, color: THEME.text, fontSize: 15, paddingHorizontal: 10, maxHeight: 100 },
   sendBtn: { backgroundColor: THEME.accent, width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center" },
 
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.96)", justifyContent: "flex-end" },
-  modalSheet: { backgroundColor: THEME.surface, borderTopLeftRadius: 40, borderTopRightRadius: 40, padding: 30, height: height * 0.8, borderWidth: 1, borderColor: "#E2E8F0" },
+  modalSheet: { backgroundColor: THEME.surface, borderTopLeftRadius: 40, borderTopRightRadius: 40, padding: 30, height: height * 0.8, borderWidth: 1, borderColor: THEME.border },
   modalHandle: { width: 40, height: 4, backgroundColor: "#222", borderRadius: 2, alignSelf: "center", marginBottom: 25 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 },
   modalSub: { color: THEME.purple, fontSize: 10, fontWeight: "900", letterSpacing: 3 },
-  modalTitle: { color: "#0F172A", fontSize: 22, fontWeight: "900", marginTop: 4 },
+  modalTitle: { color: THEME.text, fontSize: 22, fontWeight: "900", marginTop: 4 },
   formSection: { marginBottom: 22 },
   fieldLabel: { color: THEME.accent, fontSize: 10, fontWeight: "900", letterSpacing: 1, marginBottom: 10 },
-  formInput: { backgroundColor: "#FFFFFF", borderRadius: 14, padding: 16, color: "#0F172A", borderWidth: 1, borderColor: "#E2E8F0", fontSize: 14 },
-  infoCard: { flexDirection: "row", backgroundColor: "#F1F5F9", padding: 14, borderRadius: 12, alignItems: "center", gap: 10, marginBottom: 24 },
-  infoText: { color: "#555", fontSize: 11, flex: 1, lineHeight: 16 },
+  formInput: { backgroundColor: THEME.surface, borderRadius: 14, padding: 16, color: THEME.text, borderWidth: 1, borderColor: THEME.border, fontSize: 14 },
+  infoCard: { flexDirection: "row", backgroundColor: THEME.raised, padding: 14, borderRadius: 12, alignItems: "center", gap: 10, marginBottom: 24 },
+  infoText: { color: THEME.textMuted, fontSize: 11, flex: 1, lineHeight: 16 },
   broadcastBtn: { backgroundColor: THEME.accent, padding: 20, borderRadius: 18, alignItems: "center" },
   broadcastBtnText: { color: "#000", fontWeight: "900", letterSpacing: 2, fontSize: 14 },
 });

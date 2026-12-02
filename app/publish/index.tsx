@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useMemo } from "react";
 import {
   View, Text, StyleSheet, TouchableOpacity,
   StatusBar, Dimensions, Animated, Image,
@@ -8,26 +8,31 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width, height } = Dimensions.get("window");
 
-const THEME = {
-  bg:          "#080410",
-  ui:          "#100820",
-  ui2:         "#0F172A",
-  accent:      "#4F46E5",
-  accentDim:   "rgba(79,70,229,0.08)",
-  purple:      "#4F46E5",
-  purpleLight: "#4F46E5",
-  text:        "#0F172A",
-  textMuted:   "#64748B",
-  green:       "#22C55E",
-  blue:        "#38BDF8",
+const DARK_THEME = {
+  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
+  accent: "#FFD700", accentDim: "rgba(255,215,0,0.12)",
+  purple: "#6D28D9", purpleLight: "#A78BFA",
+  text: "#EDE8F5", textMuted: "#A99BBE",
+  green: "#22C55E", blue: "#38BDF8",
+};
+const LIGHT_THEME = {
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9",
+  accent: "#2563EB", accentDim: "rgba(37,99,235,0.10)",
+  purple: "#4F46E5", purpleLight: "#4F46E5",
+  text: "#0F172A", textMuted: "#64748B",
+  green: "#16A34A", blue: "#0284C7",
 };
 
 export default function PublishLanding() {
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  const T = isDark ? DARK_THEME : LIGHT_THEME;
+  const styles = useMemo(() => createStyles(T), [isDark]);
 
   // ── ANIMATIONS ───────────────────────────────────────────────────
   const fadeAnim   = useRef(new Animated.Value(0)).current;
@@ -50,16 +55,16 @@ export default function PublishLanding() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
       <LinearGradient
-        colors={["#1A0533", "#080410"]}
+        colors={isDark ? ["#1A0B2E", T.bg] : ["#FFFFFF", T.bg]}
         style={StyleSheet.absoluteFill}
       />
 
       {/* BACK */}
       <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
-          <Ionicons name="chevron-back" size={22} color={THEME.accent} />
+          <Ionicons name="chevron-back" size={22} color={T.accent} />
         </TouchableOpacity>
       </View>
 
@@ -69,7 +74,7 @@ export default function PublishLanding() {
         { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
       ]}>
         <View style={styles.heroBadge}>
-          <MaterialCommunityIcons name="feather" size={16} color={THEME.accent} />
+          <MaterialCommunityIcons name="feather" size={16} color={T.accent} />
           <Text style={styles.heroBadgeTxt}>WRITHA PUBLISHING</Text>
         </View>
         <Text style={styles.heroTitle}>
@@ -92,12 +97,12 @@ export default function PublishLanding() {
             activeOpacity={0.9}
           >
             <LinearGradient
-              colors={["#FFFFFF", "#E2E8F0"]}
+              colors={isDark ? ["#1E1135", "#2D1B4D"] : ["#FFFFFF", "#F1F5F9"]}
               style={styles.cardGradient}
             >
               <View style={styles.cardIconWrap}>
                 <LinearGradient
-                  colors={[THEME.purple, "#4F46E5"]}
+                  colors={isDark ? ["#6D28D9", "#4C1D95"] : ["#4F46E5", "#3730A3"]}
                   style={styles.cardIcon}
                 >
                   <Ionicons name="pencil" size={28} color="#fff" />
@@ -116,14 +121,14 @@ export default function PublishLanding() {
               <View style={styles.cardFeatures}>
                 {["Auto-save every 30s", "Chapter organiser", "Word count tracker"].map((f) => (
                   <View key={f} style={styles.featureRow}>
-                    <Ionicons name="checkmark-circle" size={14} color={THEME.purpleLight} />
+                    <Ionicons name="checkmark-circle" size={14} color={T.purpleLight} />
                     <Text style={styles.featureTxt}>{f}</Text>
                   </View>
                 ))}
               </View>
 
               <View style={styles.cardArrow}>
-                <Ionicons name="arrow-forward" size={18} color={THEME.purple} />
+                <Ionicons name="arrow-forward" size={18} color={T.purple} />
               </View>
             </LinearGradient>
           </TouchableOpacity>
@@ -137,12 +142,12 @@ export default function PublishLanding() {
             activeOpacity={0.9}
           >
             <LinearGradient
-              colors={["#1A1500", "#2A2000"]}
+              colors={isDark ? ["#1E1135", "#2D1B4D"] : ["#FFFFFF", "#F1F5F9"]}
               style={styles.cardGradient}
             >
               <View style={styles.cardIconWrap}>
                 <LinearGradient
-                  colors={[THEME.accent, "#4338CA"]}
+                  colors={isDark ? ["#FFD700", "#B8860B"] : ["#2563EB", "#1D4ED8"]}
                   style={styles.cardIcon}
                 >
                   <Ionicons name="cloud-upload" size={28} color="#000" />
@@ -150,7 +155,7 @@ export default function PublishLanding() {
               </View>
 
               <View style={styles.cardContent}>
-                <Text style={[styles.cardLabel, { color: THEME.accent }]}>
+                <Text style={[styles.cardLabel, { color: T.accent }]}>
                   ALREADY WRITTEN
                 </Text>
                 <Text style={styles.cardTitle}>Upload Manuscript</Text>
@@ -167,8 +172,8 @@ export default function PublishLanding() {
                   "Preview before publishing",
                 ].map((f) => (
                   <View key={f} style={styles.featureRow}>
-                    <Ionicons name="checkmark-circle" size={14} color={THEME.accent} />
-                    <Text style={[styles.featureTxt, { color: THEME.accent + "99" }]}>{f}</Text>
+                    <Ionicons name="checkmark-circle" size={14} color={T.accent} />
+                    <Text style={[styles.featureTxt, { color: T.accent + "99" }]}>{f}</Text>
                   </View>
                 ))}
               </View>
@@ -179,7 +184,7 @@ export default function PublishLanding() {
               </View>
 
               <View style={styles.cardArrow}>
-                <Ionicons name="arrow-forward" size={18} color={THEME.accent} />
+                <Ionicons name="arrow-forward" size={18} color={T.accent} />
               </View>
             </LinearGradient>
           </TouchableOpacity>
@@ -188,7 +193,7 @@ export default function PublishLanding() {
 
       {/* BOTTOM NOTE */}
       <Animated.View style={[styles.bottomNote, { opacity: fadeAnim }]}>
-        <Ionicons name="shield-checkmark-outline" size={14} color={THEME.textMuted} />
+        <Ionicons name="shield-checkmark-outline" size={14} color={T.textMuted} />
         <Text style={styles.bottomNoteTxt}>
           All submissions reviewed within 24–48 hours
         </Text>
@@ -197,7 +202,7 @@ export default function PublishLanding() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: typeof LIGHT_THEME) => StyleSheet.create({
   container:      { flex: 1, backgroundColor: THEME.bg },
   topBar:         { paddingHorizontal: 20, paddingBottom: 10 },
   backBtn:        { width: 40, height: 40, borderRadius: 12, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center" },

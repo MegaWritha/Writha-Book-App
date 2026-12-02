@@ -1,5 +1,5 @@
 import { safeBack } from "@/lib/navigation";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Animated, Dimensions, StatusBar, ActivityIndicator,
@@ -10,13 +10,18 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { db, auth } from "../../lib/firebase";
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from "@expo/vector-icons";
 import GroupTabs from "./GroupTabs";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width, height } = Dimensions.get("window");
 
-const THEME = {
-  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#4F46E5",
-  purple: "#8E2DE2", text: "#0F172A", textMuted: "#555555",
-  border: "#E2E8F0", success: "#22C55E", danger: "#FF3B30",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", surface: "#1E1135", surfaceRaised: "#2D1B4D", accent: "#FFD700",
+  purple: "#A78BFA", text: "#EDE8F5", textMuted: "#A99BBE", border: "#3B2560",
+  success: "#22C55E", danger: "#FF3B30",
+} : {
+  bg: "#F8FAFC", surface: "#FFFFFF", surfaceRaised: "#F1F5F9", accent: "#2563EB",
+  purple: "#4F46E5", text: "#0F172A", textMuted: "#64748B", border: "#E2E8F0",
+  success: "#16A34A", danger: "#DC2626",
 };
 
 const PHASE_META: Record<string, { color: string; icon: string; label: string; desc: string }> = {
@@ -35,6 +40,9 @@ const MOOD_META: Record<string, { color: string; emoji: string; label: string }>
 };
 
 export default function GroupScreen() {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [groupData, setGroupData] = useState<any>(null);
@@ -110,7 +118,7 @@ export default function GroupScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* Ambient background glow tied to phase color */}
       <Animated.View style={[styles.ambientGlow, {
@@ -122,7 +130,7 @@ export default function GroupScreen() {
       {/* Fixed top nav */}
       <View style={styles.topNav}>
         <TouchableOpacity onPress={() => safeBack(router)} style={styles.navBtn}>
-          <Ionicons name="chevron-back" size={26} color="#FFF" />
+          <Ionicons name="chevron-back" size={26} color={THEME.text} />
         </TouchableOpacity>
         <View style={styles.navCenter}>
           <Text style={styles.navTitle} numberOfLines={1}>{groupData.name}</Text>
@@ -132,7 +140,7 @@ export default function GroupScreen() {
           </View>
         </View>
         <TouchableOpacity onPress={() => setActiveTab("settings")} style={styles.navBtn}>
-          <Ionicons name="ellipsis-horizontal" size={22} color="#FFF" />
+          <Ionicons name="ellipsis-horizontal" size={22} color={THEME.text} />
         </TouchableOpacity>
       </View>
 
@@ -344,7 +352,7 @@ export default function GroupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   loadingScreen: { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center", gap: 16 },
   loadingText: { color: THEME.accent, fontSize: 10, fontWeight: "900", letterSpacing: 3 },
@@ -360,11 +368,11 @@ const styles = StyleSheet.create({
     position: "absolute", top: 0, left: 0, right: 0, zIndex: 100,
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
     paddingTop: Platform.OS === "ios" ? 56 : 40, paddingHorizontal: 16,
-    paddingBottom: 12, backgroundColor: "rgba(0,0,0,0.7)",
+    paddingBottom: 12, backgroundColor: THEME.surface,
   },
   navBtn: { width: 40, height: 40, justifyContent: "center", alignItems: "center" },
   navCenter: { flex: 1, alignItems: "center", gap: 4 },
-  navTitle: { color: "#FFF", fontWeight: "900", fontSize: 16, letterSpacing: -0.3 },
+  navTitle: { color: THEME.text, fontWeight: "900", fontSize: 16, letterSpacing: -0.3 },
   navPhasePill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 20 },
   navPhaseDot: { width: 5, height: 5, borderRadius: 3 },
   navPhaseText: { fontSize: 8, fontWeight: "900", letterSpacing: 1 },
@@ -381,22 +389,22 @@ const styles = StyleSheet.create({
   },
   bookSpine: { width: 18, height: "100%" },
   bookFace: {
-    flex: 1, backgroundColor: "#F8FAFC",
-    borderWidth: 1, borderColor: "#E2E8F0",
+    flex: 1, backgroundColor: THEME.surface,
+    borderWidth: 1, borderColor: THEME.border,
     justifyContent: "center", alignItems: "center",
     padding: 10, gap: 8,
   },
   bookInitial: { color: THEME.accent, fontSize: 36, fontWeight: "900" },
-  bookTitleOnCover: { color: "#555", fontSize: 10, textAlign: "center", lineHeight: 14 },
+  bookTitleOnCover: { color: THEME.textMuted, fontSize: 10, textAlign: "center", lineHeight: 14 },
 
   heroInfo: { alignItems: "center", gap: 10, marginBottom: 24 },
-  heroName: { color: "#FFF", fontSize: 26, fontWeight: "900", textAlign: "center", letterSpacing: -0.5 },
+  heroName: { color: THEME.text, fontSize: 26, fontWeight: "900", textAlign: "center", letterSpacing: -0.5 },
   bookTagRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   bookTagText: { color: THEME.accent, fontSize: 12, fontWeight: "700" },
-  bookTagAuthor: { color: "#555", fontSize: 11 },
+  bookTagAuthor: { color: THEME.textMuted, fontSize: 11 },
 
   badgeRow: { flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "center" },
-  moodBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, backgroundColor: "#FFFFFF" },
+  moodBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.surface },
   moodEmoji: { fontSize: 12 },
   moodLabel: { fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   privacyBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: "#22C55E30", backgroundColor: "#ECFDF5" },
@@ -408,42 +416,42 @@ const styles = StyleSheet.create({
   // PROGRESS
   progressSection: { alignItems: "center", marginBottom: 24 },
   progressRingOuter: { width: 100, height: 100, borderRadius: 50, borderWidth: 1, justifyContent: "center", alignItems: "center", marginBottom: 8 },
-  progressRingInner: { width: 82, height: 82, borderRadius: 41, borderWidth: 3, justifyContent: "center", alignItems: "center", backgroundColor: "#FFFFFF" },
+  progressRingInner: { width: 82, height: 82, borderRadius: 41, borderWidth: 3, justifyContent: "center", alignItems: "center", backgroundColor: THEME.surface },
   progressPct: { fontSize: 22, fontWeight: "900" },
-  progressLabel: { color: "#333", fontSize: 7, fontWeight: "900", letterSpacing: 1 },
-  progressSub: { color: "#444", fontSize: 11, fontWeight: "700" },
+  progressLabel: { color: THEME.textMuted, fontSize: 7, fontWeight: "900", letterSpacing: 1 },
+  progressSub: { color: THEME.textMuted, fontSize: 11, fontWeight: "700" },
 
   // PHASE TIMELINE
   phaseTimeline: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginBottom: 24, paddingHorizontal: 10 },
   phaseStep: { alignItems: "center", gap: 5 },
   phaseDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: "#333", justifyContent: "center", alignItems: "center" },
-  phaseStepLabel: { color: "#333", fontSize: 6, fontWeight: "700", letterSpacing: 0.5, textAlign: "center", maxWidth: 44 },
-  phaseConnector: { flex: 1, height: 1, backgroundColor: "#E2E8F0", marginBottom: 12 },
+  phaseStepLabel: { color: THEME.textMuted, fontSize: 6, fontWeight: "700", letterSpacing: 0.5, textAlign: "center", maxWidth: 44 },
+  phaseConnector: { flex: 1, height: 1, backgroundColor: THEME.border, marginBottom: 12 },
 
   // MEMBER STRIP
   memberStrip: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, marginBottom: 24 },
   memberAvatars: { flexDirection: "row" },
-  memberThumb: { width: 32, height: 32, borderRadius: 10, backgroundColor: "#E2E8F0", borderWidth: 2, borderColor: "#E2E8F0", justifyContent: "center", alignItems: "center" },
+  memberThumb: { width: 32, height: 32, borderRadius: 10, backgroundColor: THEME.surfaceRaised, borderWidth: 2, borderColor: THEME.border, justifyContent: "center", alignItems: "center" },
   memberThumbText: { color: THEME.accent, fontSize: 12, fontWeight: "900" },
   aiThumb: { backgroundColor: THEME.accent },
-  memberThumbMore: { width: 32, height: 32, borderRadius: 10, backgroundColor: "#F1F5F9", borderWidth: 2, borderColor: "#E2E8F0", justifyContent: "center", alignItems: "center" },
-  memberThumbMoreText: { color: "#555", fontSize: 9, fontWeight: "900" },
-  memberStripLabel: { color: "#444", fontSize: 12, fontWeight: "700" },
+  memberThumbMore: { width: 32, height: 32, borderRadius: 10, backgroundColor: THEME.surfaceRaised, borderWidth: 2, borderColor: THEME.border, justifyContent: "center", alignItems: "center" },
+  memberThumbMoreText: { color: THEME.textMuted, fontSize: 9, fontWeight: "900" },
+  memberStripLabel: { color: THEME.textMuted, fontSize: 12, fontWeight: "700" },
 
   // QUICK ACTIONS
   quickActions: { flexDirection: "row", gap: 10, marginBottom: 10 },
   primaryAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16 },
   primaryActionText: { color: "#000", fontWeight: "900", fontSize: 12, letterSpacing: 1 },
-  secondaryAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: THEME.accent + "40" },
+  secondaryAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 16, backgroundColor: THEME.surface, borderWidth: 1, borderColor: THEME.accent + "40" },
   secondaryActionText: { color: THEME.accent, fontWeight: "900", fontSize: 12, letterSpacing: 1 },
 
   // TAB BAR
-  tabBarWrapper: { backgroundColor: "rgba(0,0,0,0.95)", borderBottomWidth: 1, borderColor: "#0D0D0D", zIndex: 50 },
+  tabBarWrapper: { backgroundColor: THEME.surface, borderBottomWidth: 1, borderColor: THEME.border, zIndex: 50 },
   tabBar: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
   tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 14, borderWidth: 1, borderColor: "transparent" },
   tabActive: { backgroundColor: THEME.accent, borderColor: THEME.accent },
-  tabLabel: { color: "#444", fontSize: 9, fontWeight: "900", letterSpacing: 1 },
-  tabLabelActive: { color: "#000" },
+  tabLabel: { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  tabLabelActive: { color: THEME.bg },
   tabDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: THEME.danger },
 
   tabContent: { minHeight: height * 0.6 },

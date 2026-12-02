@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, Image, TouchableOpacity,
   Dimensions, StatusBar, ActivityIndicator, Alert, FlatList, Share
@@ -14,12 +14,23 @@ import {
   deleteDoc, where, updateDoc, getDoc,
 } from "firebase/firestore";
 import { WeaveCard } from "@/components/WeaveCard";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width } = Dimensions.get("window");
 const TABS = ["Posts", "Discussions", "Books Read", "Comments"];
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", surface: "#1E1135", surface2: "#2D1B4D", accent: "#FFD700",
+  purple: "#6D28D9", text: "#EDE8F5", muted: "#A99BBE", border: "#4C1D95",
+} : {
+  bg: "#F8FAFC", surface: "#FFFFFF", surface2: "#F1F5F9", accent: "#2563EB",
+  purple: "#4F46E5", text: "#0F172A", muted: "#64748B", border: "#E2E8F0",
+};
 
 // --- BOOK ACTION GRID ---
 const BookActionGrid = ({ item, likedIds }: { item: any, likedIds: string[] }) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const [stats, setStats] = useState({ likes: 0, comments: 0 });
   const isLiked = likedIds.includes(item.id);
@@ -37,11 +48,11 @@ const BookActionGrid = ({ item, likedIds }: { item: any, likedIds: string[] }) =
   return (
     <View style={styles.statGrid}>
       <View style={styles.gridBox}>
-        <Ionicons name={isLiked ? "heart" : "heart-outline"} size={20} color={isLiked ? "#4F46E5" : "#4F46E5"} />
+        <Ionicons name={isLiked ? "heart" : "heart-outline"} size={20} color={THEME.accent} />
         <View style={styles.numberFrame}><Text style={styles.gridNum}>{stats.likes}</Text></View>
       </View>
       <View style={styles.gridBox}>
-        <Ionicons name="chatbubble-outline" size={18} color="#4F46E5" />
+        <Ionicons name="chatbubble-outline" size={18} color={THEME.accent} />
         <View style={styles.numberFrame}><Text style={styles.gridNum}>{stats.comments}</Text></View>
       </View>
     </View>
@@ -49,6 +60,9 @@ const BookActionGrid = ({ item, likedIds }: { item: any, likedIds: string[] }) =
 };
 
 export default function ProfileScreen() {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const user = auth.currentUser;
 
@@ -126,13 +140,13 @@ export default function ProfileScreen() {
 
   if (loading) return (
     <View style={styles.loader}>
-      <ActivityIndicator size="large" color="#4F46E5" />
+      <ActivityIndicator size="large" color={THEME.accent} />
     </View>
   );
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* HEADER */}
       <View style={styles.headerWrapper}>
@@ -140,14 +154,14 @@ export default function ProfileScreen() {
           {profile?.coverPic ? (
             <Image source={{ uri: profile.coverPic }} style={styles.coverImgFull} />
           ) : (
-            <LinearGradient colors={["#8B5CF6", "#4F46E5", "#F8FAFC"]} style={styles.coverImgFull} />
+            <LinearGradient colors={isDark ? ["#6D28D9", "#2D1B4D", THEME.bg] : ["#DBEAFE", "#E0E7FF", THEME.bg]} style={styles.coverImgFull} />
           )}
         </View>
         <TouchableOpacity style={styles.coverCamera} onPress={() => pickImage("coverPic")}>
-          <Ionicons name="camera" size={20} color="#FFF" />
+          <Ionicons name="camera" size={20} color={THEME.text} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.settingsBtn} onPress={() => router.push("/settings")}>
-          <Ionicons name="settings-outline" size={22} color="#FFF" />
+          <Ionicons name="settings-outline" size={22} color={THEME.text} />
         </TouchableOpacity>
         <View style={styles.avatarWrap}>
           <View style={styles.premiumAvatarBorder}>
@@ -156,7 +170,7 @@ export default function ProfileScreen() {
               style={styles.avatar}
             />
             <TouchableOpacity style={styles.avatarCamera} onPress={() => pickImage("profilePic")}>
-              <Ionicons name="camera" size={14} color="#FFF" />
+              <Ionicons name="camera" size={14} color={isDark ? "#0F071A" : "#FFFFFF"} />
             </TouchableOpacity>
           </View>
         </View>
@@ -272,46 +286,46 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
-  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" },
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: THEME.bg },
+  loader: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: THEME.bg },
   headerWrapper: { height: 230 },
-  goldBannerFrame: { marginHorizontal: 15, marginTop: 15, borderRadius: 15, borderWidth: 3, borderColor: "#4F46E5", overflow: "hidden", height: 180 },
+  goldBannerFrame: { marginHorizontal: 15, marginTop: 15, borderRadius: 15, borderWidth: 3, borderColor: THEME.accent, overflow: "hidden", height: 180 },
   coverImgFull: { height: "100%", width: "100%" },
-  coverCamera: { position: "absolute", top: 35, left: 35, backgroundColor: "rgba(0,0,0,0.6)", padding: 8, borderRadius: 20, borderWidth: 1, borderColor: "#4F46E5" },
-  settingsBtn: { position: "absolute", top: 35, right: 35, backgroundColor: "rgba(0,0,0,0.5)", padding: 8, borderRadius: 20 },
+  coverCamera: { position: "absolute", top: 35, left: 35, backgroundColor: THEME.surface2, padding: 8, borderRadius: 20, borderWidth: 1, borderColor: THEME.accent },
+  settingsBtn: { position: "absolute", top: 35, right: 35, backgroundColor: THEME.surface2, padding: 8, borderRadius: 20 },
   avatarWrap: { position: "absolute", bottom: -45, width: "100%", alignItems: "center" },
-  premiumAvatarBorder: { borderWidth: 5, borderColor: "#F8FAFC", borderRadius: 60 },
-  avatar: { width: 110, height: 110, borderRadius: 55, borderWidth: 3, borderColor: "#FFF", backgroundColor: "#FFFFFF" },
-  avatarCamera: { position: "absolute", bottom: 5, right: 5, backgroundColor: "#4F46E5", padding: 8, borderRadius: 20, borderWidth: 3, borderColor: "#F8FAFC" },
+  premiumAvatarBorder: { borderWidth: 5, borderColor: THEME.bg, borderRadius: 60 },
+  avatar: { width: 110, height: 110, borderRadius: 55, borderWidth: 3, borderColor: THEME.surface, backgroundColor: THEME.surface },
+  avatarCamera: { position: "absolute", bottom: 5, right: 5, backgroundColor: THEME.accent, padding: 8, borderRadius: 20, borderWidth: 3, borderColor: THEME.bg },
   identity: { marginTop: 55, alignItems: "center", paddingHorizontal: 25 },
-  name: { fontSize: 26, fontWeight: "800", color: "#1A1A1A" },
-  username: { color: "#4F46E5", marginTop: 4, fontWeight: "600" },
-  bio: { marginTop: 12, textAlign: "center", color: "#4B5563", lineHeight: 22 },
-  editBtn: { marginTop: 20, paddingHorizontal: 40, paddingVertical: 12, borderRadius: 25, borderWidth: 1, borderColor: "#4F46E5" },
-  editText: { color: "#4F46E5", fontWeight: "700" },
+  name: { fontSize: 26, fontWeight: "800", color: THEME.text },
+  username: { color: THEME.accent, marginTop: 4, fontWeight: "600" },
+  bio: { marginTop: 12, textAlign: "center", color: THEME.muted, lineHeight: 22 },
+  editBtn: { marginTop: 20, paddingHorizontal: 40, paddingVertical: 12, borderRadius: 25, borderWidth: 1, borderColor: THEME.accent },
+  editText: { color: THEME.accent, fontWeight: "700" },
   // ✅ NEW: Admin button style
-  adminBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#4F46E5", paddingHorizontal: 28, paddingVertical: 12, borderRadius: 25, marginTop: 14 },
-  adminBtnTxt: { color: "#000", fontWeight: "900", fontSize: 13, letterSpacing: 1 },
-  stats: { flexDirection: "row", margin: 20, backgroundColor: "#FFFFFF", borderRadius: 20, paddingVertical: 20 },
+  adminBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.accent, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 25, marginTop: 14 },
+  adminBtnTxt: { color: THEME.bg, fontWeight: "900", fontSize: 13, letterSpacing: 1 },
+  stats: { flexDirection: "row", margin: 20, backgroundColor: THEME.surface, borderRadius: 20, paddingVertical: 20 },
   statBox: { flex: 1, alignItems: "center" },
-  statValue: { fontWeight: "800", color: "#1A1A1A", fontSize: 18 },
-  statLabel: { fontSize: 9, color: "#4F46E5", marginTop: 4, textTransform: "uppercase" },
-  tabs: { flexDirection: "row", justifyContent: "space-around", borderBottomWidth: 1, borderBottomColor: "#FFFFFF" },
+  statValue: { fontWeight: "800", color: THEME.text, fontSize: 18 },
+  statLabel: { fontSize: 9, color: THEME.accent, marginTop: 4, textTransform: "uppercase" },
+  tabs: { flexDirection: "row", justifyContent: "space-around", borderBottomWidth: 1, borderBottomColor: THEME.border },
   tab: { paddingVertical: 18 },
-  activeTab: { borderBottomWidth: 3, borderBottomColor: "#4F46E5" },
-  tabText: { color: "#4F46E5", fontWeight: "bold" },
-  activeTabText: { color: "#4F46E5" },
+  activeTab: { borderBottomWidth: 3, borderBottomColor: THEME.accent },
+  tabText: { color: THEME.muted, fontWeight: "bold" },
+  activeTabText: { color: THEME.accent },
   feed: { padding: 20 },
-  emptyText: { color: "#4F46E5", textAlign: "center", marginTop: 40, fontStyle: "italic", fontSize: 16 },
+  emptyText: { color: THEME.muted, textAlign: "center", marginTop: 40, fontStyle: "italic", fontSize: 16 },
   bookWrap: { width: 140, marginRight: 20 },
-  goldFrame: { width: "100%", height: 200, borderRadius: 12, borderWidth: 2, borderColor: "#4F46E5", overflow: "hidden" },
+  goldFrame: { width: "100%", height: 200, borderRadius: 12, borderWidth: 2, borderColor: THEME.accent, overflow: "hidden" },
   coverImg: { width: "100%", height: "100%" },
-  bTitle: { color: "#1A1A1A", fontWeight: "bold", marginTop: 8, fontSize: 11 },
-  statGrid: { flexDirection: "row", justifyContent: "space-between", marginTop: 10, backgroundColor: "#FFFFFF", borderRadius: 8, padding: 5 },
+  bTitle: { color: THEME.text, fontWeight: "bold", marginTop: 8, fontSize: 11 },
+  statGrid: { flexDirection: "row", justifyContent: "space-between", marginTop: 10, backgroundColor: THEME.surface, borderRadius: 8, padding: 5 },
   gridBox: { alignItems: "center", flex: 1, flexDirection: "row", justifyContent: "center" },
-  numberFrame: { backgroundColor: "#F8FAFC", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, marginLeft: 4 },
-  gridNum: { color: "#4F46E5", fontSize: 10, fontWeight: "900" },
-  commentItem: { backgroundColor: "#FFFFFF", padding: 15, borderRadius: 10, marginBottom: 10, borderLeftWidth: 3, borderLeftColor: "#4F46E5" },
-  commentText: { color: "#1A1A1A" },
+  numberFrame: { backgroundColor: THEME.surface2, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, marginLeft: 4 },
+  gridNum: { color: THEME.accent, fontSize: 10, fontWeight: "900" },
+  commentItem: { backgroundColor: THEME.surface, padding: 15, borderRadius: 10, marginBottom: 10, borderLeftWidth: 3, borderLeftColor: THEME.accent },
+  commentText: { color: THEME.text },
 });

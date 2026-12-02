@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
   ScrollView, Alert, KeyboardAvoidingView, Platform, Switch,
@@ -6,15 +6,22 @@ import {
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useTheme } from "@/contexts/ThemeContext";
 
-const THEME = {
-  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#4F46E5",
-  purple: "#8E2DE2", danger: "#FF3B30", textMuted: "#666", border: "#222",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", surface: "#1E1135", raised: "#2D1B4D", accent: "#FFD700",
+  purple: "#A78BFA", danger: "#FF3B30", text: "#EDE8F5", textMuted: "#A99BBE", border: "#3B2560",
+} : {
+  bg: "#F8FAFC", surface: "#FFFFFF", raised: "#F1F5F9", accent: "#2563EB",
+  purple: "#4F46E5", danger: "#DC2626", text: "#0F172A", textMuted: "#64748B", border: "#E2E8F0",
 };
 
 const GROUP_PHASES = ["reading", "discussion", "writing", "review", "published"];
 
 export default function GroupSettings({ groupId, groupData }: { groupId: string; groupData?: any }) {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const [name, setName] = useState(groupData?.name || "");
   const [bio, setBio] = useState(groupData?.bio || "");
   const [isPublic, setIsPublic] = useState(groupData?.visibility !== "private");
@@ -175,35 +182,35 @@ export default function GroupSettings({ groupId, groupData }: { groupId: string;
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   scroll: { padding: 24 },
   section: { marginBottom: 36 },
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },
   sectionLabel: { color: THEME.accent, fontSize: 10, fontWeight: "900", letterSpacing: 2 },
   inputCard: { backgroundColor: THEME.surface, borderRadius: 20, borderWidth: 1, borderColor: THEME.border, padding: 20 },
-  innerLabel: { color: "#444", fontSize: 9, fontWeight: "900", letterSpacing: 1, marginBottom: 8 },
-  input: { color: "#0F172A", fontSize: 15, paddingVertical: 8, fontWeight: "600" },
+  innerLabel: { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1, marginBottom: 8 },
+  input: { color: THEME.text, fontSize: 15, paddingVertical: 8, fontWeight: "600" },
   bioInput: { minHeight: 80, textAlignVertical: "top", lineHeight: 22 },
-  divider: { height: 1, backgroundColor: "#F1F5F9", marginVertical: 14 },
+  divider: { height: 1, backgroundColor: THEME.border, marginVertical: 14 },
   saveBtn: { marginTop: 14, backgroundColor: THEME.accent, padding: 18, borderRadius: 16, alignItems: "center" },
   saveBtnText: { color: "#000", fontWeight: "900", fontSize: 12, letterSpacing: 1 },
   phaseRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  phaseChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: "#E2E8F0", backgroundColor: "#FFFFFF" },
+  phaseChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.surface },
   phaseChipActive: { backgroundColor: THEME.accent, borderColor: THEME.accent },
-  phaseChipText: { color: "#555", fontSize: 9, fontWeight: "900", letterSpacing: 1 },
-  phaseHint: { color: "#333", fontSize: 11, marginTop: 10, lineHeight: 16 },
+  phaseChipText: { color: THEME.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  phaseHint: { color: THEME.textMuted, fontSize: 11, marginTop: 10, lineHeight: 16 },
   settingsCard: { backgroundColor: THEME.surface, borderRadius: 20, borderWidth: 1, borderColor: THEME.border, overflow: "hidden" },
   settingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 18 },
   settingLeft: { flexDirection: "row", alignItems: "center", flex: 1, marginRight: 10 },
-  settingTitle: { color: "#0F172A", fontWeight: "700", fontSize: 14 },
+  settingTitle: { color: THEME.text, fontWeight: "700", fontSize: 14 },
   settingSub: { color: THEME.textMuted, fontSize: 11, marginTop: 2, lineHeight: 16 },
   publishBtn: { flexDirection: "row", alignItems: "center", backgroundColor: THEME.purple, padding: 18, borderRadius: 18, gap: 14 },
   publishIconCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.15)", justifyContent: "center", alignItems: "center" },
-  publishTitle: { color: "#0F172A", fontWeight: "900", fontSize: 14 },
+  publishTitle: { color: THEME.text, fontWeight: "900", fontSize: 14 },
   publishSub: { color: "rgba(255,255,255,0.6)", fontSize: 11, marginTop: 2 },
   dangerCard: { backgroundColor: THEME.surface, borderRadius: 20, borderWidth: 1, borderColor: THEME.border },
   dangerRow: { padding: 20 },
-  dangerTitle: { color: "#0F172A", fontWeight: "800", fontSize: 14 },
-  dangerSub: { color: "#444", fontSize: 11, marginTop: 4 },
+  dangerTitle: { color: THEME.text, fontWeight: "800", fontSize: 14 },
+  dangerSub: { color: THEME.textMuted, fontSize: 11, marginTop: 4 },
 });

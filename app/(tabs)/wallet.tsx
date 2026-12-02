@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useTheme } from "@/contexts/ThemeContext";
 import { auth, db } from "../../lib/firebase";
 import {
   doc,
@@ -30,19 +31,16 @@ import {
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg: "#F8FAFC",
-  card: "#FFFFFF",
-  card2: "#F1F5F9",
-  gold: "#4F46E5",
-  goldText: "#4F46E5",
-  goldDim: "rgba(79,70,229,0.12)",
-  purple: "#4F46E5",
-  purpleBright: "#8B5CF6",
-  text: "#1A1A1A",
-  textMuted: "#6B6B6B",
-  green: "#22C55E",
-  red: "#EF4444",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", card: "#1E1135", card2: "#2D1B4D",
+  gold: "#FFD700", goldText: "#FFD700", goldDim: "rgba(255,215,0,0.12)",
+  purple: "#6D28D9", purpleBright: "#A78BFA", text: "#EDE8F5",
+  textMuted: "#A99BBE", green: "#22C55E", red: "#EF4444",
+} : {
+  bg: "#F8FAFC", card: "#FFFFFF", card2: "#F1F5F9",
+  gold: "#2563EB", goldText: "#2563EB", goldDim: "rgba(37,99,235,0.10)",
+  purple: "#4F46E5", purpleBright: "#4F46E5", text: "#0F172A",
+  textMuted: "#64748B", green: "#16A34A", red: "#DC2626",
 };
 
 const formatNaira = (val: any) => {
@@ -58,21 +56,29 @@ const formatDate = (ts: any) => {
 };
 
 // ── EARNING ROW ───────────────────────────────────────────────────────────
-const EarningRow = ({ icon, label, desc, val, color }: any) => (
-  <View style={styles.earningRow}>
-    <View style={[styles.earningIcon, { borderColor: color + "50", backgroundColor: color + "15" }]}>
-      <MaterialCommunityIcons name={icon} size={20} color={color} />
+const EarningRow = ({ icon, label, desc, val, color }: any) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  return (
+    <View style={styles.earningRow}>
+      <View style={[styles.earningIcon, { borderColor: color + "50", backgroundColor: color + "15" }]}>
+        <MaterialCommunityIcons name={icon} size={20} color={color} />
+      </View>
+      <View style={{ flex: 1, marginLeft: 14 }}>
+        <Text style={styles.earningLabel}>{label}</Text>
+        <Text style={styles.earningDesc}>{desc}</Text>
+      </View>
+      <Text style={[styles.earningVal, { color }]}>{formatNaira(val)}</Text>
     </View>
-    <View style={{ flex: 1, marginLeft: 14 }}>
-      <Text style={styles.earningLabel}>{label}</Text>
-      <Text style={styles.earningDesc}>{desc}</Text>
-    </View>
-    <Text style={[styles.earningVal, { color }]}>{formatNaira(val)}</Text>
-  </View>
-);
+  );
+};
 
 // ── TX STATUS BADGE ───────────────────────────────────────────────────────
 const StatusBadge = ({ status }: { status: string }) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const colors: Record<string, string> = {
     pending: THEME.gold,
     processing: THEME.purpleBright,
@@ -90,6 +96,9 @@ const StatusBadge = ({ status }: { status: string }) => {
 
 // ── MAIN SCREEN ───────────────────────────────────────────────────────────
 export default function WalletScreen() {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const user = auth.currentUser;
   const [activeTab, setActiveTab] = useState<"overview" | "withdraw" | "history">("overview");
   const [walletData, setWalletData] = useState<any>(null);
@@ -625,7 +634,7 @@ export default function WalletScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   centered: { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center" },
 

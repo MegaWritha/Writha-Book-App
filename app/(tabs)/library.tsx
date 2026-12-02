@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   Image, Dimensions, ActivityIndicator, Animated,
@@ -13,23 +13,20 @@ import {
   setDoc, serverTimestamp,
 } from "firebase/firestore";
 import { LinearGradient } from "expo-linear-gradient";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg: "#F8FAFC",
-  ui: "#FFFFFF",
-  ui2: "#F1F5F9",
-  ui3: "#E2E8F0",
-  accent: "#4F46E5",
-  accentDim: "rgba(79,70,229,0.10)",
-  purple: "#4F46E5",
-  purpleLight: "#4F46E5",
-  text: "#1A1A1A",
-  textMuted: "#6B6B6B",
-  green: "#22C55E",
-  red: "#EF4444",
-  blue: "#38BDF8",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D", ui3: "#3B2560",
+  accent: "#FFD700", accentDim: "rgba(255,215,0,0.12)",
+  purple: "#6D28D9", purpleLight: "#A78BFA", text: "#EDE8F5",
+  textMuted: "#A99BBE", green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
+} : {
+  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9", ui3: "#E2E8F0",
+  accent: "#2563EB", accentDim: "rgba(37,99,235,0.10)",
+  purple: "#4F46E5", purpleLight: "#4F46E5", text: "#0F172A",
+  textMuted: "#64748B", green: "#16A34A", red: "#DC2626", blue: "#0284C7",
 };
 
 type TabType = "reading" | "purchased" | "drafts" | "published" | "submissions" | "stats";
@@ -64,31 +61,39 @@ const TABS: { id: TabType; icon: string; label: string }[] = [
   { id: "stats",       icon: "chart-box-outline",          label: "Stats"      },
 ];
 
-const STATUS_CONFIG: Record<string, { color: string; label: string }> = {
+const getStatusConfig = (THEME: ReturnType<typeof getTheme>): Record<string, { color: string; label: string }> => ({
   draft:        { color: THEME.textMuted, label: "DRAFT"         },
   submitted:    { color: THEME.accent,    label: "IN REVIEW"     },
   under_review: { color: THEME.purple,    label: "REVIEWING"     },
   rejected:     { color: THEME.red,       label: "NEEDS CHANGES" },
   published:    { color: THEME.green,     label: "LIVE"          },
-};
+});
 
-const StatBox = ({ label, val, color, icon }: any) => (
-  <View style={styles.statTile}>
-    <View style={[styles.statTileIcon, { backgroundColor: color + "20" }]}>
-      <Ionicons name={icon} size={20} color={color} />
+const StatBox = ({ label, val, color, icon }: any) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  return (
+    <View style={styles.statTile}>
+      <View style={[styles.statTileIcon, { backgroundColor: color + "20" }]}>
+        <Ionicons name={icon} size={20} color={color} />
+      </View>
+      <Text style={[styles.statTileVal, { color }]}>{val}</Text>
+      <Text style={styles.statTileLabel}>{label}</Text>
     </View>
-    <Text style={[styles.statTileVal, { color }]}>{val}</Text>
-    <Text style={styles.statTileLabel}>{label}</Text>
-  </View>
-);
+  );
+};
 
 const BookCard = ({
   item, tab, onPress,
 }: {
   item: BookItem; tab: TabType; onPress: () => void;
 }) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const statusCfg = STATUS_CONFIG[item.status || ""] || null;
+  const statusCfg = getStatusConfig(THEME)[item.status || ""] || null;
 
   const handlePressIn = () =>
     Animated.spring(scaleAnim, { toValue: 0.96, useNativeDriver: true, friction: 8 }).start();
@@ -155,6 +160,9 @@ const BookCard = ({
 
 // ── MAIN SCREEN ───────────────────────────────────────────────────────────
 export default function LibraryScreen() {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<TabType>("reading");
   const [readingList, setReadingList] = useState<BookItem[]>([]);
@@ -621,7 +629,7 @@ export default function LibraryScreen() {
 
 const CARD_WIDTH = (width - 52) / 2;
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.bg },
   centered: { flex: 1, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center" },
   header: { paddingHorizontal: 20, paddingBottom: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
