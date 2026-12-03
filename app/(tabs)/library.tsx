@@ -488,7 +488,7 @@ export default function LibraryScreen() {
                 {activeTab === "saved" ? (
                   <TouchableOpacity
                     style={styles.emptyActionBtn}
-                    onPress={() => router.push("/(tabs)/discover" as any)}
+                    onPress={() => router.push({ pathname: "/(tabs)/explore", params: { section: "activities" } } as any)}
                   >
                     <Ionicons name="compass-outline" size={16} color={THEME.buttonText} />
                     <Text style={styles.emptyActionBtnTxt}>Explore learning activities</Text>
@@ -565,7 +565,7 @@ export default function LibraryScreen() {
                         style={styles.savedActivityCard}
                       >
                         <TouchableOpacity
-                          onPress={() => router.push({ pathname: "/(tabs)/discover", params: { eventId: item.eventId } } as any)}
+                          onPress={() => router.push({ pathname: "/(tabs)/explore", params: { section: "activities", eventId: item.eventId } } as any)}
                           activeOpacity={0.8}
                         >
                           <View style={styles.savedActivityIcon}>

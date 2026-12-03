@@ -59,6 +59,13 @@ export default function TabLayout() {
       />
       
       <Tabs.Screen
+        name="explore"
+        options={{
+          tabBarIcon: ({ color }) => <Ionicons name="compass-sharp" size={23} color={color as string} />,
+        }}
+      />
+
+      <Tabs.Screen
         name="friends"
         options={{
           tabBarIcon: ({ color }) => <Ionicons name="people-sharp" size={24} color={color as string} />,
@@ -68,27 +75,6 @@ export default function TabLayout() {
           } : { tabBarBadge: undefined }),
         }}
       />
-      
-      <Tabs.Screen
-        name="feed"
-        options={{
-          tabBarIcon: ({ color }) => <Ionicons name="grid-sharp" size={22} color={color as string} />,
-        }}
-      />
-
-      <Tabs.Screen
-        name="discover"
-        options={{
-          tabBarIcon: ({ color }) => <Ionicons name="compass-outline" size={22} color={color as string} />,
-        }}
-      />
-      
-      <Tabs.Screen
-        name="wallet"
-        options={{
-          tabBarIcon: ({ color }) => <Ionicons name="wallet-sharp" size={22} color={color as string} />,
-        }}
-      />
 
       <Tabs.Screen
         name="profile"
@@ -96,6 +82,10 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <Ionicons name="person-sharp" size={22} color={color as string} />,
         }}
       />
+
+      <Tabs.Screen name="feed" options={{ href: null }} />
+      <Tabs.Screen name="discover" options={{ href: null }} />
+      <Tabs.Screen name="wallet" options={{ href: null }} />
     </Tabs>
   );
 }

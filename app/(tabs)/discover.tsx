@@ -93,7 +93,7 @@ const defaultEventStartDate = () => {
   return initial;
 };
 
-export default function DiscoverScreen() {
+export default function DiscoverScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const { isDark } = useTheme();
   const THEME = getScreenTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
@@ -468,7 +468,7 @@ export default function DiscoverScreen() {
   ) : null;
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View style={[styles.screen, !embedded && { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <View>
           <Text style={styles.kicker}>WRITHA · LEARN TOGETHER</Text>

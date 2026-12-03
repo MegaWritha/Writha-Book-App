@@ -1200,7 +1200,7 @@ export default function SocialScreen() {
                         disabled={!actorId}
                         onPress={() => {
                           if (!actorId) return;
-                          if (notif.type === "event_rsvp" && notif.eventId) router.push({ pathname: "/(tabs)/discover", params: { eventId: notif.eventId } });
+                          if (notif.type === "event_rsvp" && notif.eventId) router.push({ pathname: "/(tabs)/explore", params: { section: "activities", eventId: notif.eventId } });
                           else if (notif.type === "message") router.push(`/chat/${actorId}` as any);
                           else router.push({ pathname: "/profile/[id]", params: { id: actorId } });
                         }}

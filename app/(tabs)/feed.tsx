@@ -356,7 +356,7 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
                       disabled={!actorId}
                       onPress={() => {
                         if (!actorId) return;
-                        if (notif.type === "event_rsvp" && notif.eventId) router.push({ pathname: "/(tabs)/discover", params: { eventId: notif.eventId } });
+                        if (notif.type === "event_rsvp" && notif.eventId) router.push({ pathname: "/(tabs)/explore", params: { section: "activities", eventId: notif.eventId } });
                         else if (notif.type === "message") router.push(`/chat/${actorId}` as any);
                         else router.push({ pathname: "/profile/[id]", params: { id: actorId } });
                       }}
@@ -851,7 +851,7 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
 });
 
 // ── MAIN SCREEN ───────────────────────────────────────────────────────────
-export default function GlobalFeedTab() {
+export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean } = {}) {
   const { isDark } = useTheme();
   const THEME = getTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
@@ -1026,7 +1026,7 @@ export default function GlobalFeedTab() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={embedded ? [] : ["top"]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* Header */}

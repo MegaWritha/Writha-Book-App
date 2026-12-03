@@ -13,6 +13,8 @@ import {
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import { safeBack } from "@/lib/navigation";
 import { useTheme } from "@/contexts/ThemeContext";
 import { auth, db } from "../../lib/firebase";
 import {
@@ -99,6 +101,7 @@ export default function WalletScreen() {
   const { isDark } = useTheme();
   const THEME = getTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const router = useRouter();
   const user = auth.currentUser;
   const [activeTab, setActiveTab] = useState<"overview" | "withdraw" | "history">("overview");
   const [walletData, setWalletData] = useState<any>(null);
@@ -280,6 +283,10 @@ export default function WalletScreen() {
 
         {/* HEADER */}
         <View style={styles.header}>
+          <TouchableOpacity style={styles.walletBackBtn} onPress={() => safeBack(router)} accessibilityRole="button" accessibilityLabel="Back">
+            <Ionicons name="chevron-back" size={18} color={THEME.goldText} />
+            <Text style={styles.walletBackTxt}>Back</Text>
+          </TouchableOpacity>
           <Text style={styles.headerSmall}>WRITHA</Text>
           <Text style={styles.headerTitle}>Earnings Vault</Text>
         </View>
@@ -640,6 +647,8 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
 
   // Header
   header: { paddingTop: 60, paddingHorizontal: 24, marginBottom: 24 },
+  walletBackBtn: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: THEME.card2, marginBottom: 14 },
+  walletBackTxt: { color: THEME.goldText, fontSize: 11, fontWeight: "800" },
   headerSmall: { color: THEME.goldText, fontSize: 11, fontWeight: "900", letterSpacing: 4 },
   headerTitle: { color: THEME.text, fontSize: 32, fontWeight: "900", marginTop: 4 },
 

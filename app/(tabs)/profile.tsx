@@ -196,6 +196,21 @@ export default function ProfileScreen() {
         <TouchableOpacity style={styles.editBtn} onPress={() => router.push("/edit-profile")}>
           <Text style={styles.editText}>Edit Profile</Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.walletShortcut}
+          onPress={() => router.push("/(tabs)/wallet" as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open wallet and payouts"
+        >
+          <View style={styles.walletShortcutIcon}>
+            <Ionicons name="wallet-outline" size={19} color={THEME.accent} />
+          </View>
+          <View style={styles.walletShortcutCopy}>
+            <Text style={styles.walletShortcutTitle}>Wallet & payments</Text>
+            <Text style={styles.walletShortcutSub}>Balance, purchases and payouts</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={THEME.muted} />
+        </TouchableOpacity>
 
         {/* ✅ ADMIN BUTTON — only visible if isAdmin is true */}
         {isAdmin && (
@@ -316,6 +331,11 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   bio: { marginTop: 12, textAlign: "center", color: THEME.muted, lineHeight: 22 },
   editBtn: { marginTop: 20, paddingHorizontal: 40, paddingVertical: 12, borderRadius: 25, borderWidth: 1, borderColor: THEME.accent },
   editText: { color: THEME.accent, fontWeight: "700" },
+  walletShortcut: { width: "100%", flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: THEME.surface, borderRadius: 16, borderWidth: 1, borderColor: THEME.border, padding: 12, marginTop: 14 },
+  walletShortcutIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: THEME.surface2 },
+  walletShortcutCopy: { flex: 1, alignItems: "flex-start" },
+  walletShortcutTitle: { color: THEME.text, fontSize: 13, fontWeight: "800" },
+  walletShortcutSub: { color: THEME.muted, fontSize: 10, marginTop: 3 },
   // ✅ NEW: Admin button style
   adminBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.accent, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 25, marginTop: 14 },
   adminBtnTxt: { color: THEME.bg, fontWeight: "900", fontSize: 13, letterSpacing: 1 },
