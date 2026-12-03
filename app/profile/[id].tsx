@@ -312,6 +312,22 @@ export default function ScholarProfileScreen() {
       <View style={[styles.identity, { backgroundColor: colors.background }]}>
         <Text style={[styles.name, { color: colors.text }]}>{getDisplayName()}</Text>
         <Text style={[styles.username, { color: colors.primary }]}>@{getUsername()}</Text>
+        <View style={styles.actionRow}>
+          {isMe ? (
+            <TouchableOpacity style={styles.editBtn} onPress={() => router.push("/edit-profile" as any)}>
+              <Ionicons name="pencil" size={16} color={THEME.accent} />
+              <Text style={styles.editBtnTxt}>Edit Profile</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.otherActions}>
+              <FollowButton targetUserId={id} />
+              <TouchableOpacity style={[styles.msgBtn, { backgroundColor: colors.primary }]} onPress={() => router.push(`/chat/${id}` as any)} accessibilityRole="button" accessibilityLabel="Message this person">
+                <Ionicons name="chatbubble-ellipses" size={17} color={isDark ? "#0B1220" : "#FFFFFF"} />
+                <Text style={[styles.msgBtnText, { color: isDark ? "#0B1220" : "#FFFFFF" }]}>Message</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
         {profile?.bio ? (
           <Text style={[styles.bio, { color: colors.textSecondary }]}>{profile.bio}</Text>
         ) : (
@@ -327,22 +343,6 @@ export default function ScholarProfileScreen() {
           </ScrollView>
         )}
 
-        {/* ✅ FIX: authReady guard ensures isMe is never wrong due to auth timing */}
-        <View style={styles.actionRow}>
-          {isMe ? (
-            <TouchableOpacity style={styles.editBtn} onPress={() => router.push("/edit-profile" as any)}>
-              <Ionicons name="pencil" size={16} color={THEME.accent} />
-              <Text style={styles.editBtnTxt}>Edit Profile</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.otherActions}>
-              <FollowButton targetUserId={id} />
-              <TouchableOpacity style={[styles.msgBtn, { backgroundColor: colors.primary }]} onPress={() => router.push(`/chat/${id}` as any)}>
-                <Ionicons name="chatbubble-ellipses" size={18} color={isDark ? "#0B1220" : "#FFFFFF"} />
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
       </View>
 
       <View style={[styles.statsRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -450,11 +450,12 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   tagsRow: { marginTop: 12 },
   genreTag: { backgroundColor: THEME.ui2, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10, marginRight: 8, borderWidth: 1, borderColor: THEME.purple },
   genreTagTxt: { color: THEME.purpleLight, fontSize: 11, fontWeight: "700" },
-  actionRow: { marginTop: 20, marginBottom: 4 },
+  actionRow: { width: "100%", marginTop: 14, marginBottom: 4 },
   editBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 16, borderWidth: 1.5, borderColor: THEME.accent },
   editBtnTxt: { color: THEME.accent, fontWeight: "800", fontSize: 14 },
-  otherActions: { flexDirection: "row", alignItems: "center", gap: 12 },
-  msgBtn: { backgroundColor: THEME.accent, width: 46, height: 46, borderRadius: 14, justifyContent: "center", alignItems: "center" },
+  otherActions: { width: "100%", flexDirection: "row", alignItems: "center", gap: 10 },
+  msgBtn: { flex: 1, minHeight: 48, borderRadius: 16, justifyContent: "center", alignItems: "center", flexDirection: "row", gap: 8 },
+  msgBtnText: { fontSize: 14, fontWeight: "900" },
   statsRow: { flexDirection: "row", marginHorizontal: 20, marginTop: 24, backgroundColor: THEME.ui, borderRadius: 20, paddingVertical: 18, borderWidth: 1, borderColor: THEME.ui2 },
   statBox: { flex: 1, alignItems: "center" },
   statBorder: { borderRightWidth: 1, borderRightColor: THEME.ui2 },

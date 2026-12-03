@@ -5,7 +5,7 @@ export type TabType = "Chats" | "Friends" | "Groups";
 export type NotificationType = 
   | "like" | "comment" | "follow" | "purchase" | "review" 
   | "mention" | "weave" | "book_approved" | "book_rejected"
-  | "follow_request" | "follow_request_accepted";
+  | "follow_request" | "follow_request_accepted" | "message";
 
 export interface UserProfile {
   id: string;
@@ -53,6 +53,8 @@ export interface Notification {
   fromId?: string;
   fromUsername?: string;
   fromImage?: string;
+  preview?: string;
+  chatId?: string;
   requestStatus?: "pending" | "accepted" | "declined" | "cancelled";
   read: boolean;
   createdAt: Timestamp;

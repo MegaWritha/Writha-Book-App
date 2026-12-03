@@ -25,6 +25,8 @@ import {
   query,
   orderBy,
   serverTimestamp,
+  increment,
+  runTransaction,
   updateDoc,
   deleteDoc,
   writeBatch,
@@ -134,6 +136,50 @@ export default function ChatScreen() {
     await setDoc(ref, { participants: [currentUser, otherId] }, { merge: true });
   };
 
+  const persistMessage = async (messageData: Record<string, any>, preview: string) => {
+    if (!currentUser || !otherId || !chatId) throw new Error("This chat is not ready yet.");
+    const chatRef = doc(db, "chats", chatId);
+    const messageRef = doc(collection(db, "chats", chatId, "messages"));
+    const notificationRef = doc(collection(db, "users", otherId, "notifications"));
+    const senderName = auth.currentUser?.displayName || "A Writha reader";
+    const sentAt = serverTimestamp();
+
+    await runTransaction(db, async (transaction) => {
+      const chatSnapshot = await transaction.get(chatRef);
+      const chat = chatSnapshot.data() || {};
+      const unreadCount = Number(chat.unreadCount?.[otherId] || 0);
+      const shouldNotify = unreadCount === 0;
+
+      transaction.set(messageRef, {
+        ...messageData,
+        senderId: currentUser,
+        createdAt: sentAt,
+        read: false,
+      });
+      transaction.update(chatRef, {
+        lastMessage: preview,
+        lastMessageAt: sentAt,
+        [`unreadCount.${otherId}`]: increment(1),
+        [`typingStatus.${currentUser}`]: false,
+        ...(shouldNotify ? { [`notificationIdsByUser.${otherId}`]: notificationRef.id } : {}),
+      });
+
+      if (shouldNotify) {
+        transaction.set(notificationRef, {
+          type: "message",
+          fromId: currentUser,
+          fromUserId: currentUser,
+          fromUsername: senderName,
+          message: `${senderName} sent you a message.`,
+          preview: preview.slice(0, 120),
+          chatId,
+          read: false,
+          createdAt: sentAt,
+        });
+      }
+    });
+  };
+
   useEffect(() => {
     if (!currentUser || !otherId) {
       setError("This chat link is missing a user ID. Return to Friends and open the chat again.");
@@ -155,6 +201,10 @@ export default function ChatScreen() {
           setChatSettings(data);
           setIsOtherTyping(data?.typingStatus?.[otherId] || false);
           setPinnedMessage(data?.pinnedMessage || null);
+          const notificationId = data.notificationIdsByUser?.[currentUser];
+          if (notificationId) {
+            updateDoc(doc(db, "users", currentUser, "notifications", notificationId), { read: true }).catch(() => {});
+          }
         });
 
         const msgQuery = query(
@@ -189,13 +239,12 @@ export default function ChatScreen() {
           setLoading(false);
 
           const unread = msgs.filter((m) => !m.read && m.senderId === otherId);
-          if (unread.length > 0) {
-            const batch = writeBatch(db);
-            unread.forEach((m) =>
-              batch.update(doc(db, "chats", chatId, "messages", m.id), { read: true })
-            );
-            batch.commit().catch(console.error);
-          }
+          const batch = writeBatch(db);
+          unread.forEach((m) =>
+            batch.update(doc(db, "chats", chatId, "messages", m.id), { read: true })
+          );
+          batch.update(doc(db, "chats", chatId), { [`unreadCount.${currentUser}`]: 0 });
+          batch.commit().catch(console.error);
         }, (err) => {
           console.error(err);
           setError("Failed to load messages.");
@@ -240,22 +289,14 @@ export default function ChatScreen() {
       : null;
 
     try {
-      await addDoc(collection(db, "chats", chatId, "messages"), {
-        senderId: currentUser,
+      await persistMessage({
         type: msgType,
         text: msgContent,
-        createdAt: serverTimestamp(),
-        read: false,
         reactions: {},
         expiresAt,
         isForwarded: false,
         replyTo: replyData ? { text: replyData.text, senderId: replyData.senderId } : null,
-      });
-      await setDoc(
-        doc(db, "chats", chatId),
-        { lastMessage: msgContent, lastMessageAt: serverTimestamp(), [`typingStatus.${currentUser}`]: false },
-        { merge: true }
-      );
+      }, msgContent);
     } catch (e) {
       console.error(e);
       Alert.alert("Error", "Failed to send message.");
@@ -303,24 +344,16 @@ export default function ChatScreen() {
 
       // Save voice note as text ref (in production upload to Firebase Storage)
       // For now store URI locally and send as voice type
-      await addDoc(collection(db, "chats", chatId, "messages"), {
-        senderId: currentUser,
+      await persistMessage({
         type: "voice",
         text: `🎤 Voice note (${duration}s)`,
         voiceUrl: uri,
         voiceDuration: duration,
-        createdAt: serverTimestamp(),
-        read: false,
         reactions: {},
         expiresAt: null,
         isForwarded: false,
         replyTo: null,
-      });
-      await setDoc(
-        doc(db, "chats", chatId),
-        { lastMessage: `🎤 Voice note`, lastMessageAt: serverTimestamp() },
-        { merge: true }
-      );
+      }, "🎤 Voice note");
     } catch (e) {
       console.error(e);
     }
@@ -485,7 +518,7 @@ export default function ChatScreen() {
 
       <Modal visible={showSettingsModal} transparent animationType="fade" onRequestClose={() => setShowSettingsModal(false)}>
         <View style={styles.modalOverlay}>
-          <TouchableOpacity style={StyleSheet.absoluteFillObject} activeOpacity={1} onPress={() => setShowSettingsModal(false)} />
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setShowSettingsModal(false)} />
           <View style={styles.settingsModal}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Chat Settings</Text>

@@ -78,12 +78,13 @@ export default function FollowButton({ targetUserId }: { targetUserId: string })
 
 const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   btn: {
+    flex: 1,
     paddingVertical: 12,
-    paddingHorizontal: 24,
+    paddingHorizontal: 10,
     borderRadius: 25,
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 140,
+    minWidth: 0,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,

@@ -328,6 +328,7 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
     follow:        { icon: "person-add",       color: THEME.purple      },
     follow_request: { icon: "person-add",      color: THEME.purple      },
     follow_request_accepted: { icon: "checkmark-circle", color: THEME.green },
+    message:       { icon: "chatbubble-ellipses", color: THEME.blue },
     purchase:      { icon: "cart",             color: THEME.green       },
     review:        { icon: "shield-checkmark", color: THEME.accent      },
     mention:       { icon: "at-circle",        color: THEME.purpleLight },
@@ -376,11 +377,16 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
                   <View style={styles.notifContent}>
                     <TouchableOpacity
                       disabled={!actorId}
-                      onPress={() => actorId && router.push({ pathname: "/profile/[id]", params: { id: actorId } })}
+                      onPress={() => {
+                        if (!actorId) return;
+                        if (notif.type === "message") router.push(`/chat/${actorId}` as any);
+                        else router.push({ pathname: "/profile/[id]", params: { id: actorId } });
+                      }}
                       accessibilityRole={actorId ? "button" : undefined}
                     >
                       <Text style={styles.notifItemTxt}>{notif.message || notif.body}</Text>
                     </TouchableOpacity>
+                    {!!notif.preview && <Text style={styles.notifPreview} numberOfLines={1}>{notif.preview}</Text>}
                     <Text style={styles.notifItemTime}>{formatTime(notif.createdAt)}</Text>
                   </View>
                   {notif.type === "follow" && !!actorId && (
@@ -1409,6 +1415,7 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   notifIconCircle: { width: 40, height: 40, borderRadius: 13, justifyContent: "center", alignItems: "center" },
   notifContent: { flex: 1 },
   notifItemTxt: { color: THEME.text, fontSize: 13, lineHeight: 18 },
+  notifPreview: { color: THEME.textMuted, fontSize: 12, marginTop: 3 },
   notifItemTime: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
   notifFollowBackBtn: { minWidth: 82, alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.purple },
   notifFollowingBtn: { backgroundColor: THEME.ui2, borderWidth: 1, borderColor: THEME.border },

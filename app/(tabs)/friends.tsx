@@ -79,6 +79,7 @@ const getNotifIcons = (THEME: ReturnType<typeof getTheme>): Record<string, { ico
   follow: { icon: "person-add", color: THEME.purple },
   follow_request: { icon: "person-add", color: THEME.purple },
   follow_request_accepted: { icon: "checkmark-circle", color: THEME.online },
+  message: { icon: "chatbubble-ellipses", color: THEME.blue },
   purchase: { icon: "cart", color: THEME.online },
   review: { icon: "shield-checkmark", color: THEME.accent },
   mention: { icon: "at-circle", color: THEME.purpleLight },
@@ -1070,11 +1071,16 @@ export default function SocialScreen() {
                     <View style={s.notifContent}>
                       <TouchableOpacity
                         disabled={!actorId}
-                        onPress={() => actorId && router.push({ pathname: "/profile/[id]", params: { id: actorId } })}
+                        onPress={() => {
+                          if (!actorId) return;
+                          if (notif.type === "message") router.push(`/chat/${actorId}` as any);
+                          else router.push({ pathname: "/profile/[id]", params: { id: actorId } });
+                        }}
                         accessibilityRole={actorId ? "button" : undefined}
                       >
                         <Text style={s.notifItemTxt}>{notif.message || notif.body || notif.type}</Text>
                       </TouchableOpacity>
+                      {!!notif.preview && <Text style={s.notifPreview} numberOfLines={1}>{notif.preview}</Text>}
                       <Text style={s.notifItemTime}>
                         {formatTime(notif.createdAt)}
                       </Text>
@@ -1701,6 +1707,7 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   },
   notifContent: { flex: 1 },
   notifItemTxt: { color: THEME.text, fontSize: 13, lineHeight: 18 },
+  notifPreview: { color: THEME.textMuted, fontSize: 12, marginTop: 3 },
   notifItemTime: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
   notifFollowBackBtn: { minWidth: 82, alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.purple },
   notifFollowingBtn: { backgroundColor: THEME.ui2, borderWidth: 1, borderColor: THEME.border },
