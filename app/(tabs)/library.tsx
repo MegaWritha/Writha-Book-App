@@ -19,13 +19,13 @@ const { width } = Dimensions.get("window");
 
 const getTheme = (isDark: boolean) => isDark ? {
   bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D", ui3: "#3B2560",
-  accent: "#FFD700", accentDim: "rgba(255,215,0,0.12)",
+  accent: "#FFD700", accentButton: "#FFD700", accentDim: "rgba(255,215,0,0.12)", buttonText: "#24143A",
   purple: "#6D28D9", purpleLight: "#A78BFA", text: "#EDE8F5",
   textMuted: "#A99BBE", green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
 } : {
   bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9", ui3: "#E2E8F0",
-  accent: "#2563EB", accentDim: "rgba(37,99,235,0.10)",
-  purple: "#4F46E5", purpleLight: "#4F46E5", text: "#0F172A",
+  accent: "#8A6500", accentButton: "#E3BC18", accentDim: "rgba(138,101,0,0.10)", buttonText: "#24143A",
+  purple: "#6D28D9", purpleLight: "#6D28D9", text: "#0F172A",
   textMuted: "#64748B", green: "#16A34A", red: "#DC2626", blue: "#0284C7",
 };
 
@@ -287,7 +287,7 @@ export default function LibraryScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#F8FAFC", "#F1F5F9"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={isDark ? ["#0F071A", "#120A20"] : ["#F8FAFC", "#F1F5F9"]} style={StyleSheet.absoluteFill} />
 
       {/* HEADER */}
       <View style={[styles.headerBtns, { paddingTop: insets.top + 12 }]}>
@@ -303,7 +303,7 @@ export default function LibraryScreen() {
           style={styles.writeBtn}
           onPress={() => setShowWriteModal(true)}
         >
-          <MaterialCommunityIcons name="pencil-plus" size={18} color="#000" />
+          <MaterialCommunityIcons name="pencil-plus" size={18} color={THEME.buttonText} />
           <Text style={styles.writeBtnTxt}>Write</Text>
         </TouchableOpacity>
       </View>
@@ -358,7 +358,7 @@ export default function LibraryScreen() {
               <MaterialCommunityIcons
                 name={tab.icon as any}
                 size={16}
-                color={isActive ? "#000" : THEME.textMuted}
+                color={isActive ? THEME.buttonText : THEME.textMuted}
               />
               <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>
                 {tab.label}
@@ -386,7 +386,7 @@ export default function LibraryScreen() {
         {activeTab === "stats" ? (
           <View style={styles.statsSection}>
             <View style={styles.mainStatCard}>
-              <LinearGradient colors={["#FFFFFF", "#F1F5F9"]} style={styles.mainStatGradient}>
+              <LinearGradient colors={isDark ? ["#1E1135", "#2D1B4D"] : ["#FFFFFF", "#F1F5F9"]} style={styles.mainStatGradient}>
                 <Text style={styles.mainStatVal}>{totalReads.toLocaleString()}</Text>
                 <Text style={styles.mainStatLabel}>TOTAL PORTFOLIO READS</Text>
                 <View style={styles.mainStatDivider} />
@@ -477,7 +477,7 @@ export default function LibraryScreen() {
                     style={styles.emptyActionBtn}
                     onPress={() => setShowWriteModal(true)}
                   >
-                    <MaterialCommunityIcons name="pencil-plus" size={16} color="#000" />
+                    <MaterialCommunityIcons name="pencil-plus" size={16} color={THEME.buttonText} />
                     <Text style={styles.emptyActionBtnTxt}>Open Studio</Text>
                   </TouchableOpacity>
                 )}
@@ -602,16 +602,16 @@ export default function LibraryScreen() {
             >
               <View style={styles.modalOptionIconDark}>
                 {creatingDraft ? (
-                  <ActivityIndicator color="#000" size="small" />
+                  <ActivityIndicator color={THEME.buttonText} size="small" />
                 ) : (
-                  <MaterialCommunityIcons name="pencil-plus" size={20} color="#000" />
+                  <MaterialCommunityIcons name="pencil-plus" size={20} color={THEME.buttonText} />
                 )}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalOptionTitleDark}>Start Fresh</Text>
                 <Text style={styles.modalOptionSubDark}>Begin a brand new book</Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color="#00000066" />
+              <Ionicons name="chevron-forward" size={16} color={THEME.buttonText} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -635,8 +635,8 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   header: { paddingHorizontal: 20, paddingBottom: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
   headerSmall: { color: THEME.accent, fontSize: 10, fontWeight: "900", letterSpacing: 4 },
   headerTitle: { color: THEME.text, fontSize: 28, fontWeight: "900", marginTop: 4 },
-  writeBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: THEME.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
-  writeBtnTxt: { color: "#000", fontWeight: "900", fontSize: 13 },
+  writeBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: THEME.accentButton, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
+  writeBtnTxt: { color: THEME.buttonText, fontWeight: "900", fontSize: 13 },
   headerBtns: { flexDirection: "row", gap: 8, alignItems: "center", paddingHorizontal: 20, paddingBottom: 12 },
   publishBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: THEME.accentDim, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: THEME.accent + "40" },
   publishBtnTxt: { color: THEME.accent, fontWeight: "900", fontSize: 13 },
@@ -648,16 +648,16 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   tabScroll: { maxHeight: 60 },
   tabScrollContent: { paddingHorizontal: 16, gap: 8, paddingBottom: 8 },
   tabItem: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.ui2 },
-  tabItemActive: { backgroundColor: THEME.accent, borderColor: THEME.accent },
+  tabItemActive: { backgroundColor: THEME.accentButton, borderColor: THEME.accentButton },
   tabLabel: { color: THEME.textMuted, fontSize: 11, fontWeight: "800" },
-  tabLabelActive: { color: "#000" },
+  tabLabelActive: { color: THEME.buttonText },
   tabBadge: { backgroundColor: THEME.ui2, borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
   tabBadgeActive: { backgroundColor: "rgba(0,0,0,0.2)" },
   tabBadgeTxt: { color: THEME.textMuted, fontSize: 9, fontWeight: "900" },
   scrollContent: { paddingHorizontal: 16, paddingTop: 16 },
   continueBanner: { height: 160, borderRadius: 20, overflow: "hidden", marginBottom: 20, borderWidth: 1, borderColor: THEME.ui2 },
-  continueBannerImg: { ...StyleSheet.absoluteFillObject },
-  continueBannerGrad: { ...StyleSheet.absoluteFillObject, justifyContent: "flex-end", padding: 16 },
+  continueBannerImg: { ...StyleSheet.absoluteFill },
+  continueBannerGrad: { ...StyleSheet.absoluteFill, justifyContent: "flex-end", padding: 16 },
   continueBannerSmall: { color: THEME.accent, fontSize: 9, fontWeight: "900", letterSpacing: 2 },
   continueBannerTitle: { color: THEME.text, fontSize: 18, fontWeight: "900", marginTop: 4 },
   continueBannerProgress: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 },
@@ -687,8 +687,8 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   emptyIconCircle: { width: 80, height: 80, borderRadius: 24, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center", marginBottom: 16, borderWidth: 1, borderColor: THEME.ui2 },
   emptyTitle: { color: THEME.text, fontSize: 18, fontWeight: "800" },
   emptySub: { color: THEME.textMuted, fontSize: 13, marginTop: 8, textAlign: "center", lineHeight: 20, paddingHorizontal: 24 },
-  emptyActionBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.accent, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 14, marginTop: 20 },
-  emptyActionBtnTxt: { color: "#000", fontWeight: "900", fontSize: 13 },
+  emptyActionBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.accentButton, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 14, marginTop: 20 },
+  emptyActionBtnTxt: { color: THEME.buttonText, fontWeight: "900", fontSize: 13 },
   statsSection: { gap: 16 },
   mainStatCard: { borderRadius: 24, overflow: "hidden", borderWidth: 1, borderColor: THEME.ui2 },
   mainStatGradient: { padding: 28, alignItems: "center" },
@@ -719,13 +719,13 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   modalTitle: { color: THEME.text, fontSize: 20, fontWeight: "900", textAlign: "center" },
   modalSub: { color: THEME.textMuted, fontSize: 13, textAlign: "center", lineHeight: 20 },
   modalOptionA: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: THEME.ui2, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: THEME.ui3, marginTop: 4 },
-  modalOptionB: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: THEME.accent, borderRadius: 18, padding: 16 },
+  modalOptionB: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: THEME.accentButton, borderRadius: 18, padding: 16 },
   modalOptionIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.1)", justifyContent: "center", alignItems: "center" },
   modalOptionIconDark: { width: 40, height: 40, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.15)", justifyContent: "center", alignItems: "center" },
   modalOptionTitle: { color: THEME.text, fontWeight: "800", fontSize: 14 },
   modalOptionSub: { color: THEME.textMuted, fontSize: 11, marginTop: 2 },
-  modalOptionTitleDark: { color: "#000", fontWeight: "800", fontSize: 14 },
-  modalOptionSubDark: { color: "#00000099", fontSize: 11, marginTop: 2 },
+  modalOptionTitleDark: { color: THEME.buttonText, fontWeight: "800", fontSize: 14 },
+  modalOptionSubDark: { color: THEME.buttonText, opacity: 0.72, fontSize: 11, marginTop: 2 },
   modalCancel: { alignItems: "center", paddingVertical: 12 },
   modalCancelTxt: { color: THEME.textMuted, fontWeight: "700", fontSize: 13 },
 });

@@ -33,13 +33,13 @@ const { width } = Dimensions.get("window");
 
 const getTheme = (isDark: boolean) => isDark ? {
   bg: "#0F071A", card: "#1E1135", card2: "#2D1B4D",
-  gold: "#FFD700", goldText: "#FFD700", goldDim: "rgba(255,215,0,0.12)",
+  gold: "#FFD700", goldText: "#FFD700", goldDim: "rgba(255,215,0,0.12)", strip: "#130B20",
   purple: "#6D28D9", purpleBright: "#A78BFA", text: "#EDE8F5",
   textMuted: "#A99BBE", green: "#22C55E", red: "#EF4444",
 } : {
   bg: "#F8FAFC", card: "#FFFFFF", card2: "#F1F5F9",
-  gold: "#2563EB", goldText: "#2563EB", goldDim: "rgba(37,99,235,0.10)",
-  purple: "#4F46E5", purpleBright: "#4F46E5", text: "#0F172A",
+  gold: "#E3BC18", goldText: "#8A6500", goldDim: "rgba(138,101,0,0.10)", strip: "#F1F5F9",
+  purple: "#6D28D9", purpleBright: "#6D28D9", text: "#0F172A",
   textMuted: "#64748B", green: "#16A34A", red: "#DC2626",
 };
 
@@ -80,7 +80,7 @@ const StatusBadge = ({ status }: { status: string }) => {
   const THEME = getTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
   const colors: Record<string, string> = {
-    pending: THEME.gold,
+    pending: THEME.goldText,
     processing: THEME.purpleBright,
     completed: THEME.green,
     failed: THEME.red,
@@ -264,7 +264,7 @@ export default function WalletScreen() {
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color={THEME.gold} size="large" />
+        <ActivityIndicator color={THEME.goldText} size="large" />
         <Text style={{ color: THEME.textMuted, marginTop: 12 }}>Loading wallet...</Text>
       </View>
     );
@@ -287,7 +287,7 @@ export default function WalletScreen() {
         {/* BALANCE CARD */}
         <View style={styles.balanceCardOuter}>
           <LinearGradient
-            colors={["#E2E8F0", "#FFFFFF", "#F8FAFC"]}
+            colors={isDark ? ["#1E1135", "#251640", "#1A1027"] : ["#FFFFFF", "#F8FAFC", "#F1F5F9"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.balanceCard}
@@ -299,7 +299,7 @@ export default function WalletScreen() {
                 <Text style={styles.balanceAmount}>{formatNaira(balance)}</Text>
               </View>
               <View style={styles.walletIconCircle}>
-                <Ionicons name="wallet" size={28} color={THEME.gold} />
+                <Ionicons name="wallet" size={28} color={THEME.goldText} />
               </View>
             </View>
 
@@ -323,7 +323,7 @@ export default function WalletScreen() {
               <View style={styles.earnedDivider} />
               <View style={styles.earnedBox}>
                 <Text style={styles.earnedLabel}>PENDING</Text>
-                <Text style={[styles.earnedVal, { color: THEME.gold }]}>
+                <Text style={[styles.earnedVal, { color: THEME.goldText }]}>
                   {formatNaira(
                     history
                       .filter((h) => h.status === "pending")
@@ -363,7 +363,7 @@ export default function WalletScreen() {
         {activeTab === "overview" && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>REVENUE BREAKDOWN</Text>
-            <EarningRow icon="book-open-variant" label="Book Royalties" desc="From book sales" val={walletData?.royalties} color={THEME.gold} />
+            <EarningRow icon="book-open-variant" label="Book Royalties" desc="From book sales" val={walletData?.royalties} color={THEME.goldText} />
             <EarningRow icon="feather" label="Critical Rewards" desc="Scholarship & reviews" val={walletData?.criticalRewards} color={THEME.purpleBright} />
             <EarningRow icon="heart-outline" label="Reader Tips" desc="Appreciation from readers" val={walletData?.tips} color="#F43F5E" />
             <EarningRow icon="eye-outline" label="Reading Credits" desc="Engagement earnings" val={walletData?.readingCredits} color={THEME.green} />
@@ -430,7 +430,7 @@ export default function WalletScreen() {
               <TextInput
                 style={styles.amountInput}
                 placeholder="0.00"
-                placeholderTextColor={THEME.card2}
+                placeholderTextColor={THEME.textMuted}
                 keyboardType="numeric"
                 value={withdrawAmount}
                 onChangeText={setWithdrawAmount}
@@ -463,7 +463,7 @@ export default function WalletScreen() {
                 </View>
                 <View style={[styles.summaryRow, { borderTopWidth: 1, borderTopColor: THEME.card2, paddingTop: 10, marginTop: 4 }]}>
                   <Text style={[styles.summaryLbl, { color: THEME.text, fontWeight: "800" }]}>You Receive</Text>
-                  <Text style={[styles.summaryVal, { color: THEME.gold }]}>
+                  <Text style={[styles.summaryVal, { color: THEME.goldText }]}>
                     {formatNaira(parseFloat(withdrawAmount) || 0)}
                   </Text>
                 </View>
@@ -650,7 +650,7 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   balanceLabel: { color: THEME.textMuted, fontSize: 10, fontWeight: "900", letterSpacing: 2 },
   balanceAmount: { color: THEME.text, fontSize: 44, fontWeight: "900", marginTop: 8 },
   walletIconCircle: { width: 52, height: 52, borderRadius: 16, backgroundColor: THEME.goldDim, justifyContent: "center", alignItems: "center" },
-  totalEarnedStrip: { flexDirection: "row", backgroundColor: "rgba(0,0,0,0.3)", borderRadius: 16, padding: 16, marginTop: 20 },
+  totalEarnedStrip: { flexDirection: "row", backgroundColor: THEME.strip, borderRadius: 16, padding: 16, marginTop: 20 },
   earnedBox: { flex: 1, alignItems: "center" },
   earnedLabel: { color: THEME.textMuted, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
   earnedVal: { color: THEME.text, fontSize: 15, fontWeight: "900", marginTop: 4 },

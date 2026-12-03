@@ -324,7 +324,7 @@ export default function HomeScreen() {
     );
 
     const unsubGroups = onSnapshot(
-      query(collection(db, "groups"), limit(10)),
+      query(collection(db, "groups"), where("privacy", "==", "public"), limit(10)),
       (snap) => setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
     );
 
@@ -861,8 +861,8 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   emptyCard: { marginHorizontal: 16, backgroundColor: THEME.ui, borderRadius: 18, padding: 24, alignItems: "center", borderWidth: 1, borderColor: THEME.ui2 },
   emptyCardTxt: { color: THEME.textMuted, fontSize: 13, marginTop: 8, textAlign: "center" },
   featuredBanner: { marginHorizontal: 16, height: 200, borderRadius: 22, overflow: "hidden", borderWidth: 1.5, borderColor: THEME.accent },
-  featuredImg: { ...StyleSheet.absoluteFillObject },
-  featuredOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(15,7,26,0.65)", padding: 20, justifyContent: "flex-end" },
+  featuredImg: { ...StyleSheet.absoluteFill },
+  featuredOverlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15,7,26,0.65)", padding: 20, justifyContent: "flex-end" },
   featuredBadge: { backgroundColor: THEME.accent, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, alignSelf: "flex-start", marginBottom: 8 },
   featuredBadgeTxt: { color: "#000", fontSize: 9, fontWeight: "900" },
   featuredTitle: { color: THEME.text, fontSize: 20, fontWeight: "900", lineHeight: 26 },

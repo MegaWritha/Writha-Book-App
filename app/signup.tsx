@@ -249,7 +249,6 @@ export default function SignupScreen() {
         isOnline:              false,
         followersCount:        0,
         followingCount:        0,
-        followerCount:         0,
         friendCount:           0,
         booksPublished:        0,
         researchPublished:     0,
@@ -616,7 +615,7 @@ export default function SignupScreen() {
 
 const createStyles = (THEME: ReturnType<typeof getScreenTheme>, isDark: boolean) => StyleSheet.create({
   container: { flex: 1 },
-  overlay:   { ...StyleSheet.absoluteFillObject, backgroundColor: isDark ? "rgba(10,5,20,0.88)" : "rgba(17,9,26,0.28)" },
+  overlay:   { ...StyleSheet.absoluteFill, backgroundColor: isDark ? "rgba(10,5,20,0.88)" : "rgba(17,9,26,0.28)" },
 
   scroll: {
     paddingHorizontal: 24,
@@ -826,7 +825,7 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>, isDark: boolean)
 
   // Success overlay — matches login screen pattern
   successOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: THEME.bg,
     justifyContent: "center",
     alignItems: "center",

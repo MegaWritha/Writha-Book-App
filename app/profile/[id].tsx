@@ -64,7 +64,8 @@ const BookCoverImage = ({ uri, title, styles, THEME }: { uri: string; title: str
 
 export default function ScholarProfileScreen() {
   const params = useLocalSearchParams();
-  const id = (params.id || params.uid) as string;
+  const rawId = params.id || params.uid;
+  const id = (Array.isArray(rawId) ? rawId[0] : rawId) || "";
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const THEME = getScreenTheme(isDark);
@@ -93,6 +94,23 @@ export default function ScholarProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("Posts");
   const [profileError, setProfileError] = useState(false);
+  const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
+
+  useEffect(() => {
+    if (!id) {
+      setFollowCounts({ followers: 0, following: 0 });
+      return;
+    }
+    const unsubFollowers = onSnapshot(
+      collection(db, "users", id, "followers"),
+      (snap) => setFollowCounts((counts) => ({ ...counts, followers: snap.size }))
+    );
+    const unsubFollowing = onSnapshot(
+      collection(db, "users", id, "following"),
+      (snap) => setFollowCounts((counts) => ({ ...counts, following: snap.size }))
+    );
+    return () => { unsubFollowers(); unsubFollowing(); };
+  }, [id]);
 
   // FIX #5: prevent setState on unmounted component
   const isMounted = useRef(true);
@@ -329,8 +347,8 @@ export default function ScholarProfileScreen() {
 
       <View style={[styles.statsRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {[
-          { label: "Followers", value: profile?.followersCount || 0 },
-          { label: "Following", value: profile?.followingCount || 0 },
+          { label: "Followers", value: followCounts.followers },
+          { label: "Following", value: followCounts.following },
           { label: "Weaves", value: weavesCount },
           { label: "Books", value: libraryBooks.length },
         ].map((s, i) => (
@@ -418,7 +436,7 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   errorBackTxt: { color: THEME.accent, fontWeight: "800" },
   headerWrapper: { height: 240, position: "relative" },
   coverFrame: { position: "absolute", top: 0, left: 0, right: 0, height: 190, overflow: "hidden" },
-  coverOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(15,7,26,0.35)" },
+  coverOverlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15,7,26,0.35)" },
   backBtn: { position: "absolute", top: 52, left: 20, backgroundColor: "rgba(0,0,0,0.5)", padding: 8, borderRadius: 12, zIndex: 10 },
   shareBtn: { position: "absolute", top: 52, right: 20, backgroundColor: "rgba(0,0,0,0.5)", padding: 8, borderRadius: 12, zIndex: 10 },
   avatarWrap: { position: "absolute", bottom: -10, alignSelf: "center", zIndex: 5 },

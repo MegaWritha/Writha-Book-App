@@ -72,6 +72,7 @@ export default function ProfileScreen() {
   const [likedIds, setLikedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
+  const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
   const [activeTab, setActiveTab] = useState("Posts");
   // ✅ NEW: Admin state
   const [isAdmin, setIsAdmin] = useState(false);
@@ -88,6 +89,15 @@ export default function ProfileScreen() {
         setIsAdmin(data.isAdmin === true);
       }
     });
+
+    const unsubFollowers = onSnapshot(
+      collection(db, "users", user.uid, "followers"),
+      (snap) => setFollowCounts((counts) => ({ ...counts, followers: snap.size }))
+    );
+    const unsubFollowing = onSnapshot(
+      collection(db, "users", user.uid, "following"),
+      (snap) => setFollowCounts((counts) => ({ ...counts, following: snap.size }))
+    );
 
     // 2. Weaves
     const qW = query(collection(db, "weaves"), where("userId", "==", user.uid));
@@ -116,7 +126,9 @@ export default function ProfileScreen() {
       setUserComments(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     });
 
-    return () => { unsubProfile(); unsubWeaves(); unsubLikes(); unsubComments(); };
+    return () => {
+      unsubProfile(); unsubFollowers(); unsubFollowing(); unsubWeaves(); unsubLikes(); unsubComments();
+    };
   }, [user]);
 
   const handleMoreOptions = (item: any) => {
@@ -200,11 +212,11 @@ export default function ProfileScreen() {
       {/* STATS */}
       <View style={styles.stats}>
         <TouchableOpacity style={styles.statBox} onPress={() => router.push({ pathname: "/user/list", params: { type: "followers", uid: user?.uid } })}>
-          <Text style={styles.statValue}>{profile?.followersCount || 0}</Text>
+          <Text style={styles.statValue}>{followCounts.followers}</Text>
           <Text style={styles.statLabel}>Followers</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.statBox} onPress={() => router.push({ pathname: "/user/list", params: { type: "following", uid: user?.uid } })}>
-          <Text style={styles.statValue}>{profile?.followingCount || 0}</Text>
+          <Text style={styles.statValue}>{followCounts.following}</Text>
           <Text style={styles.statLabel}>Following</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.statBox} onPress={() => setActiveTab("Posts")}>

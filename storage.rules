@@ -25,6 +25,19 @@ service firebase.storage {
       allow delete: if isOwner(uid);
     }
 
+    // Group discussion photos are visible only to people in that group.
+    match /groupMessages/{groupId}/{uid}/{fileName} {
+      function isGroupMember() {
+        return isOwner(uid)
+          && uid in firestore.get(/databases/(default)/documents/groups/$(groupId)).data.members;
+      }
+      allow read: if isGroupMember();
+      allow create: if isGroupMember()
+        && request.resource.size <= 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update, delete: if false;
+    }
+
     // This checkout has no prior Storage policy to merge. Other upload paths
     // remain closed until their app-specific policies are restored here.
     match /{allPaths=**} {

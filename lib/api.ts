@@ -15,7 +15,7 @@ export async function getBooks() {
 // This stops the 'getGroups is not defined' errors
 export async function getGroups() {
   try {
-    const querySnapshot = await getDocs(collection(db, "groups"));
+    const querySnapshot = await getDocs(query(collection(db, "groups"), where("privacy", "==", "public")));
     return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   } catch (error) {
     return [];
