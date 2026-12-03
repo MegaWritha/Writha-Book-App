@@ -4,7 +4,8 @@ export type GroupType = "reading" | "research" | "discussion" | "study";
 export type TabType = "Chats" | "Friends" | "Groups";
 export type NotificationType = 
   | "like" | "comment" | "follow" | "purchase" | "review" 
-  | "mention" | "weave" | "book_approved" | "book_rejected";
+  | "mention" | "weave" | "book_approved" | "book_rejected"
+  | "follow_request" | "follow_request_accepted";
 
 export interface UserProfile {
   id: string;
@@ -38,7 +39,8 @@ export interface GroupWeave {
   members: string[];
   createdAt: Timestamp;
   lastActivity: Timestamp;
-  weaveLevel: number;
+  topic?: string;
+  inviteCode?: string;
   bookTitle?: string;
 }
 
@@ -48,6 +50,10 @@ export interface Notification {
   message: string;
   body?: string;
   fromUserId?: string;
+  fromId?: string;
+  fromUsername?: string;
+  fromImage?: string;
+  requestStatus?: "pending" | "accepted" | "declined" | "cancelled";
   read: boolean;
   createdAt: Timestamp;
   relatedId?: string;

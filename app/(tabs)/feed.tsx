@@ -16,6 +16,7 @@ import {
 } from "firebase/firestore";
 import CommentsModal from "@/components/CommentsModal";
 import { useTheme } from "@/contexts/ThemeContext";
+import { acceptFollowRequest, declineFollowRequest, setFollowStatus } from "@/lib/follow";
 
 const { width } = Dimensions.get("window");
 const PAGE_SIZE = 15;
@@ -62,6 +63,7 @@ const getTypeConfig = (THEME: ReturnType<typeof getTheme>): Record<string, { lab
   admin:       { label: "ANNOUNCEMENT", color: THEME.purple,      icon: "megaphone",    bg: THEME.purpleDim          },
   ad:          { label: "SPONSORED",    color: THEME.textMuted,   icon: "star-outline", bg: "rgba(15,23,42,0.03)" },
   weave:       { label: "WEAVE",        color: "#F59E0B",         icon: "feather",      bg: "rgba(245,158,11,0.1)"   },
+  group_output: { label: "GROUP POST", color: THEME.purpleLight, icon: "people",       bg: THEME.purpleDim          },
 });
 
 const WEAVE_TYPE_COLOR: Record<string, string> = {
@@ -89,6 +91,7 @@ const FILTER_TABS = [
   { key: "book",       label: "Books"       },
   { key: "research",   label: "Research"    },
   { key: "weave",      label: "Weaves"      },
+  { key: "group_output", label: "Group posts" },
 ];
 
 const REACTIONS = ["❤️", "🔥", "🤯", "👏", "💡", "😂"];
@@ -246,6 +249,9 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const [followingIds, setFollowingIds] = useState<string[]>([]);
+  const [followBackLoading, setFollowBackLoading] = useState<string | null>(null);
+  const [requestLoading, setRequestLoading] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible || !uid) return;
@@ -260,6 +266,42 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
     });
     return () => unsub();
   }, [visible, uid]);
+
+  useEffect(() => {
+    if (!visible || !uid) return;
+    return onSnapshot(collection(db, "users", uid, "following"), (snap) => {
+      setFollowingIds(snap.docs.map((entry) => entry.id));
+    });
+  }, [visible, uid]);
+
+  const followBack = async (targetId: string) => {
+    if (!uid || followBackLoading) return;
+    setFollowBackLoading(targetId);
+    try {
+      await setFollowStatus(uid, targetId, true);
+      setFollowingIds((current) => current.includes(targetId) ? current : [...current, targetId]);
+    } catch (error) {
+      console.error("Could not follow back:", error);
+      Alert.alert("Follow failed", "Please check your connection and try again.");
+    } finally {
+      setFollowBackLoading(null);
+    }
+  };
+
+  const handleFollowRequest = async (requesterId: string, accept: boolean) => {
+    if (!uid || requestLoading) return;
+    setRequestLoading(requesterId);
+    try {
+      if (accept) await acceptFollowRequest(uid, requesterId);
+      else await declineFollowRequest(uid, requesterId);
+    } catch (error) {
+      console.error("Could not update follow request:", error);
+      if (Platform.OS === "web") window.alert("Could not update the follow request. Please try again.");
+      else Alert.alert("Request update failed", "Please try again.");
+    } finally {
+      setRequestLoading(null);
+    }
+  };
 
   useEffect(() => {
     if (!visible || !uid) return;
@@ -284,6 +326,8 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
     like:          { icon: "heart",            color: THEME.red         },
     comment:       { icon: "chatbubble",       color: THEME.blue        },
     follow:        { icon: "person-add",       color: THEME.purple      },
+    follow_request: { icon: "person-add",      color: THEME.purple      },
+    follow_request_accepted: { icon: "checkmark-circle", color: THEME.green },
     purchase:      { icon: "cart",             color: THEME.green       },
     review:        { icon: "shield-checkmark", color: THEME.accent      },
     mention:       { icon: "at-circle",        color: THEME.purpleLight },
@@ -319,6 +363,8 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
           <ScrollView showsVerticalScrollIndicator={false}>
             {notifications.map((notif) => {
               const cfg = NOTIF_ICONS[notif.type] || NOTIF_ICONS.default;
+              const actorId = notif.fromUserId || notif.fromId;
+              const isFollowingActor = !!actorId && followingIds.includes(actorId);
               return (
                 <View
                   key={notif.id}
@@ -328,9 +374,55 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
                     <Ionicons name={cfg.icon as any} size={16} color={cfg.color} />
                   </View>
                   <View style={styles.notifContent}>
-                    <Text style={styles.notifItemTxt}>{notif.message || notif.body}</Text>
+                    <TouchableOpacity
+                      disabled={!actorId}
+                      onPress={() => actorId && router.push({ pathname: "/profile/[id]", params: { id: actorId } })}
+                      accessibilityRole={actorId ? "button" : undefined}
+                    >
+                      <Text style={styles.notifItemTxt}>{notif.message || notif.body}</Text>
+                    </TouchableOpacity>
                     <Text style={styles.notifItemTime}>{formatTime(notif.createdAt)}</Text>
                   </View>
+                  {notif.type === "follow" && !!actorId && (
+                    <TouchableOpacity
+                      style={[styles.notifFollowBackBtn, isFollowingActor && styles.notifFollowingBtn]}
+                      onPress={() => !isFollowingActor && void followBack(actorId)}
+                      disabled={isFollowingActor || followBackLoading === actorId}
+                      accessibilityRole="button"
+                      accessibilityLabel={isFollowingActor ? "Following this person" : "Follow back"}
+                    >
+                      {followBackLoading === actorId ? <ActivityIndicator size="small" color={THEME.accent} /> : (
+                        <Text style={[styles.notifFollowBackTxt, isFollowingActor && styles.notifFollowingTxt]}>
+                          {isFollowingActor ? "Following" : "Follow back"}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  )}
+                  {notif.type === "follow_request" && !!actorId && notif.requestStatus === "pending" && (
+                    <View style={styles.followRequestActions}>
+                      <TouchableOpacity
+                        style={styles.acceptFollowRequestBtn}
+                        onPress={() => void handleFollowRequest(actorId, true)}
+                        disabled={requestLoading === actorId}
+                        accessibilityRole="button"
+                        accessibilityLabel="Approve follow request"
+                      >
+                        {requestLoading === actorId ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.acceptFollowRequestTxt}>Approve</Text>}
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.declineFollowRequestBtn}
+                        onPress={() => void handleFollowRequest(actorId, false)}
+                        disabled={requestLoading === actorId}
+                        accessibilityRole="button"
+                        accessibilityLabel="Delete follow request"
+                      >
+                        <Text style={styles.declineFollowRequestTxt}>Delete</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                  {notif.type === "follow_request" && notif.requestStatus && notif.requestStatus !== "pending" && (
+                    <Text style={styles.requestStatusTxt}>{notif.requestStatus === "accepted" ? "Approved" : notif.requestStatus === "declined" ? "Deleted" : "Cancelled"}</Text>
+                  )}
                   {!notif.read && <View style={styles.unreadDot} />}
                 </View>
               );
@@ -387,6 +479,7 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
       item.type === "research" ? `${baseUrl}/research/${item.id}` :
       item.type === "book"     ? `${baseUrl}/book/${item.bookId || item.id}` :
       item.type === "weave"    ? `${baseUrl}/weave/${item.originalId || item.id}` :
+      item.type === "group_output" ? `${baseUrl}/group/${item.groupId}` :
                                  `${baseUrl}/discussion/${item.id}`;
 
     if (Platform.OS === "web") {
@@ -424,6 +517,8 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
       router.push(`/weave/${item.originalId || item.id}` as any);
     } else if (item.type === "discussion") {
       router.push(`/discussion/${item.id}` as any);
+    } else if (item.type === "group_output" && item.groupId) {
+      router.push(`/group/${item.groupId}` as any);
     } else {
       // Default fallback
       router.push(`/post/${item.id}` as any);
@@ -620,7 +715,21 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
           </View>
         )}
 
-        {(item.type === "discussion" || item.type === "article" || !item.type) && (
+        {item.type === "group_output" && (
+          <View style={{ backgroundColor: THEME.purpleDim, borderRadius: 12, padding: 12, marginBottom: 12 }}>
+            <Text style={{ color: THEME.purpleLight, fontWeight: "800", fontSize: 13 }}>
+              {item.groupName || "Group"} · collective post
+            </Text>
+            {!!item.groupTopic && <Text style={{ color: THEME.textMuted, fontSize: 12, marginTop: 3 }}>{item.groupTopic}</Text>}
+            {!!item.contributors?.length && (
+              <Text style={{ color: THEME.textMuted, fontSize: 12, lineHeight: 18, marginTop: 6 }}>
+                With {item.contributors.map((person: any) => person.name || person.username || "Member").join(" · ")}
+              </Text>
+            )}
+          </View>
+        )}
+
+        {(item.type === "discussion" || item.type === "article" || item.type === "group_output" || !item.type) && (
           <View>
             {item.title && <Text style={styles.postTitle}>{item.title}</Text>}
             {item.content && (
@@ -1076,7 +1185,7 @@ export default function GlobalFeedTab() {
             <View style={styles.loadMoreIndicator}>
               <ActivityIndicator color={THEME.accent} size="small" />
             </View>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
@@ -1301,5 +1410,15 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   notifContent: { flex: 1 },
   notifItemTxt: { color: THEME.text, fontSize: 13, lineHeight: 18 },
   notifItemTime: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
+  notifFollowBackBtn: { minWidth: 82, alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.purple },
+  notifFollowingBtn: { backgroundColor: THEME.ui2, borderWidth: 1, borderColor: THEME.border },
+  notifFollowBackTxt: { color: "#fff", fontSize: 11, fontWeight: "900" },
+  notifFollowingTxt: { color: THEME.textMuted },
+  followRequestActions: { flexDirection: "row", gap: 7, marginTop: 8 },
+  acceptFollowRequestBtn: { backgroundColor: THEME.purple, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  acceptFollowRequestTxt: { color: "#fff", fontWeight: "900", fontSize: 11 },
+  declineFollowRequestBtn: { backgroundColor: THEME.ui2, borderWidth: 1, borderColor: THEME.border, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  declineFollowRequestTxt: { color: THEME.textMuted, fontWeight: "800", fontSize: 11 },
+  requestStatusTxt: { color: THEME.textMuted, fontSize: 11, fontWeight: "800" },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: THEME.accent },
 });

@@ -24,6 +24,7 @@ export const useSocialData = (userId: string | undefined) => {
   // ==================== FRIENDS ====================
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [followerIds, setFollowerIds] = useState<string[]>([]);
+  const [followRequestIds, setFollowRequestIds] = useState<string[]>([]);
   const [friends, setFriends] = useState<UserProfile[]>([]);
   const [suggestions, setSuggestions] = useState<UserProfile[]>([]);
   const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
@@ -61,7 +62,7 @@ export const useSocialData = (userId: string | undefined) => {
 
     const unsubscribers: (() => void)[] = [];
     let allLoaded = 0;
-    const totalToLoad = 6; // 6 listeners
+    const totalToLoad = 7; // 7 listeners
 
     const checkAllLoaded = () => {
       allLoaded++;
@@ -142,7 +143,26 @@ export const useSocialData = (userId: string | undefined) => {
         )
       );
 
-      // 4. Groups
+      // 4. Pending follow requests sent by this account
+      unsubscribers.push(
+        friendsService.listenToFollowRequestsSent(
+          userId,
+          (ids) => {
+            if (isMountedRef.current) {
+              setFollowRequestIds(ids);
+              checkAllLoaded();
+            }
+          },
+          (error) => {
+            if (isMountedRef.current) {
+              setErrors((prev) => ({ ...prev, followRequests: error.message }));
+              checkAllLoaded();
+            }
+          }
+        )
+      );
+
+      // 5. Groups
       unsubscribers.push(
         groupsService.listenToUserGroups(
           userId,
@@ -161,7 +181,7 @@ export const useSocialData = (userId: string | undefined) => {
         )
       );
 
-      // 5. Public Groups
+      // 6. Public Groups
       unsubscribers.push(
         groupsService.listenToPublicGroups(
           userId,
@@ -180,7 +200,7 @@ export const useSocialData = (userId: string | undefined) => {
         )
       );
 
-      // 6. Notifications
+      // 7. Notifications
       unsubscribers.push(
         notificationsService.listenToNotifications(
           userId,
@@ -293,11 +313,11 @@ export const useSocialData = (userId: string | undefined) => {
   const createGroup = useCallback(
     async (
       name: string,
-      type: "reading" | "research" | "discussion" | "study",
+      topic: string,
       isPrivate: boolean
     ): Promise<string> => {
       if (!userId) throw new Error("No user");
-      return groupsService.createGroup(userId, name, type, isPrivate);
+      return groupsService.createGroup(userId, name, topic, isPrivate);
     },
     [userId]
   );
@@ -335,6 +355,7 @@ export const useSocialData = (userId: string | undefined) => {
     friends,
     followingIds,
     followerIds,
+    followRequestIds,
     suggestions,
     searchResults,
 

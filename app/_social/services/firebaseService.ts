@@ -1,5 +1,6 @@
 import {
   collection,
+  collectionGroup,
   query as firestoreQuery,
   where,
   onSnapshot,
@@ -7,18 +8,19 @@ import {
   orderBy,
   limit,
   serverTimestamp,
-  deleteDoc,
   updateDoc,
   addDoc,
   getDocs,
   getDoc,
-  setDoc,
   arrayUnion,
   arrayRemove,
+  runTransaction,
+  writeBatch,
   Query,
   CollectionReference,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
+import { setFollowStatus } from "@/lib/follow";
 import { ChatMessage, UserProfile, GroupWeave, Notification } from "../types";
 
 /**
@@ -144,6 +146,25 @@ export const friendsService = {
     );
   },
 
+  listenToFollowRequestsSent(
+    userId: string,
+    onUpdate: (ids: string[]) => void,
+    onError?: (error: Error) => void
+  ) {
+    const requestsQuery = firestoreQuery(
+      collectionGroup(db, "followRequests"),
+      where("fromUserId", "==", userId)
+    );
+    return onSnapshot(
+      requestsQuery,
+      (snap) => onUpdate(snap.docs.map((entry) => entry.ref.parent.parent?.id).filter((id): id is string => !!id)),
+      (error: any) => {
+        console.error("Follow request listener error:", error);
+        onError?.(error as Error);
+      }
+    );
+  },
+
   async fetchMutualFriends(
     followingIds: string[],
     followerIds: string[],
@@ -243,22 +264,7 @@ export const friendsService = {
 
   async followUser(userId: string, targetId: string): Promise<void> {
     try {
-      const timestamp = serverTimestamp();
-      await Promise.all([
-        setDoc(doc(db, "users", userId, "following", targetId), {
-          followedAt: timestamp,
-        }),
-        setDoc(doc(db, "users", targetId, "followers", userId), {
-          followedAt: timestamp,
-        }),
-        addDoc(collection(db, "users", targetId, "notifications"), {
-          type: "follow",
-          message: "Someone started following you",
-          fromUserId: userId,
-          read: false,
-          createdAt: timestamp,
-        }),
-      ]);
+      await setFollowStatus(userId, targetId, true);
     } catch (error) {
       console.error("Follow error:", error);
       throw error;
@@ -267,10 +273,7 @@ export const friendsService = {
 
   async unfollowUser(userId: string, targetId: string): Promise<void> {
     try {
-      await Promise.all([
-        deleteDoc(doc(db, "users", userId, "following", targetId)),
-        deleteDoc(doc(db, "users", targetId, "followers", userId)),
-      ]);
+      await setFollowStatus(userId, targetId, false);
     } catch (error) {
       console.error("Unfollow error:", error);
       throw error;
@@ -338,21 +341,34 @@ export const groupsService = {
   async createGroup(
     userId: string,
     name: string,
-    type: "reading" | "research" | "discussion" | "study",
+    topic: string,
     isPrivate: boolean
   ): Promise<string> {
     try {
-      const ref = await addDoc(collection(db, "groups"), {
+      const groupRef = doc(collection(db, "groups"));
+      const inviteCode = isPrivate ? groupRef.id.toUpperCase() : null;
+      const batch = writeBatch(db);
+      batch.set(groupRef, {
         name: name.trim(),
-        type,
+        type: "discussion",
+        topic: topic.trim(),
         privacy: isPrivate ? "private" : "public",
+        inviteCode,
         createdBy: userId,
         members: [userId],
         createdAt: serverTimestamp(),
         lastActivity: serverTimestamp(),
-        weaveLevel: 1,
       });
-      return ref.id;
+      if (inviteCode) {
+        batch.set(doc(db, "groupInvites", inviteCode), {
+          groupId: groupRef.id,
+          createdBy: userId,
+          active: true,
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      return groupRef.id;
     } catch (error) {
       console.error("Create group error:", error);
       throw error;
@@ -361,9 +377,21 @@ export const groupsService = {
 
   async joinGroup(groupId: string, userId: string): Promise<void> {
     try {
-      await updateDoc(doc(db, "groups", groupId), {
-        members: arrayUnion(userId),
-        lastActivity: serverTimestamp(),
+      if (!userId || auth.currentUser?.uid !== userId) {
+        throw new Error("Sign in to join this group.");
+      }
+      await runTransaction(db, async (transaction) => {
+        const groupRef = doc(db, "groups", groupId);
+        const groupSnapshot = await transaction.get(groupRef);
+        if (!groupSnapshot.exists()) throw new Error("This group no longer exists.");
+        const group = groupSnapshot.data();
+        const privacy = group.privacy || group.visibility || "public";
+        if (privacy !== "public") throw new Error("This is a private group.");
+        if ((group.members || []).includes(userId)) return;
+        transaction.update(groupRef, {
+          members: arrayUnion(userId),
+          lastActivity: serverTimestamp(),
+        });
       });
     } catch (error) {
       console.error("Join group error:", error);
@@ -371,8 +399,57 @@ export const groupsService = {
     }
   },
 
+  async joinPrivateGroupByCode(code: string, userId: string): Promise<string> {
+    if (!userId || auth.currentUser?.uid !== userId) {
+      throw new Error("Sign in to join a group.");
+    }
+    const normalizedCode = code.trim().toUpperCase();
+    if (!normalizedCode) throw new Error("Enter a group invite code.");
+    const inviteSnapshot = await getDoc(doc(db, "groupInvites", normalizedCode));
+    if (!inviteSnapshot.exists() || inviteSnapshot.data().active !== true) {
+      throw new Error("That invite code is invalid or expired.");
+    }
+    const groupId = inviteSnapshot.data().groupId as string | undefined;
+    if (!groupId) throw new Error("That invite code is invalid.");
+    await updateDoc(doc(db, "groups", groupId), {
+      members: arrayUnion(userId),
+      lastActivity: serverTimestamp(),
+      inviteCodeUsed: normalizedCode,
+    });
+    return groupId;
+  },
+
+  async ensurePrivateInviteCode(groupId: string, userId: string): Promise<string> {
+    if (!userId || auth.currentUser?.uid !== userId) {
+      throw new Error("Sign in to manage this invite code.");
+    }
+    const groupRef = doc(db, "groups", groupId);
+    const groupSnapshot = await getDoc(groupRef);
+    if (!groupSnapshot.exists()) throw new Error("This group no longer exists.");
+    const group = groupSnapshot.data();
+    if (group.createdBy !== userId || group.privacy !== "private") {
+      throw new Error("Only the owner can manage this private group invite.");
+    }
+    if (typeof group.inviteCode === "string" && group.inviteCode) return group.inviteCode;
+
+    const inviteCode = doc(collection(db, "groupInvites")).id.toUpperCase();
+    const batch = writeBatch(db);
+    batch.update(groupRef, { inviteCode });
+    batch.set(doc(db, "groupInvites", inviteCode), {
+      groupId,
+      createdBy: userId,
+      active: true,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+    return inviteCode;
+  },
+
   async leaveGroup(groupId: string, userId: string): Promise<void> {
     try {
+      if (!userId || auth.currentUser?.uid !== userId) {
+        throw new Error("Sign in to leave this group.");
+      }
       await updateDoc(doc(db, "groups", groupId), {
         members: arrayRemove(userId),
         lastActivity: serverTimestamp(),

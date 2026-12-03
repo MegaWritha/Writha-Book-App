@@ -7,11 +7,12 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { db, auth } from "@/lib/firebase";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { setFollowStatus } from "@/lib/follow";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 import {
-  collection, onSnapshot, doc, getDoc,
-  updateDoc, increment, setDoc, deleteDoc
+  collection, collectionGroup, onSnapshot, doc, getDoc, query, where
 } from "firebase/firestore";
 
 type UserItem = {
@@ -29,15 +30,20 @@ export default function UserListScreen() {
   const THEME = getScreenTheme(isDark);
   const styles = createStyles(THEME);
   const router = useRouter();
-  const { type, uid } = useLocalSearchParams<{ type: string; uid: string }>();
-  const currentUser = auth.currentUser;
+  const { type, uid: rawUid } = useLocalSearchParams<{ type: string; uid: string }>();
+  const uid = Array.isArray(rawUid) ? rawUid[0] : rawUid;
+  const [currentUser, setCurrentUser] = useState<User | null>(auth.currentUser);
 
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
+  const [requestedIds, setRequestedIds] = useState<string[]>([]);
+  const [followingLoading, setFollowingLoading] = useState<string[]>([]);
 
   const isFollowers = type === "followers";
   const title = isFollowers ? "Followers" : "Following";
+
+  useEffect(() => onAuthStateChanged(auth, setCurrentUser), []);
 
   // Get current user's following list
   useEffect(() => {
@@ -49,9 +55,19 @@ export default function UserListScreen() {
     return () => unsub();
   }, [currentUser]);
 
+  useEffect(() => {
+    if (!currentUser) return;
+    const requests = query(collectionGroup(db, "followRequests"), where("fromUserId", "==", currentUser.uid));
+    return onSnapshot(requests, (snap) => setRequestedIds(snap.docs.map((entry) => entry.ref.parent.parent?.id).filter((id): id is string => !!id)));
+  }, [currentUser]);
+
   // Get followers or following list
   useEffect(() => {
-    if (!uid) return;
+    if (!uid) {
+      setUsers([]);
+      setLoading(false);
+      return;
+    }
     const subCol = isFollowers ? "followers" : "following";
     const unsub = onSnapshot(collection(db, "users", uid, subCol), async (snap) => {
       const ids = snap.docs.map(d => d.id);
@@ -64,6 +80,10 @@ export default function UserListScreen() {
       );
       setUsers(userDetails.filter(u => u !== null) as UserItem[]);
       setLoading(false);
+    }, (error) => {
+      console.error("Could not load people list:", error);
+      setUsers([]);
+      setLoading(false);
     });
     return () => unsub();
   }, [uid, type]);
@@ -71,30 +91,27 @@ export default function UserListScreen() {
   const handleFollow = async (targetId: string) => {
     if (!currentUser || targetId === currentUser.uid) return;
     const isFollowing = followingIds.includes(targetId);
-    const followRef = doc(db, "users", currentUser.uid, "following", targetId);
-    const followerRef = doc(db, "users", targetId, "followers", currentUser.uid);
-
-    if (isFollowing) {
-      await deleteDoc(followRef);
-      await deleteDoc(followerRef);
-      await updateDoc(doc(db, "users", currentUser.uid), { followingCount: increment(-1) });
-      await updateDoc(doc(db, "users", targetId), { followersCount: increment(-1) });
-    } else {
-      await setDoc(followRef, { createdAt: new Date() });
-      await setDoc(followerRef, { createdAt: new Date() });
-      await updateDoc(doc(db, "users", currentUser.uid), { followingCount: increment(1) });
-      await updateDoc(doc(db, "users", targetId), { followersCount: increment(1) });
+    const isRequested = requestedIds.includes(targetId);
+    if (followingLoading.includes(targetId)) return;
+    setFollowingLoading((ids) => [...ids, targetId]);
+    try {
+      await setFollowStatus(currentUser.uid, targetId, !isFollowing && !isRequested);
+    } catch (error) {
+      console.error("Could not update follow status:", error);
+    } finally {
+      setFollowingLoading((ids) => ids.filter((id) => id !== targetId));
     }
   };
 
   const renderUser = ({ item }: { item: UserItem }) => {
     const isMe = item.id === currentUser?.uid;
     const isFollowing = followingIds.includes(item.id);
+    const isRequested = requestedIds.includes(item.id);
 
     return (
       <TouchableOpacity
         style={styles.userRow}
-        onPress={() => router.push({ pathname: "/user/[id]", params: { id: item.id } })}
+        onPress={() => router.push({ pathname: "/profile/[id]", params: { id: item.id } })}
         activeOpacity={0.8}
       >
         {/* AVATAR */}
@@ -120,11 +137,12 @@ export default function UserListScreen() {
         {/* FOLLOW BUTTON */}
         {!isMe && (
           <TouchableOpacity
-            style={[styles.followBtn, isFollowing && styles.followingBtn]}
+            style={[styles.followBtn, (isFollowing || isRequested) && styles.followingBtn]}
             onPress={() => handleFollow(item.id)}
+            disabled={followingLoading.includes(item.id)}
           >
-            <Text style={[styles.followBtnText, isFollowing && styles.followingBtnText]}>
-              {isFollowing ? "Following" : "Follow"}
+            <Text style={[styles.followBtnText, (isFollowing || isRequested) && styles.followingBtnText]}>
+              {isFollowing ? "Following" : isRequested ? "Requested · Cancel" : "Follow"}
             </Text>
           </TouchableOpacity>
         )}

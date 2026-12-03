@@ -15,16 +15,17 @@ import { useRouter } from "expo-router";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 import { db, auth } from "@/lib/firebase";
+import { setFollowStatus } from "@/lib/follow";
 import {
   collection,
+  collectionGroup,
   query,
   where,
   getDocs,
-  setDoc,
-  doc,
-  serverTimestamp,
   limit,
+  onSnapshot,
 } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
 
 const { width } = Dimensions.get("window");
 
@@ -37,7 +38,28 @@ export default function UserList() {
   const [searchQuery, setSearchQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const currentUserId = auth.currentUser?.uid;
+  const [currentUserId, setCurrentUserId] = useState(auth.currentUser?.uid);
+  const [followingIds, setFollowingIds] = useState<string[]>([]);
+  const [requestedIds, setRequestedIds] = useState<string[]>([]);
+
+  useEffect(() => onAuthStateChanged(auth, (user) => setCurrentUserId(user?.uid)), []);
+  useEffect(() => {
+    if (!currentUserId) {
+      setFollowingIds([]);
+      return;
+    }
+    return onSnapshot(collection(db, "users", currentUserId, "following"), (snap) => {
+      setFollowingIds(snap.docs.map((entry) => entry.id));
+    });
+  }, [currentUserId]);
+  useEffect(() => {
+    if (!currentUserId) {
+      setRequestedIds([]);
+      return;
+    }
+    const requests = query(collectionGroup(db, "followRequests"), where("fromUserId", "==", currentUserId));
+    return onSnapshot(requests, (snap) => setRequestedIds(snap.docs.map((entry) => entry.ref.parent.parent?.id).filter((id): id is string => !!id)));
+  }, [currentUserId]);
 
   const handleSearch = async (text: string) => {
     setSearchQuery(text);
@@ -63,36 +85,13 @@ export default function UserList() {
     }
   };
 
-  // --- THE FOLLOW LOGIC THAT CREATES A NOTIFICATION ---
   const followScholar = async (targetUser: any) => {
     if (!currentUserId) return;
 
     try {
-      // 1. Add to your 'following'
-      await setDoc(doc(db, "users", currentUserId, "following", targetUser.id), {
-        timestamp: serverTimestamp(),
-        username: targetUser.username
-      });
-
-      // 2. Add to their 'followers'
-      await setDoc(doc(db, "users", targetUser.id, "followers", currentUserId), {
-        timestamp: serverTimestamp(),
-        username: auth.currentUser?.displayName || "A Scholar"
-      });
-
-      // 3. CREATE THE NOTIFICATION (This is what they will see in their Friends tab)
-      const notificationId = `${currentUserId}_follow_${Date.now()}`;
-      await setDoc(doc(db, "users", targetUser.id, "notifications", notificationId), {
-        type: "follow",
-        fromId: currentUserId,
-        fromUsername: auth.currentUser?.displayName || "A Scholar",
-        fromImage: auth.currentUser?.photoURL || "",
-        message: "started following your research.",
-        read: false,
-        timestamp: serverTimestamp(),
-      });
-
-      alert(`You are now following @${targetUser.username}`);
+      const isFollowing = followingIds.includes(targetUser.id);
+      const isRequested = requestedIds.includes(targetUser.id);
+      await setFollowStatus(currentUserId, targetUser.id, !isFollowing && !isRequested);
     } catch (e) {
       console.error("Follow error:", e);
     }
@@ -146,19 +145,20 @@ export default function UserList() {
                 </View>
               </View>
               
-              <TouchableOpacity 
-                style={styles.followBtn} 
+              <TouchableOpacity
+                style={[styles.followBtn, (followingIds.includes(item.id) || requestedIds.includes(item.id)) && styles.followBtnRequested]}
                 onPress={() => followScholar(item)}
+                disabled={!currentUserId}
               >
-                <Ionicons name="person-add" size={16} color={THEME.accentText} />
-                <Text style={styles.followText}>FOLLOW</Text>
+                <Ionicons name={followingIds.includes(item.id) ? "checkmark" : requestedIds.includes(item.id) ? "time-outline" : "person-add"} size={16} color={followingIds.includes(item.id) || requestedIds.includes(item.id) ? THEME.accent : THEME.accentText} />
+                <Text style={[styles.followText, (followingIds.includes(item.id) || requestedIds.includes(item.id)) && styles.followTextRequested]}>{followingIds.includes(item.id) ? "FOLLOWING" : requestedIds.includes(item.id) ? "REQUESTED · CANCEL" : "FOLLOW"}</Text>
               </TouchableOpacity>
             </View>
           )}
           ListEmptyComponent={
             searchQuery.length > 1 && !loading ? (
                 <Text style={styles.emptyText}>No users found.</Text>
-            ) : null
+            ) : undefined
           }
         />
       )}
@@ -181,6 +181,8 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   userName: { color: THEME.text, fontWeight: '900', fontSize: 17 },
   userBio: { color: THEME.textMuted, fontSize: 12, fontWeight: '600', marginTop: 2 },
   followBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: THEME.accent, paddingVertical: 10, paddingHorizontal: 15, borderRadius: 12 },
+  followBtnRequested: { backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.accent },
   followText: { color: THEME.bg, fontWeight: '900', fontSize: 11, marginLeft: 5 },
+  followTextRequested: { color: THEME.accent },
   emptyText: { color: THEME.textMuted, textAlign: 'center', marginTop: 30, fontWeight: '700' }
 });

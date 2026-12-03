@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { TouchableOpacity, Text, StyleSheet, View, ActivityIndicator } from "react-native";
+import { TouchableOpacity, Text, StyleSheet, View, ActivityIndicator, Alert } from "react-native";
 import { auth, db } from "@/lib/firebase";
-import {
-  doc, setDoc, deleteDoc, onSnapshot, serverTimestamp, increment, updateDoc
-} from "firebase/firestore";
+import { onSnapshot, doc } from "firebase/firestore";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { setFollowStatus } from "@/lib/follow";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
@@ -12,77 +12,35 @@ export default function FollowButton({ targetUserId }: { targetUserId: string })
   const { isDark } = useTheme();
   const THEME = getScreenTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
-  const currentUser = auth.currentUser;
+  const [currentUser, setCurrentUser] = useState<User | null>(auth.currentUser);
   const currentUserId = currentUser?.uid;
   const [isFollowing, setIsFollowing] = useState(false);
+  const [isRequested, setIsRequested] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => onAuthStateChanged(auth, setCurrentUser), []);
 
   useEffect(() => {
     if (!currentUserId || !targetUserId || currentUserId === targetUserId) return;
 
-    // ✅ FIX: was "followbutton/list/targetUserId" (5 segments - WRONG)
-    // Now correctly: "users/uid/following/targetUserId" (4 segments - CORRECT)
     const followRef = doc(db, "users", currentUserId, "following", targetUserId);
-
-    const unsub = onSnapshot(followRef, (snap) => {
+    const requestRef = doc(db, "users", targetUserId, "followRequests", currentUserId);
+    const unsubFollowing = onSnapshot(followRef, (snap) => {
       setIsFollowing(snap.exists());
     });
-
-    return () => unsub();
+    const unsubRequest = onSnapshot(requestRef, (snap) => setIsRequested(snap.exists()));
+    return () => { unsubFollowing(); unsubRequest(); };
   }, [targetUserId, currentUserId]);
 
   const toggleFollow = async () => {
     if (!currentUserId || !targetUserId || currentUserId === targetUserId) return;
     setLoading(true);
 
-    // ✅ FIX: All paths now use correct 4-segment structure
-    const myFollowingRef = doc(db, "users", currentUserId, "following", targetUserId);
-    const theirFollowersRef = doc(db, "users", targetUserId, "followers", currentUserId);
-    const myProfileRef = doc(db, "users", currentUserId);
-    const theirProfileRef = doc(db, "users", targetUserId);
-
     try {
-      if (isFollowing) {
-        // UNFOLLOW
-        await deleteDoc(myFollowingRef);
-        await deleteDoc(theirFollowersRef);
-
-        // Decrement counts
-        await updateDoc(myProfileRef, { followingCount: increment(-1) });
-        await updateDoc(theirProfileRef, { followersCount: increment(-1) });
-      } else {
-        // FOLLOW
-        await setDoc(myFollowingRef, {
-          followedAt: serverTimestamp(),
-          uid: targetUserId,
-        });
-        await setDoc(theirFollowersRef, {
-          followedAt: serverTimestamp(),
-          uid: currentUserId,
-        });
-
-        // Increment counts
-        await updateDoc(myProfileRef, { followingCount: increment(1) });
-        await updateDoc(theirProfileRef, { followersCount: increment(1) });
-
-        // Send notification
-        const notifRef = doc(
-          db,
-          "users", targetUserId,
-          "notifications", `${currentUserId}_follow_${Date.now()}`
-        );
-        await setDoc(notifRef, {
-          type: "follow",
-          fromId: currentUserId,
-          fromUsername: currentUser?.displayName || "A Scholar",
-          fromImage: currentUser?.photoURL || "",
-          message: "started following you on Writha.",
-          read: false,
-          timestamp: serverTimestamp(),
-        });
-      }
+      await setFollowStatus(currentUserId, targetUserId, !isFollowing && !isRequested);
     } catch (e) {
       console.error("Follow error:", e);
+      Alert.alert("Follow update failed", "Please check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -96,20 +54,20 @@ export default function FollowButton({ targetUserId }: { targetUserId: string })
       onPress={toggleFollow}
       activeOpacity={0.8}
       disabled={loading}
-      style={[styles.btn, isFollowing ? styles.btnActive : styles.btnInactive]}
+      style={[styles.btn, isFollowing || isRequested ? styles.btnActive : styles.btnInactive]}
     >
       <View style={styles.inner}>
         {loading ? (
-          <ActivityIndicator size="small" color={isFollowing ? THEME.accent : THEME.accentText} />
+          <ActivityIndicator size="small" color={isFollowing || isRequested ? THEME.accent : THEME.accentText} />
         ) : (
           <>
             <Ionicons
-              name={isFollowing ? "checkmark-circle" : "person-add"}
+              name={isFollowing ? "checkmark-circle" : isRequested ? "time-outline" : "person-add"}
               size={18}
-              color={isFollowing ? THEME.accent : THEME.accentText}
+              color={isFollowing || isRequested ? THEME.accent : THEME.accentText}
             />
-            <Text style={[styles.text, isFollowing ? styles.textActive : styles.textInactive]}>
-              {isFollowing ? "Following" : "Follow"}
+            <Text style={[styles.text, isFollowing || isRequested ? styles.textActive : styles.textInactive]}>
+              {isFollowing ? "Following" : isRequested ? "Requested · Cancel" : "Follow"}
             </Text>
           </>
         )}

@@ -23,6 +23,7 @@ import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth } from "@/lib/firebase";
+import { acceptFollowRequest, declineFollowRequest } from "@/lib/follow";
 import { useSocialData } from "../_social/hooks/useSocialData";
 import { useTheme } from "@/contexts/ThemeContext";
 
@@ -76,6 +77,8 @@ const getNotifIcons = (THEME: ReturnType<typeof getTheme>): Record<string, { ico
   like: { icon: "heart", color: THEME.red },
   comment: { icon: "chatbubble", color: THEME.blue },
   follow: { icon: "person-add", color: THEME.purple },
+  follow_request: { icon: "person-add", color: THEME.purple },
+  follow_request_accepted: { icon: "checkmark-circle", color: THEME.online },
   purchase: { icon: "cart", color: THEME.online },
   review: { icon: "shield-checkmark", color: THEME.accent },
   mention: { icon: "at-circle", color: THEME.purpleLight },
@@ -136,6 +139,7 @@ export default function SocialScreen() {
     friends,
     followingIds,
     followerIds,
+    followRequestIds,
     suggestions,
     searchResults,
     groups,
@@ -162,11 +166,12 @@ export default function SocialScreen() {
 
   // Group creation
   const [groupName, setGroupName] = useState("");
-  const [groupType, setGroupType] = useState<GroupType>("reading");
-  const [isPrivate, setIsPrivate] = useState(true);
+  const [groupTopic, setGroupTopic] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const [followingLoading, setFollowingLoading] = useState<Record<string, boolean>>({});
+  const [requestLoading, setRequestLoading] = useState<Record<string, boolean>>({});
   const [joiningLoading, setJoiningLoading] = useState<Record<string, boolean>>({});
 
   const tabAnim = useRef(new Animated.Value(0)).current;
@@ -234,12 +239,27 @@ export default function SocialScreen() {
     [unfollowUser]
   );
 
+  const handleFollowRequest = useCallback(async (requesterId: string, accept: boolean) => {
+    if (!userId) return;
+    setRequestLoading((prev) => ({ ...prev, [requesterId]: true }));
+    try {
+      if (accept) await acceptFollowRequest(userId, requesterId);
+      else await declineFollowRequest(userId, requesterId);
+    } catch (error) {
+      console.error("Could not update follow request:", error);
+      showAlert("Request update failed", "Please check your connection and try again.", [{ text: "OK" }]);
+    } finally {
+      setRequestLoading((prev) => ({ ...prev, [requesterId]: false }));
+    }
+  }, [userId]);
+
   // ── JOIN GROUP ───────────────────────────────────────────────────
   const handleJoinGroup = useCallback(
     async (groupId: string, groupName: string) => {
       setJoiningLoading((prev) => ({ ...prev, [groupId]: true }));
       try {
-        await joinGroup(groupId);
+      await joinGroup(groupId);
+      router.push(`/group/${groupId}` as any);
         showAlert("Success", `Joined "${groupName}"!`, [{ text: "OK" }]);
       } catch (error) {
         showAlert("Error", "Could not join group. Please try again.", [
@@ -262,9 +282,10 @@ export default function SocialScreen() {
     }
     setCreating(true);
     try {
-      const groupId = await createGroup(groupName, groupType, isPrivate);
+      const groupId = await createGroup(groupName, groupTopic, isPrivate);
       setModalVisible(false);
       setGroupName("");
+      setGroupTopic("");
       router.push(`/group/${groupId}` as any);
       showAlert("Success", "Group created! 🎉", [{ text: "OK" }]);
     } catch (e: any) {
@@ -312,7 +333,8 @@ export default function SocialScreen() {
   // ── RENDER: CHAT CARD ────────────────────────────────────────────
   const renderChatCard = ({ item }: { item: any }) => {
     const otherId = item.participants?.find((p: string) => p !== userId);
-    const user = otherId ? chatUserData[otherId] || {} : {};
+    const user: { photoURL?: string; displayName?: string; isOnline?: boolean; username?: string } =
+      otherId ? chatUserData[otherId] || {} : {};
     const unread = item.unreadCount?.[userId!] || 0;
 
     return (
@@ -361,6 +383,7 @@ export default function SocialScreen() {
   // ── RENDER: PERSON CARD ──────────────────────────────────────────
   const renderPersonCard = (item: any, compact = false) => {
     const isFollowing = followingIds.includes(item.id);
+    const isRequested = followRequestIds.includes(item.id);
     const followsMe = followerIds.includes(item.id);
     const isMutual = isFollowing && followsMe;
     const isLoading = followingLoading[item.id];
@@ -430,10 +453,10 @@ export default function SocialScreen() {
           <TouchableOpacity
             style={[
               s.followBtn,
-              isFollowing ? s.unfollowBtn : s.followBtnActive,
+              isFollowing || isRequested ? s.unfollowBtn : s.followBtnActive,
             ]}
             onPress={() =>
-              isFollowing ? handleUnfollowUser(item.id) : handleFollowUser(item.id)
+              isFollowing || isRequested ? handleUnfollowUser(item.id) : handleFollowUser(item.id)
             }
             disabled={isLoading}
           >
@@ -449,7 +472,7 @@ export default function SocialScreen() {
                   isFollowing && { color: THEME.textMuted },
                 ]}
               >
-                {isFollowing ? "Unfollow" : followsMe ? "Follow Back" : "Follow"}
+                {isFollowing ? "Unfollow" : isRequested ? "Requested · Cancel" : followsMe ? "Follow Back" : "Follow"}
               </Text>
             )}
           </TouchableOpacity>
@@ -472,20 +495,9 @@ export default function SocialScreen() {
     const isJoining = joiningLoading[item.id];
 
     return (
-      <TouchableOpacity
+      <View
         key={item.id}
         style={s.groupCard}
-        activeOpacity={0.8}
-        onPress={() => {
-          if (isPublic && !item.members?.includes(userId)) {
-            showAlert("Join Group", `Join "${item.name}"?`, [
-              { text: "Cancel", style: "cancel" },
-              { text: "Join", onPress: () => handleJoinGroup(item.id, item.name) },
-            ]);
-          } else {
-            router.push(`/group/${item.id}` as any);
-          }
-        }}
       >
         <View style={s.groupCardTop}>
           <View
@@ -540,30 +552,32 @@ export default function SocialScreen() {
         </View>
 
         <View style={s.groupCardMain}>
-          <View
-            style={[
-              s.groupIconCircle,
-              {
-                backgroundColor:
-                  item.type === "research"
-                    ? THEME.purpleBright + "20"
-                    : THEME.accentDim,
-              },
-            ]}
+          <TouchableOpacity
+            style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
+            activeOpacity={0.8}
+            disabled={isPublic}
+            onPress={() => router.push(`/group/${item.id}` as any)}
           >
-            <Ionicons
-              name={GROUP_ICONS[item.type as GroupType] || "people-outline"}
-              size={22}
-              color={
-                item.type === "research" ? THEME.purpleBright : THEME.accent
-              }
-            />
-          </View>
-          <View style={{ flex: 1, marginLeft: 14 }}>
-            <Text style={s.groupName} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <View style={s.groupMeta}>
+            <View
+              style={[
+                s.groupIconCircle,
+                {
+                  backgroundColor:
+                    item.type === "research"
+                      ? THEME.purpleBright + "20"
+                      : THEME.accentDim,
+                },
+              ]}
+            >
+              <Ionicons
+                name={GROUP_ICONS[item.type as GroupType] || "people-outline"}
+                size={22}
+                color={item.type === "research" ? THEME.purpleBright : THEME.accent}
+              />
+            </View>
+            <View style={{ flex: 1, marginLeft: 14 }}>
+              <Text style={s.groupName} numberOfLines={1}>{item.name}</Text>
+              <View style={s.groupMeta}>
               <Ionicons
                 name="people-outline"
                 size={11}
@@ -572,7 +586,7 @@ export default function SocialScreen() {
               <Text style={s.groupMetaTxt}>
                 {item.members?.length || 1} scholars
               </Text>
-              {item.bookTitle && (
+              {(item.topic || item.bookTitle) && (
                 <>
                   <Text style={{ color: THEME.textMuted, fontSize: 10 }}>
                     ·
@@ -583,12 +597,13 @@ export default function SocialScreen() {
                     color={THEME.textMuted}
                   />
                   <Text style={s.groupMetaTxt} numberOfLines={1}>
-                    {item.bookTitle}
+                    {item.topic || item.bookTitle}
                   </Text>
                 </>
               )}
+              </View>
             </View>
-          </View>
+          </TouchableOpacity>
           {isPublic ? (
             <TouchableOpacity
               style={[s.joinBtn, { backgroundColor: THEME.accent }]}
@@ -601,13 +616,9 @@ export default function SocialScreen() {
                 <Text style={s.joinBtnTxt}>JOIN</Text>
               )}
             </TouchableOpacity>
-          ) : (
-            <View style={s.lvlBadge}>
-              <Text style={s.lvlTxt}>LVL {item.weaveLevel || 1}</Text>
-            </View>
-          )}
+          ) : null}
         </View>
-      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -915,6 +926,13 @@ export default function SocialScreen() {
 
           {activeTab === "Groups" && (
             <View style={s.section}>
+              <TouchableOpacity
+                style={{ flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.border, marginBottom: 14 }}
+                onPress={() => router.push("/group/join" as any)}
+              >
+                <Ionicons name="key-outline" size={16} color={THEME.accent} />
+                <Text style={{ color: THEME.text, fontSize: 13, fontWeight: "700" }}>Join with invite code</Text>
+              </TouchableOpacity>
               <View style={s.groupsStatsBanner}>
                 <View style={s.groupStatBox}>
                   <Text style={s.groupStatNum}>{groups.length}</Text>
@@ -1000,6 +1018,16 @@ export default function SocialScreen() {
           <View style={s.notifHeader}>
             <Text style={s.notifTitle}>Notifications</Text>
             <TouchableOpacity
+              style={s.notifFollowingLink}
+              onPress={() => {
+                setShowNotifs(false);
+                if (userId) router.push({ pathname: "/user/list", params: { type: "following", uid: userId } });
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={s.notifFollowingLinkTxt}>Following</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
               onPress={() => setShowNotifs(false)}
               style={s.notifCloseBtn}
             >
@@ -1020,6 +1048,8 @@ export default function SocialScreen() {
             <ScrollView showsVerticalScrollIndicator={false}>
               {notifications.map((notif) => {
                 const cfg = NOTIF_ICONS[notif.type] || NOTIF_ICONS.default;
+                const actorId = notif.fromUserId || notif.fromId;
+                const isFollowingActor = !!actorId && followingIds.includes(actorId);
                 return (
                   <View
                     key={notif.id}
@@ -1038,13 +1068,59 @@ export default function SocialScreen() {
                       />
                     </View>
                     <View style={s.notifContent}>
-                      <Text style={s.notifItemTxt}>
-                        {notif.message || notif.body || notif.type}
-                      </Text>
+                      <TouchableOpacity
+                        disabled={!actorId}
+                        onPress={() => actorId && router.push({ pathname: "/profile/[id]", params: { id: actorId } })}
+                        accessibilityRole={actorId ? "button" : undefined}
+                      >
+                        <Text style={s.notifItemTxt}>{notif.message || notif.body || notif.type}</Text>
+                      </TouchableOpacity>
                       <Text style={s.notifItemTime}>
                         {formatTime(notif.createdAt)}
                       </Text>
                     </View>
+                    {notif.type === "follow" && !!actorId && (
+                      <TouchableOpacity
+                        style={[s.notifFollowBackBtn, isFollowingActor && s.notifFollowingBtn]}
+                        onPress={() => !isFollowingActor && handleFollowUser(actorId)}
+                        disabled={isFollowingActor || !!followingLoading[actorId]}
+                        accessibilityRole="button"
+                        accessibilityLabel={isFollowingActor ? "Following this person" : "Follow back"}
+                      >
+                        {followingLoading[actorId] ? (
+                          <ActivityIndicator size="small" color={THEME.accent} />
+                        ) : (
+                          <Text style={[s.notifFollowBackTxt, isFollowingActor && s.notifFollowingTxt]}>
+                            {isFollowingActor ? "Following" : "Follow back"}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                    {notif.type === "follow_request" && !!actorId && notif.requestStatus === "pending" && (
+                      <View style={s.followRequestActions}>
+                        <TouchableOpacity
+                          style={s.acceptFollowRequestBtn}
+                          onPress={() => void handleFollowRequest(actorId, true)}
+                          disabled={!!requestLoading[actorId]}
+                          accessibilityRole="button"
+                          accessibilityLabel="Approve follow request"
+                        >
+                          {requestLoading[actorId] ? <ActivityIndicator size="small" color="#fff" /> : <Text style={s.acceptFollowRequestTxt}>Approve</Text>}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={s.declineFollowRequestBtn}
+                          onPress={() => void handleFollowRequest(actorId, false)}
+                          disabled={!!requestLoading[actorId]}
+                          accessibilityRole="button"
+                          accessibilityLabel="Delete follow request"
+                        >
+                          <Text style={s.declineFollowRequestTxt}>Delete</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                    {notif.type === "follow_request" && notif.requestStatus && notif.requestStatus !== "pending" && (
+                      <Text style={s.requestStatusTxt}>{notif.requestStatus === "accepted" ? "Approved" : notif.requestStatus === "declined" ? "Deleted" : "Cancelled"}</Text>
+                    )}
                     {!notif.read && <View style={s.unreadDot} />}
                   </View>
                 );
@@ -1063,9 +1139,9 @@ export default function SocialScreen() {
             <View style={s.sheetHandle} />
             <View style={s.sheetHeader}>
               <View>
-                <Text style={s.sheetTitle}>New Group Weave</Text>
+                <Text style={s.sheetTitle}>Create a group</Text>
                 <Text style={{ color: THEME.textMuted, fontSize: 12, marginTop: 2 }}>
-                  Create a scholarly reading circle
+                  A place to discuss and publish ideas together
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
@@ -1080,10 +1156,19 @@ export default function SocialScreen() {
             <ScrollView showsVerticalScrollIndicator={false}>
               <Text style={s.inputLabel}>GROUP NAME</Text>
               <TextInput
-                placeholder="e.g. Quantum Ethics Discussion"
+                placeholder="e.g. The Midnight Book Club"
                 placeholderTextColor={THEME.textMuted}
                 value={groupName}
                 onChangeText={setGroupName}
+                style={s.textInput}
+              />
+
+              <Text style={s.inputLabel}>BOOK, TOPIC, OR RESEARCH QUESTION</Text>
+              <TextInput
+                placeholder="What will the group discuss?"
+                placeholderTextColor={THEME.textMuted}
+                value={groupTopic}
+                onChangeText={setGroupTopic}
                 style={s.textInput}
               />
 
@@ -1120,41 +1205,6 @@ export default function SocialScreen() {
                 ))}
               </View>
 
-              <Text style={s.inputLabel}>GROUP TYPE</Text>
-              <View style={s.typeGrid}>
-                {(
-                  [
-                    "reading",
-                    "research",
-                    "discussion",
-                    "study",
-                  ] as GroupType[]
-                ).map((t) => (
-                  <TouchableOpacity
-                    key={t}
-                    style={[
-                      s.typeCell,
-                      groupType === t && s.typeCellActive,
-                    ]}
-                    onPress={() => setGroupType(t)}
-                  >
-                    <Ionicons
-                      name={GROUP_ICONS[t]}
-                      size={26}
-                      color={groupType === t ? "#000" : THEME.accent}
-                    />
-                    <Text
-                      style={[
-                        s.typeCellTxt,
-                        groupType === t && { color: "#000" },
-                      ]}
-                    >
-                      {t.toUpperCase()}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
               <TouchableOpacity
                 style={[s.createBtn, creating && { opacity: 0.7 }]}
                 onPress={handleCreateGroup}
@@ -1165,7 +1215,7 @@ export default function SocialScreen() {
                 ) : (
                   <>
                     <Ionicons name="add-circle" size={20} color="#000" />
-                    <Text style={s.createBtnTxt}>CREATE GROUP WEAVE</Text>
+                    <Text style={s.createBtnTxt}>CREATE GROUP</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -1652,6 +1702,18 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   notifContent: { flex: 1 },
   notifItemTxt: { color: THEME.text, fontSize: 13, lineHeight: 18 },
   notifItemTime: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
+  notifFollowBackBtn: { minWidth: 82, alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.purple },
+  notifFollowingBtn: { backgroundColor: THEME.ui2, borderWidth: 1, borderColor: THEME.border },
+  notifFollowBackTxt: { color: "#fff", fontSize: 11, fontWeight: "900" },
+  notifFollowingTxt: { color: THEME.textMuted },
+  notifFollowingLink: { marginLeft: "auto", marginRight: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui2 },
+  notifFollowingLinkTxt: { color: THEME.purple, fontSize: 12, fontWeight: "800" },
+  followRequestActions: { flexDirection: "row", gap: 7, marginTop: 8 },
+  acceptFollowRequestBtn: { backgroundColor: THEME.purple, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  acceptFollowRequestTxt: { color: "#fff", fontWeight: "900", fontSize: 11 },
+  declineFollowRequestBtn: { backgroundColor: THEME.ui2, borderWidth: 1, borderColor: THEME.border, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  declineFollowRequestTxt: { color: THEME.textMuted, fontWeight: "800", fontSize: 11 },
+  requestStatusTxt: { color: THEME.textMuted, fontSize: 11, fontWeight: "800" },
   unreadDot: {
     width: 8,
     height: 8,
