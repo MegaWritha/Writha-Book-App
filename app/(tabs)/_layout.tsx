@@ -75,6 +75,13 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <Ionicons name="grid-sharp" size={22} color={color as string} />,
         }}
       />
+
+      <Tabs.Screen
+        name="discover"
+        options={{
+          tabBarIcon: ({ color }) => <Ionicons name="compass-outline" size={22} color={color as string} />,
+        }}
+      />
       
       <Tabs.Screen
         name="wallet"

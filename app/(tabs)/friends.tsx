@@ -22,8 +22,9 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { acceptFollowRequest, declineFollowRequest } from "@/lib/follow";
+import { doc, updateDoc } from "firebase/firestore";
 import { useSocialData } from "../_social/hooks/useSocialData";
 import { useTheme } from "@/contexts/ThemeContext";
 
@@ -80,6 +81,7 @@ const getNotifIcons = (THEME: ReturnType<typeof getTheme>): Record<string, { ico
   follow_request: { icon: "person-add", color: THEME.purple },
   follow_request_accepted: { icon: "checkmark-circle", color: THEME.online },
   message: { icon: "chatbubble-ellipses", color: THEME.blue },
+  event_rsvp: { icon: "calendar", color: THEME.accent },
   purchase: { icon: "cart", color: THEME.online },
   review: { icon: "shield-checkmark", color: THEME.accent },
   mention: { icon: "at-circle", color: THEME.purpleLight },
@@ -163,7 +165,10 @@ export default function SocialScreen() {
 
   // Modals
   const [showNotifs, setShowNotifs] = useState(false);
+  const [showConnections, setShowConnections] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+  const [chatFolder, setChatFolder] = useState<"inbox" | "requests">("inbox");
+  const [requestActionLoading, setRequestActionLoading] = useState<string | null>(null);
 
   // Group creation
   const [groupName, setGroupName] = useState("");
@@ -312,6 +317,43 @@ export default function SocialScreen() {
     const user = chatUserData[otherId];
     return user?.displayName?.toLowerCase().includes(searchQuery.toLowerCase()) || false;
   });
+  const isMessageRequest = (chat: any) => {
+    const otherId = chat.participants?.find((id: string) => id !== userId);
+    if (!userId || !otherId) return false;
+    const status = chat.messageRequestStatusByUser?.[userId];
+    if (status === "ignored" || status === "accepted") return false;
+    if (status === "pending") return chat.firstMessageSenderId === otherId;
+    // Older chats can still be recognized as requests when their latest message is incoming.
+    return chat.lastMessageSenderId === otherId &&
+      followerIds.includes(otherId) &&
+      !followingIds.includes(otherId);
+  };
+  const chatRequests = filteredChats.filter(isMessageRequest);
+  const visibleChats = filteredChats.filter((chat) => {
+    const status = chat.messageRequestStatusByUser?.[userId || ""];
+    return status !== "ignored" && !isMessageRequest(chat);
+  });
+  const activeChats = chatFolder === "requests" ? chatRequests : visibleChats;
+
+  const updateMessageRequest = async (chatId: string, status: "accepted" | "ignored") => {
+    if (!userId || requestActionLoading) return;
+    setRequestActionLoading(chatId);
+    try {
+      await updateDoc(doc(db, "chats", chatId), {
+        [`messageRequestStatusByUser.${userId}`]: status,
+        ...(status === "ignored" ? { [`unreadCount.${userId}`]: 0 } : {}),
+      });
+      if (status === "accepted") {
+        const targetId = chats.find((chat) => chat.id === chatId)?.participants?.find((id: string) => id !== userId);
+        if (targetId) router.push(`/chat/${targetId}` as any);
+      }
+    } catch (error) {
+      console.error("Could not update message request:", error);
+      showAlert("Could not update request", "Please try again.", [{ text: "OK" }]);
+    } finally {
+      setRequestActionLoading(null);
+    }
+  };
 
   const filteredFriends = friends.filter(
     (f) =>
@@ -378,6 +420,42 @@ export default function SocialScreen() {
           </View>
         </View>
       </TouchableOpacity>
+    );
+  };
+
+  const renderChatRequest = (item: any) => {
+    const otherId = item.participants?.find((id: string) => id !== userId);
+    const followsYou = !!otherId && followerIds.includes(otherId);
+    return (
+      <View key={item.id} style={s.chatRequestCard}>
+        <View style={s.requestLabelRow}>
+          <Ionicons name={followsYou ? "people-outline" : "chatbubble-ellipses-outline"} size={14} color={THEME.purpleBright} />
+          <Text style={s.requestLabel}>{followsYou ? "FOLLOWS YOU · MESSAGE REQUEST" : "MESSAGE REQUEST"}</Text>
+        </View>
+        {renderChatCard({ item })}
+        <View style={s.requestActions}>
+          <TouchableOpacity
+            style={s.acceptMessageRequest}
+            onPress={() => void updateMessageRequest(item.id, "accepted")}
+            disabled={requestActionLoading === item.id}
+            accessibilityRole="button"
+            accessibilityLabel="Accept message request"
+          >
+            {requestActionLoading === item.id
+              ? <ActivityIndicator size="small" color="#000" />
+              : <Text style={s.acceptMessageRequestTxt}>Accept</Text>}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={s.ignoreMessageRequest}
+            onPress={() => void updateMessageRequest(item.id, "ignored")}
+            disabled={requestActionLoading === item.id}
+            accessibilityRole="button"
+            accessibilityLabel="Ignore message request"
+          >
+            <Text style={s.ignoreMessageRequestTxt}>Ignore</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     );
   };
 
@@ -661,6 +739,16 @@ export default function SocialScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              style={s.connectionsHeaderBtn}
+              onPress={() => setShowConnections(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Open followers and following"
+            >
+              <Ionicons name="people-outline" size={17} color={THEME.accent} />
+              <Text style={s.connectionsHeaderTxt}>People</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
               style={s.createGroupBtn}
               onPress={() => setModalVisible(true)}
               activeOpacity={0.85}
@@ -757,7 +845,33 @@ export default function SocialScreen() {
         >
           {activeTab === "Chats" && (
             <View style={s.section}>
-              {filteredChats.length === 0 && searchQuery.length === 0 ? (
+              <View style={s.chatFolders}>
+                <TouchableOpacity
+                  style={[s.chatFolderBtn, chatFolder === "inbox" && s.chatFolderBtnActive]}
+                  onPress={() => setChatFolder("inbox")}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: chatFolder === "inbox" }}
+                >
+                  <Ionicons name="chatbubbles-outline" size={16} color={chatFolder === "inbox" ? "#000" : THEME.textMuted} />
+                  <Text style={[s.chatFolderTxt, chatFolder === "inbox" && s.chatFolderTxtActive]}>Inbox</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[s.chatFolderBtn, chatFolder === "requests" && s.chatFolderBtnActive]}
+                  onPress={() => setChatFolder("requests")}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: chatFolder === "requests" }}
+                >
+                  <Ionicons name="mail-unread-outline" size={16} color={chatFolder === "requests" ? "#000" : THEME.textMuted} />
+                  <Text style={[s.chatFolderTxt, chatFolder === "requests" && s.chatFolderTxtActive]}>Requests</Text>
+                  {chatRequests.length > 0 && (
+                    <View style={s.requestCountBadge}>
+                      <Text style={s.requestCountTxt}>{chatRequests.length > 9 ? "9+" : chatRequests.length}</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {activeChats.length === 0 && searchQuery.length === 0 && chatFolder === "inbox" ? (
                 <View style={s.emptyState}>
                   <Text style={{ fontSize: 48 }}>💬</Text>
                   <Text style={s.emptyTitle}>No Chats Yet</Text>
@@ -765,7 +879,13 @@ export default function SocialScreen() {
                     Go to a friend's profile and tap Message to start a conversation
                   </Text>
                 </View>
-              ) : filteredChats.length === 0 && searchQuery.length > 0 ? (
+              ) : activeChats.length === 0 && chatFolder === "requests" ? (
+                <View style={s.emptyState}>
+                  <Ionicons name="mail-open-outline" size={44} color={THEME.textMuted} />
+                  <Text style={s.emptyTitle}>No message requests</Text>
+                  <Text style={s.emptySubtitle}>Messages from readers you don’t follow will appear here so you can decide whether to accept them.</Text>
+                </View>
+              ) : activeChats.length === 0 && searchQuery.length > 0 ? (
                 <View style={s.emptyState}>
                   <Text style={{ fontSize: 36 }}>🔍</Text>
                   <Text style={s.emptySubtitle}>
@@ -774,14 +894,14 @@ export default function SocialScreen() {
                 </View>
               ) : (
                 <FlatList
-                  data={filteredChats}
+                  data={activeChats}
                   keyExtractor={(item) => item.id}
-                  renderItem={renderChatCard}
+                  renderItem={({ item }) => chatFolder === "requests" ? renderChatRequest(item) : renderChatCard({ item })}
                   scrollEnabled={false}
                 />
               )}
 
-              {suggestions.filter((s) => !followingIds.includes(s.id)).length >
+              {chatFolder === "inbox" && suggestions.filter((s) => !followingIds.includes(s.id)).length >
                 0 && (
                 <View style={s.sectionBlock}>
                   <View style={s.sectionHeaderRow}>
@@ -808,20 +928,30 @@ export default function SocialScreen() {
           {activeTab === "Friends" && (
             <View style={s.section}>
               <View style={s.friendsStats}>
-                <TouchableOpacity style={s.statPill}>
+                <TouchableOpacity
+                  style={s.statPill}
+                  onPress={() => userId && router.push({ pathname: "/user/list", params: { type: "following", uid: userId } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`See ${followingIds.length} people you follow`}
+                >
                   <Text style={s.statNum}>{followingIds.length}</Text>
                   <Text style={s.statLbl}>Following</Text>
                 </TouchableOpacity>
                 <View style={s.statDivider} />
-                <TouchableOpacity style={s.statPill}>
+                <TouchableOpacity
+                  style={s.statPill}
+                  onPress={() => userId && router.push({ pathname: "/user/list", params: { type: "followers", uid: userId } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`See ${followerIds.length} followers`}
+                >
                   <Text style={s.statNum}>{followerIds.length}</Text>
                   <Text style={s.statLbl}>Followers</Text>
                 </TouchableOpacity>
                 <View style={s.statDivider} />
-                <TouchableOpacity style={s.statPill}>
+                <View style={s.statPill}>
                   <Text style={s.statNum}>{friends.length}</Text>
                   <Text style={s.statLbl}>Mutual</Text>
-                </TouchableOpacity>
+                </View>
               </View>
 
               {searchQuery.length >= 2 && (
@@ -1027,26 +1157,6 @@ export default function SocialScreen() {
           <View style={s.notifHeader}>
             <Text style={s.notifTitle}>Notifications</Text>
             <TouchableOpacity
-              style={s.notifFollowingLink}
-              onPress={() => {
-                setShowNotifs(false);
-                if (userId) router.push({ pathname: "/user/list", params: { type: "following", uid: userId } });
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={s.notifFollowingLinkTxt}>Following</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={s.notifFollowingLink}
-              onPress={() => {
-                setShowNotifs(false);
-                if (userId) router.push({ pathname: "/user/list", params: { type: "followers", uid: userId } });
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={s.notifFollowingLinkTxt}>Followers</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
               onPress={() => setShowNotifs(false)}
               style={s.notifCloseBtn}
             >
@@ -1090,7 +1200,8 @@ export default function SocialScreen() {
                         disabled={!actorId}
                         onPress={() => {
                           if (!actorId) return;
-                          if (notif.type === "message") router.push(`/chat/${actorId}` as any);
+                          if (notif.type === "event_rsvp" && notif.eventId) router.push({ pathname: "/(tabs)/discover", params: { eventId: notif.eventId } });
+                          else if (notif.type === "message") router.push(`/chat/${actorId}` as any);
                           else router.push({ pathname: "/profile/[id]", params: { id: actorId } });
                         }}
                         accessibilityRole={actorId ? "button" : undefined}
@@ -1133,6 +1244,50 @@ export default function SocialScreen() {
               })}
             </ScrollView>
           )}
+        </View>
+      </Modal>
+
+      <Modal visible={showConnections} animationType="slide" presentationStyle="pageSheet">
+        <View style={s.connectionsModal}>
+          <View style={s.notifHeader}>
+            <Text style={s.notifTitle}>Your people</Text>
+            <TouchableOpacity onPress={() => setShowConnections(false)} style={s.notifCloseBtn}>
+              <Ionicons name="close" size={22} color={THEME.text} />
+            </TouchableOpacity>
+          </View>
+          <Text style={s.connectionsIntro}>Manage the readers connected to you.</Text>
+          <TouchableOpacity
+            style={s.connectionOption}
+            onPress={() => {
+              setShowConnections(false);
+              if (userId) router.push({ pathname: "/user/list", params: { type: "followers", uid: userId } });
+            }}
+            accessibilityRole="button"
+          >
+            <View style={s.connectionOptionIcon}><Ionicons name="people" size={20} color={THEME.accent} /></View>
+            <View style={s.connectionOptionCopy}>
+              <Text style={s.connectionOptionTitle}>Followers</Text>
+              <Text style={s.connectionOptionSubtitle}>Readers who follow your work</Text>
+            </View>
+            <Text style={s.connectionOptionCount}>{followerIds.length}</Text>
+            <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={s.connectionOption}
+            onPress={() => {
+              setShowConnections(false);
+              if (userId) router.push({ pathname: "/user/list", params: { type: "following", uid: userId } });
+            }}
+            accessibilityRole="button"
+          >
+            <View style={s.connectionOptionIcon}><Ionicons name="person-add" size={20} color={THEME.accent} /></View>
+            <View style={s.connectionOptionCopy}>
+              <Text style={s.connectionOptionTitle}>Following</Text>
+              <Text style={s.connectionOptionSubtitle}>Readers and authors you follow</Text>
+            </View>
+            <Text style={s.connectionOptionCount}>{followingIds.length}</Text>
+            <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
+          </TouchableOpacity>
         </View>
       </Modal>
 
@@ -1316,6 +1471,16 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
     borderRadius: 14,
   },
   createGroupBtnTxt: { color: "#000", fontWeight: "900", fontSize: 12 },
+  connectionsHeaderBtn: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: THEME.ui2, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 13, borderWidth: 1, borderColor: THEME.border },
+  connectionsHeaderTxt: { color: THEME.text, fontSize: 11, fontWeight: "800" },
+  connectionsModal: { flex: 1, backgroundColor: THEME.bg },
+  connectionsIntro: { color: THEME.textMuted, fontSize: 14, marginHorizontal: 20, marginTop: 22, marginBottom: 12 },
+  connectionOption: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.border, borderRadius: 18, marginHorizontal: 20, marginTop: 10, padding: 16 },
+  connectionOptionIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: THEME.ui2, alignItems: "center", justifyContent: "center" },
+  connectionOptionCopy: { flex: 1 },
+  connectionOptionTitle: { color: THEME.text, fontSize: 15, fontWeight: "800" },
+  connectionOptionSubtitle: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
+  connectionOptionCount: { color: THEME.accent, fontSize: 18, fontWeight: "900" },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -1328,6 +1493,13 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
     borderColor: THEME.border,
   },
   searchInput: { flex: 1, color: THEME.text, fontSize: 14 },
+  chatFolders: { flexDirection: "row", gap: 10, marginBottom: 14 },
+  chatFolderBtn: { flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.border },
+  chatFolderBtnActive: { backgroundColor: THEME.accent, borderColor: THEME.accent },
+  chatFolderTxt: { color: THEME.textMuted, fontSize: 13, fontWeight: "700" },
+  chatFolderTxtActive: { color: "#000", fontWeight: "900" },
+  requestCountBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: THEME.red, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  requestCountTxt: { color: "#fff", fontSize: 10, fontWeight: "900" },
   tabsContainer: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   tabs: {
     flexDirection: "row",
@@ -1384,6 +1556,14 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.border,
   },
+  chatRequestCard: { backgroundColor: THEME.ui, borderRadius: 20, marginBottom: 12, padding: 10, borderWidth: 1, borderColor: THEME.border },
+  requestLabelRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, paddingTop: 6 },
+  requestLabel: { color: THEME.purpleBright, fontSize: 10, fontWeight: "900", letterSpacing: 0.5 },
+  requestActions: { flexDirection: "row", justifyContent: "flex-end", gap: 9, paddingHorizontal: 4, paddingBottom: 4 },
+  acceptMessageRequest: { minWidth: 92, alignItems: "center", backgroundColor: THEME.accent, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 11 },
+  acceptMessageRequestTxt: { color: "#000", fontSize: 12, fontWeight: "900" },
+  ignoreMessageRequest: { minWidth: 76, alignItems: "center", backgroundColor: THEME.ui2, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 11 },
+  ignoreMessageRequestTxt: { color: THEME.textMuted, fontSize: 12, fontWeight: "800" },
   avatarWrap: { position: "relative" },
   onlineDot: {
     position: "absolute",
@@ -1430,8 +1610,8 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.border,
   },
-  statPill: { flex: 1, alignItems: "center" },
-  statNum: { color: THEME.accent, fontSize: 22, fontWeight: "900" },
+  statPill: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 9, borderRadius: 13, backgroundColor: THEME.ui2 },
+  statNum: { color: THEME.accent, fontSize: 20, fontWeight: "900" },
   statLbl: {
     color: THEME.textMuted,
     fontSize: 10,

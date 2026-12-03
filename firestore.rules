@@ -76,7 +76,7 @@ service cloud.firestore {
         allow create: if isAdmin() || isOwner(userId)
           || (isSignedIn()
             && request.resource.data.fromUserId == request.auth.uid
-            && request.resource.data.type in ['follow', 'follow_request', 'follow_request_accepted', 'message']);
+            && request.resource.data.type in ['follow', 'follow_request', 'follow_request_accepted', 'message', 'event_rsvp']);
       }
     }
 
@@ -189,6 +189,53 @@ service cloud.firestore {
     // ===============================
     // 6. GROUPS
     // ===============================
+    match /learningEvents/{eventId} {
+      function isEventHost() {
+        return isSignedIn() && resource.data.hostId == request.auth.uid;
+      }
+
+      function isAttendeeListUpdate() {
+        return isSignedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendees', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.attendees is list
+          && (
+            (request.resource.data.attendees.hasAll(resource.data.attendees)
+              && request.resource.data.attendees.size() == resource.data.attendees.size() + 1
+              && request.auth.uid in request.resource.data.attendees
+              && !(request.auth.uid in resource.data.attendees))
+            || (resource.data.attendees.hasAll(request.resource.data.attendees)
+              && request.resource.data.attendees.size() + 1 == resource.data.attendees.size()
+              && !(request.auth.uid in request.resource.data.attendees)
+              && request.auth.uid in resource.data.attendees)
+          );
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.hostId == request.auth.uid
+        && request.auth.uid in request.resource.data.attendees
+        && request.resource.data.status == 'scheduled'
+        && request.resource.data.startsAt is timestamp;
+      allow update: if isEventHost() || isAttendeeListUpdate();
+      allow delete: if isEventHost();
+
+      match /privateDetails/{detailId} {
+        function isEventHostAfterWrite() {
+          return isSignedIn()
+            && getAfter(/databases/$(database)/documents/learningEvents/$(eventId)).data.hostId == request.auth.uid;
+        }
+
+        allow get: if isSignedIn()
+          && (get(/databases/$(database)/documents/learningEvents/$(eventId)).data.hostId == request.auth.uid
+            || request.auth.uid in get(/databases/$(database)/documents/learningEvents/$(eventId)).data.attendees);
+        allow list: if false;
+        allow create, update: if isEventHostAfterWrite();
+        allow delete: if isSignedIn()
+          && get(/databases/$(database)/documents/learningEvents/$(eventId)).data.hostId == request.auth.uid;
+      }
+    }
+
     match /groups/{groupId} {
       function isGroupMember() {
         return isSignedIn() && request.auth.uid in resource.data.members;

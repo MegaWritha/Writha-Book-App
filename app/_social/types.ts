@@ -5,7 +5,7 @@ export type TabType = "Chats" | "Friends" | "Groups";
 export type NotificationType = 
   | "like" | "comment" | "follow" | "purchase" | "review" 
   | "mention" | "weave" | "book_approved" | "book_rejected"
-  | "follow_request" | "follow_request_accepted" | "message";
+  | "follow_request" | "follow_request_accepted" | "message" | "event_rsvp";
 
 export interface UserProfile {
   id: string;
@@ -28,6 +28,9 @@ export interface ChatMessage {
   lastMessageAt: Timestamp;
   unreadCount: Record<string, number>;
   createdAt: Timestamp;
+  firstMessageSenderId?: string;
+  lastMessageSenderId?: string;
+  messageRequestStatusByUser?: Record<string, "pending" | "accepted" | "ignored">;
 }
 
 export interface GroupWeave {
@@ -55,6 +58,7 @@ export interface Notification {
   fromImage?: string;
   preview?: string;
   chatId?: string;
+  eventId?: string;
   requestStatus?: "pending" | "accepted" | "declined" | "cancelled";
   read: boolean;
   createdAt: Timestamp;

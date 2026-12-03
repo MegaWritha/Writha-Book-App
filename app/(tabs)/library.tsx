@@ -10,7 +10,7 @@ import { router } from "expo-router";
 import { auth, db } from "@/lib/firebase";
 import {
   collection, query, where, onSnapshot, orderBy, doc, getDoc,
-  setDoc, serverTimestamp,
+  setDoc, serverTimestamp, deleteDoc,
 } from "firebase/firestore";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -29,7 +29,7 @@ const getTheme = (isDark: boolean) => isDark ? {
   textMuted: "#64748B", green: "#16A34A", red: "#DC2626", blue: "#0284C7",
 };
 
-type TabType = "reading" | "purchased" | "drafts" | "published" | "submissions" | "stats";
+type TabType = "reading" | "purchased" | "saved" | "drafts" | "published" | "submissions" | "stats";
 
 interface BookItem {
   id: string;
@@ -44,6 +44,10 @@ interface BookItem {
   likesCount?: number;
   views?: number;
   authorId?: string;
+  eventId?: string;
+  eventTitle?: string;
+  eventCategory?: string;
+  bookOrTopic?: string;
   lastRead?: any;
   price?: number;
   purchasedAt?: any;
@@ -55,6 +59,7 @@ interface BookItem {
 const TABS: { id: TabType; icon: string; label: string }[] = [
   { id: "reading",     icon: "book-open-variant",          label: "Reading"    },
   { id: "purchased",   icon: "shopping",                   label: "Purchased"  },
+  { id: "saved",       icon: "bookmark-outline",           label: "Saved"      },
   { id: "drafts",      icon: "file-document-edit-outline", label: "Drafts"     },
   { id: "published",   icon: "check-decagram",             label: "Live"       },
   { id: "submissions", icon: "file-clock-outline",         label: "Queue"      },
@@ -167,6 +172,7 @@ export default function LibraryScreen() {
   const [activeTab, setActiveTab] = useState<TabType>("reading");
   const [readingList, setReadingList] = useState<BookItem[]>([]);
   const [purchasedList, setPurchasedList] = useState<BookItem[]>([]);
+  const [savedActivities, setSavedActivities] = useState<BookItem[]>([]);
   const [myWorks, setMyWorks] = useState<BookItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -186,8 +192,10 @@ export default function LibraryScreen() {
       ),
       async (snap) => {
         const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as BookItem));
+        setSavedActivities(items.filter((item) => item.type === "learning_event"));
+        const books = items.filter((item) => item.type !== "learning_event");
         const enriched = await Promise.allSettled(
-          items.map(async (item) => {
+          books.map(async (item) => {
             try {
               const bookSnap = await getDoc(doc(db, "books", item.bookId || item.id));
               if (bookSnap.exists()) {
@@ -266,6 +274,7 @@ export default function LibraryScreen() {
     switch (activeTab) {
       case "reading":     return readingList;
       case "purchased":   return purchasedList;
+      case "saved":       return savedActivities;
       case "drafts":      return drafts;
       case "published":   return published;
       case "submissions": return submissions;
@@ -345,6 +354,7 @@ export default function LibraryScreen() {
           const badgeCount =
             tab.id === "reading"     ? readingList.length :
             tab.id === "purchased"   ? purchasedList.length :
+            tab.id === "saved"       ? savedActivities.length :
             tab.id === "drafts"      ? drafts.length :
             tab.id === "published"   ? published.length :
             tab.id === "submissions" ? submissions.length : 0;
@@ -461,6 +471,7 @@ export default function LibraryScreen() {
                 <Text style={styles.emptyTitle}>
                   {activeTab === "reading"     ? "No books in progress"   :
                    activeTab === "purchased"   ? "No purchased books yet" :
+                   activeTab === "saved"       ? "Nothing saved yet"      :
                    activeTab === "drafts"      ? "No drafts yet"          :
                    activeTab === "published"   ? "Nothing published yet"  :
                                                  "No pending submissions" }
@@ -470,9 +481,19 @@ export default function LibraryScreen() {
                     ? "Start reading a book and it'll appear here automatically"
                     : activeTab === "purchased"
                     ? "Purchase paid books and find them all here"
+                    : activeTab === "saved"
+                    ? "Save book clubs, classes and research sessions from Discover."
                     : "Head to the studio to start writing"}
                 </Text>
-                {(activeTab === "drafts" || activeTab === "published") && (
+                {activeTab === "saved" ? (
+                  <TouchableOpacity
+                    style={styles.emptyActionBtn}
+                    onPress={() => router.push("/(tabs)/discover" as any)}
+                  >
+                    <Ionicons name="compass-outline" size={16} color={THEME.buttonText} />
+                    <Text style={styles.emptyActionBtnTxt}>Explore learning activities</Text>
+                  </TouchableOpacity>
+                ) : (activeTab === "drafts" || activeTab === "published") && (
                   <TouchableOpacity
                     style={styles.emptyActionBtn}
                     onPress={() => setShowWriteModal(true)}
@@ -537,14 +558,37 @@ export default function LibraryScreen() {
                 )}
 
                 <View style={styles.bookGrid}>
-                  {getCurrentData().map((item) => (
-                    <BookCard
-                      key={item.id}
-                      item={item}
-                      tab={activeTab}
-                      onPress={() => handleBookPress(item)}
-                    />
-                  ))}
+                  {activeTab === "saved"
+                    ? savedActivities.map((item) => (
+                      <View
+                        key={item.id}
+                        style={styles.savedActivityCard}
+                      >
+                        <TouchableOpacity
+                          onPress={() => router.push({ pathname: "/(tabs)/discover", params: { eventId: item.eventId } } as any)}
+                          activeOpacity={0.8}
+                        >
+                          <View style={styles.savedActivityIcon}>
+                            <Ionicons name="calendar-outline" size={22} color={THEME.accent} />
+                          </View>
+                          <Text style={styles.bookTitle} numberOfLines={2}>{item.title || item.eventTitle || "Learning activity"}</Text>
+                          <Text style={styles.bookMeta} numberOfLines={2}>{item.bookOrTopic || item.eventCategory || "Saved activity"}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.removeSavedActivity}
+                          onPress={async () => {
+                            if (user) await deleteDoc(doc(db, "users", user.uid, "library", item.id));
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel="Remove saved activity"
+                        >
+                          <Text style={styles.removeSavedActivityTxt}>Remove</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))
+                    : getCurrentData().map((item) => (
+                      <BookCard key={item.id} item={item} tab={activeTab} onPress={() => handleBookPress(item)} />
+                    ))}
                 </View>
               </>
             )}
@@ -669,6 +713,10 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   goToDraftsBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.accentDim, borderRadius: 14, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: THEME.accent + "30" },
   goToDraftsBtnTxt: { flex: 1, color: THEME.accent, fontWeight: "800", fontSize: 13 },
   bookGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  savedActivityCard: { width: CARD_WIDTH, minHeight: 190, padding: 14, backgroundColor: THEME.ui, borderRadius: 18, borderWidth: 1, borderColor: THEME.ui2 },
+  savedActivityIcon: { width: 48, height: 48, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: THEME.accentDim, marginBottom: 4 },
+  removeSavedActivity: { alignSelf: "flex-start", marginTop: 14, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, backgroundColor: THEME.ui2 },
+  removeSavedActivityTxt: { color: THEME.textMuted, fontSize: 10, fontWeight: "800" },
   bookCard: { width: CARD_WIDTH },
   coverWrap: { width: "100%", height: CARD_WIDTH * 1.45, borderRadius: 18, overflow: "hidden", backgroundColor: THEME.ui },
   coverImg: { width: "100%", height: "100%" },

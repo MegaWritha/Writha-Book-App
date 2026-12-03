@@ -306,6 +306,7 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
     follow_request: { icon: "person-add",      color: THEME.purple      },
     follow_request_accepted: { icon: "checkmark-circle", color: THEME.green },
     message:       { icon: "chatbubble-ellipses", color: THEME.blue },
+    event_rsvp:    { icon: "calendar",            color: THEME.purple },
     purchase:      { icon: "cart",             color: THEME.green       },
     review:        { icon: "shield-checkmark", color: THEME.accent      },
     mention:       { icon: "at-circle",        color: THEME.purpleLight },
@@ -320,25 +321,9 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
       <View style={styles.notifModal}>
         <View style={styles.notifHeader}>
           <Text style={styles.notifTitle}>Notifications</Text>
-          <View style={styles.notifHeaderActions}>
-            <TouchableOpacity
-              style={styles.notifFollowingLink}
-              onPress={() => { onClose(); router.push({ pathname: "/user/list", params: { type: "followers", uid } }); }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.notifFollowingLinkTxt}>Followers</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.notifFollowingLink}
-              onPress={() => { onClose(); router.push({ pathname: "/user/list", params: { type: "following", uid } }); }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.notifFollowingLinkTxt}>Following</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={onClose} style={styles.notifCloseBtn}>
-              <Ionicons name="close" size={22} color={THEME.text} />
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity onPress={onClose} style={styles.notifCloseBtn}>
+            <Ionicons name="close" size={22} color={THEME.text} />
+          </TouchableOpacity>
         </View>
 
         {loading ? (
@@ -371,7 +356,8 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
                       disabled={!actorId}
                       onPress={() => {
                         if (!actorId) return;
-                        if (notif.type === "message") router.push(`/chat/${actorId}` as any);
+                        if (notif.type === "event_rsvp" && notif.eventId) router.push({ pathname: "/(tabs)/discover", params: { eventId: notif.eventId } });
+                        else if (notif.type === "message") router.push(`/chat/${actorId}` as any);
                         else router.push({ pathname: "/profile/[id]", params: { id: actorId } });
                       }}
                       accessibilityRole={actorId ? "button" : undefined}
@@ -1394,9 +1380,6 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   notifItemTxt: { color: THEME.text, fontSize: 13, lineHeight: 18 },
   notifPreview: { color: THEME.textMuted, fontSize: 12, marginTop: 3 },
   notifItemTime: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
-  notifHeaderActions: { flexDirection: "row", alignItems: "center", gap: 6 },
-  notifFollowingLink: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui2 },
-  notifFollowingLinkTxt: { color: THEME.purpleLight, fontSize: 11, fontWeight: "800" },
   followRequestActions: { flexDirection: "row", gap: 7, marginTop: 8 },
   acceptFollowRequestBtn: { backgroundColor: THEME.purple, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
   acceptFollowRequestTxt: { color: "#fff", fontWeight: "900", fontSize: 11 },

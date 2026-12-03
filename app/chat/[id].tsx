@@ -147,8 +147,17 @@ export default function ChatScreen() {
     await runTransaction(db, async (transaction) => {
       const chatSnapshot = await transaction.get(chatRef);
       const chat = chatSnapshot.data() || {};
+      const receiverFollowing = await transaction.get(doc(db, "users", otherId, "following", currentUser));
       const unreadCount = Number(chat.unreadCount?.[otherId] || 0);
       const shouldNotify = unreadCount === 0;
+      const requestStatuses = chat.messageRequestStatusByUser || {};
+      const requestStatusUpdates: Record<string, string> = {};
+      if (!receiverFollowing.exists() && requestStatuses[otherId] !== "accepted") {
+        requestStatusUpdates[`messageRequestStatusByUser.${otherId}`] = "pending";
+      }
+      if (requestStatuses[currentUser] === "pending") {
+        requestStatusUpdates[`messageRequestStatusByUser.${currentUser}`] = "accepted";
+      }
 
       transaction.set(messageRef, {
         ...messageData,
@@ -159,9 +168,12 @@ export default function ChatScreen() {
       transaction.update(chatRef, {
         lastMessage: preview,
         lastMessageAt: sentAt,
+        firstMessageSenderId: chat.firstMessageSenderId || currentUser,
+        lastMessageSenderId: currentUser,
         [`unreadCount.${otherId}`]: increment(1),
         [`typingStatus.${currentUser}`]: false,
         ...(shouldNotify ? { [`notificationIdsByUser.${otherId}`]: notificationRef.id } : {}),
+        ...requestStatusUpdates,
       });
 
       if (shouldNotify) {
