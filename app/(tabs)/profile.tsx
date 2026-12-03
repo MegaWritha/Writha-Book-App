@@ -212,6 +212,21 @@ export default function ProfileScreen() {
           <Ionicons name="chevron-forward" size={18} color={THEME.muted} />
         </TouchableOpacity>
 
+        <TouchableOpacity
+          style={styles.walletShortcut}
+          onPress={() => router.push("/advertise" as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Submit a sponsored campaign"
+        >
+          <View style={styles.walletShortcutIcon}>
+            <Ionicons name="megaphone-outline" size={19} color={THEME.accent} />
+          </View>
+          <View style={styles.walletShortcutCopy}>
+            <Text style={styles.walletShortcutTitle}>Promote your work</Text>
+            <Text style={styles.walletShortcutSub}>Request a sponsored feed campaign</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={THEME.muted} />
+        </TouchableOpacity>
         {/* ✅ ADMIN BUTTON — only visible if isAdmin is true */}
         {isAdmin && (
           <TouchableOpacity

@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef, useCallback, useMemo, memo } from "
 import {
   View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity,
   Image, StatusBar, RefreshControl, Alert, Share, Animated,
-  Dimensions, TextInput, Modal, ScrollView, Platform, TouchableWithoutFeedback,
+  Dimensions, TextInput, Modal, ScrollView, Platform, TouchableWithoutFeedback, Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -140,25 +140,36 @@ const AdCard = memo(({ item }: { item: any }) => {
   const { isDark } = useTheme();
   const THEME = getTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
-  const router = useRouter();
-  
+
+  const openDestination = async () => {
+    const url = item.linkUrl;
+    if (!/^https?:\/\/\S+$/i.test(url || "")) return;
+    try {
+      await Linking.openURL(url);
+    } catch (error) {
+      console.error("Could not open sponsored destination:", error);
+    }
+  };
+
   return (
     <View style={styles.adCard}>
       <View style={styles.adLabel}>
         <Ionicons name="megaphone-outline" size={10} color={THEME.textMuted} />
         <Text style={styles.adLabelTxt}>Sponsored</Text>
       </View>
-      {(item.coverUrl || item.image) ? (
-        <Image source={{ uri: item.coverUrl || item.image }} style={styles.adImage} resizeMode="cover" />
+      {(item.imageUrl || item.coverUrl || item.image) ? (
+        <Image source={{ uri: item.imageUrl || item.coverUrl || item.image }} style={styles.adImage} resizeMode="cover" />
       ) : null}
       <View style={styles.adBody}>
         <Text style={styles.adTitle}>{item.title}</Text>
-        {item.content ? <Text style={styles.adContent} numberOfLines={2}>{item.content}</Text> : null}
-        <TouchableOpacity 
-          style={styles.adCTA} 
-          onPress={() => router.push("/advertise" as any)}
+        {item.content ? <Text style={styles.adContent} numberOfLines={3}>{item.content}</Text> : null}
+        <TouchableOpacity
+          style={styles.adCTA}
+          onPress={openDestination}
+          accessibilityRole="button"
+          accessibilityLabel={"Open sponsored link: " + (item.title || "Learn more")}
         >
-          <Text style={styles.adCTATxt}>{item.ctaLabel || "Get Started"}</Text>
+          <Text style={styles.adCTATxt}>{item.ctaLabel || "Learn more"}</Text>
           <Ionicons name="arrow-forward" size={12} color="#000" />
         </TouchableOpacity>
       </View>
@@ -918,10 +929,25 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
       q,
       (snap) => {
         const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setPosts(injectAds(items));
-        setLastDoc(snap.docs[snap.docs.length - 1]);
-        setLoading(false);
-        setRefreshing(false);
+        getDocs(query(
+          collection(db, "ads"),
+          where("isActive", "==", true),
+          where("adType", "==", "feed"),
+          limit(1)
+        ))
+          .then((adSnap) => {
+            const activeAds = adSnap.docs.map((adDoc) => ({ id: adDoc.id, ...adDoc.data() }));
+            setPosts(injectAds(items, activeAds, "page_1"));
+          })
+          .catch((error) => {
+            console.error("Could not load sponsored ads:", error);
+            setPosts(items);
+          })
+          .finally(() => {
+            setLastDoc(snap.docs[snap.docs.length - 1]);
+            setLoading(false);
+            setRefreshing(false);
+          });
       },
       (err) => {
         console.log("Feed error:", err.message);
@@ -944,20 +970,21 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
     fetchFeed();
   }, [fetchFeed]);
 
-  const injectAds = (items: any[]): any[] => {
-    const adPlaceholder = {
-      id: "ad_sponsored_static",
-      type: "ad",
-      title: "Grow Your Readership on Writha",
-      content: "Reach thousands of active readers. Advertise your work today.",
-      ctaLabel: "Get Started",
-    };
-    if (items.length === 0) return [adPlaceholder];
+  const injectAds = (items: any[], ads: any[], pageKey: string): any[] => {
+    if (!ads.length || items.length < 3) return items;
 
-    const insertAt = Math.min(3, items.length);
-    return [
-      ...items.slice(0, insertAt), adPlaceholder, ...items.slice(insertAt),
-    ];
+    const ad = ads[0];
+    const sponsoredCard = {
+      id: "sponsored_" + ad.id + "_" + pageKey,
+      type: "ad",
+      title: ad.title,
+      content: ad.body || "",
+      imageUrl: ad.imageUrl || "",
+      linkUrl: ad.linkUrl,
+      ctaLabel: "Learn more",
+    };
+
+    return [...items.slice(0, 3), sponsoredCard, ...items.slice(3)];
   };
 
   const loadMore = async () => {
@@ -972,7 +999,24 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
       );
       const snap = await getDocs(q);
       const newItems = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setPosts((prev) => [...prev, ...newItems]);
+      let activeAds: any[] = [];
+      try {
+        const adSnap = await getDocs(query(
+          collection(db, "ads"),
+          where("isActive", "==", true),
+          where("adType", "==", "feed"),
+          limit(1)
+        ));
+        activeAds = adSnap.docs.map((adDoc) => ({ id: adDoc.id, ...adDoc.data() }));
+      } catch (adError) {
+        console.error("Could not load sponsored ads:", adError);
+      }
+
+      setPosts((prev) => {
+        const organicCount = prev.filter((item) => item.type !== "ad").length;
+        const pageKey = "page_" + (Math.floor(organicCount / PAGE_SIZE) + 1);
+        return [...prev, ...injectAds(newItems, activeAds, pageKey)];
+      });
       setLastDoc(snap.docs[snap.docs.length - 1]);
     } catch (e) { console.error(e); } 
     finally { setLoadingMore(false); }

@@ -105,6 +105,7 @@ export default function AdminDashboard() {
     { label: "User Management",  icon: "people",           color: THEME.blue,    route: "/admin/users" },
     { label: "Reports",          icon: "flag",             color: THEME.red,     route: "/admin/reports",     badge: stats.totalReports },
     { label: "Ads Manager",      icon: "megaphone",        color: THEME.green,   route: "/admin/ads" },
+    { label: "Campaign Review", icon: "megaphone-outline", color: THEME.accent, route: "/admin/ad-campaigns" },
     { label: "Featured Books",   icon: "star",             color: "#F59E0B",     route: "/admin/featured" },
     { label: "Analytics",        icon: "bar-chart",        color: THEME.purple,  route: "/admin/analytics" },
     { label: "Content Mod",      icon: "shield-checkmark", color: THEME.purpleLight, route: "/admin/moderation" },

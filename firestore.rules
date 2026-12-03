@@ -405,8 +405,44 @@ service cloud.firestore {
     // 14. ADS
     // ===============================
     match /ads/{adId} {
-      allow read: if true;
+      // Active ads are public; admins can also inspect inactive ads.
+      allow read: if isAdmin() || resource.data.isActive == true;
       allow create, update, delete: if isAdmin();
+    }
+
+    match /advertising_inquiries/{inquiryId} {
+      // Advertisers can read their own requests. Admins review all requests.
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      // A signed-in user may submit only a new pending feed campaign.
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending_review'
+        && request.resource.data.keys().hasOnly([
+          'userId', 'contactName', 'email', 'headline', 'description',
+          'imageUrl', 'destinationUrl', 'placement', 'status', 'createdAt'
+        ])
+        && request.resource.data.contactName is string
+        && request.resource.data.contactName.size() > 0
+        && request.resource.data.contactName.size() <= 100
+        && request.resource.data.email is string
+        && request.resource.data.email.size() > 0
+        && request.resource.data.email.size() <= 200
+        && request.resource.data.headline is string
+        && request.resource.data.headline.size() > 0
+        && request.resource.data.headline.size() <= 120
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.size() <= 2000
+        && request.resource.data.destinationUrl is string
+        && request.resource.data.destinationUrl.matches('https?://.*')
+        && request.resource.data.placement == 'feed'
+        && request.resource.data.createdAt is timestamp;
+
+      // Admin-only review, payment confirmation, and status changes.
+      allow update, delete: if isAdmin();
     }
 
     // ===============================
