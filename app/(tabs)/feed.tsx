@@ -16,7 +16,7 @@ import {
 } from "firebase/firestore";
 import CommentsModal from "@/components/CommentsModal";
 import { useTheme } from "@/contexts/ThemeContext";
-import { acceptFollowRequest, declineFollowRequest, setFollowStatus } from "@/lib/follow";
+import { acceptFollowRequest, declineFollowRequest } from "@/lib/follow";
 
 const { width } = Dimensions.get("window");
 const PAGE_SIZE = 15;
@@ -249,8 +249,6 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const [followingIds, setFollowingIds] = useState<string[]>([]);
-  const [followBackLoading, setFollowBackLoading] = useState<string | null>(null);
   const [requestLoading, setRequestLoading] = useState<string | null>(null);
 
   useEffect(() => {
@@ -266,27 +264,6 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
     });
     return () => unsub();
   }, [visible, uid]);
-
-  useEffect(() => {
-    if (!visible || !uid) return;
-    return onSnapshot(collection(db, "users", uid, "following"), (snap) => {
-      setFollowingIds(snap.docs.map((entry) => entry.id));
-    });
-  }, [visible, uid]);
-
-  const followBack = async (targetId: string) => {
-    if (!uid || followBackLoading) return;
-    setFollowBackLoading(targetId);
-    try {
-      await setFollowStatus(uid, targetId, true);
-      setFollowingIds((current) => current.includes(targetId) ? current : [...current, targetId]);
-    } catch (error) {
-      console.error("Could not follow back:", error);
-      Alert.alert("Follow failed", "Please check your connection and try again.");
-    } finally {
-      setFollowBackLoading(null);
-    }
-  };
 
   const handleFollowRequest = async (requesterId: string, accept: boolean) => {
     if (!uid || requestLoading) return;
@@ -343,9 +320,25 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
       <View style={styles.notifModal}>
         <View style={styles.notifHeader}>
           <Text style={styles.notifTitle}>Notifications</Text>
-          <TouchableOpacity onPress={onClose} style={styles.notifCloseBtn}>
-            <Ionicons name="close" size={22} color={THEME.text} />
-          </TouchableOpacity>
+          <View style={styles.notifHeaderActions}>
+            <TouchableOpacity
+              style={styles.notifFollowingLink}
+              onPress={() => { onClose(); router.push({ pathname: "/user/list", params: { type: "followers", uid } }); }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.notifFollowingLinkTxt}>Followers</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.notifFollowingLink}
+              onPress={() => { onClose(); router.push({ pathname: "/user/list", params: { type: "following", uid } }); }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.notifFollowingLinkTxt}>Following</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={onClose} style={styles.notifCloseBtn}>
+              <Ionicons name="close" size={22} color={THEME.text} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {loading ? (
@@ -365,7 +358,6 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
             {notifications.map((notif) => {
               const cfg = NOTIF_ICONS[notif.type] || NOTIF_ICONS.default;
               const actorId = notif.fromUserId || notif.fromId;
-              const isFollowingActor = !!actorId && followingIds.includes(actorId);
               return (
                 <View
                   key={notif.id}
@@ -389,21 +381,6 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
                     {!!notif.preview && <Text style={styles.notifPreview} numberOfLines={1}>{notif.preview}</Text>}
                     <Text style={styles.notifItemTime}>{formatTime(notif.createdAt)}</Text>
                   </View>
-                  {notif.type === "follow" && !!actorId && (
-                    <TouchableOpacity
-                      style={[styles.notifFollowBackBtn, isFollowingActor && styles.notifFollowingBtn]}
-                      onPress={() => !isFollowingActor && void followBack(actorId)}
-                      disabled={isFollowingActor || followBackLoading === actorId}
-                      accessibilityRole="button"
-                      accessibilityLabel={isFollowingActor ? "Following this person" : "Follow back"}
-                    >
-                      {followBackLoading === actorId ? <ActivityIndicator size="small" color={THEME.accent} /> : (
-                        <Text style={[styles.notifFollowBackTxt, isFollowingActor && styles.notifFollowingTxt]}>
-                          {isFollowingActor ? "Following" : "Follow back"}
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-                  )}
                   {notif.type === "follow_request" && !!actorId && notif.requestStatus === "pending" && (
                     <View style={styles.followRequestActions}>
                       <TouchableOpacity
@@ -1417,10 +1394,9 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   notifItemTxt: { color: THEME.text, fontSize: 13, lineHeight: 18 },
   notifPreview: { color: THEME.textMuted, fontSize: 12, marginTop: 3 },
   notifItemTime: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
-  notifFollowBackBtn: { minWidth: 82, alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.purple },
-  notifFollowingBtn: { backgroundColor: THEME.ui2, borderWidth: 1, borderColor: THEME.border },
-  notifFollowBackTxt: { color: "#fff", fontSize: 11, fontWeight: "900" },
-  notifFollowingTxt: { color: THEME.textMuted },
+  notifHeaderActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  notifFollowingLink: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui2 },
+  notifFollowingLinkTxt: { color: THEME.purpleLight, fontSize: 11, fontWeight: "800" },
   followRequestActions: { flexDirection: "row", gap: 7, marginTop: 8 },
   acceptFollowRequestBtn: { backgroundColor: THEME.purple, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
   acceptFollowRequestTxt: { color: "#fff", fontWeight: "900", fontSize: 11 },

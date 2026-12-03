@@ -206,44 +206,53 @@ export const friendsService = {
     userId: string,
     limit_: number = 20
   ): Promise<UserProfile[]> {
-    if (searchQuery.trim().length < 2) return [];
+    const q = searchQuery.trim().replace(/^@/, "").toLowerCase();
+    if (q.length < 2) return [];
 
-    const q = searchQuery.toLowerCase();
-
+    const results = new Map<string, UserProfile>();
     try {
-      const [nameSnap, usernameSnap, legacyUsernameSnap] = await Promise.all([
-        getDocs(firestoreQuery(
-          collection(db, "users"),
-          where("displayNameLower", ">=", q),
-          where("displayNameLower", "<", q + "\uf8ff"),
-          limit(limit_)
-        )),
-        getDocs(firestoreQuery(
-          collection(db, "users"),
-          where("usernameLower", ">=", q),
-          where("usernameLower", "<", q + "\uf8ff"),
-          limit(limit_)
-        )),
-        // Older accounts may not have usernameLower yet; sign-up stored lowercase usernames.
-        getDocs(firestoreQuery(
-          collection(db, "users"),
-          where("username", ">=", q),
-          where("username", "<", q + "\uf8ff"),
-          limit(limit_)
-        )),
-      ]);
-
-      const results = new Map<string, UserProfile>();
-      for (const userDoc of [...nameSnap.docs, ...usernameSnap.docs, ...legacyUsernameSnap.docs]) {
-        if (userDoc.id !== userId) {
-          results.set(userDoc.id, { id: userDoc.id, ...userDoc.data() } as UserProfile);
+      const usernameIndex = await getDoc(doc(db, "usernames", q));
+      const indexedUserId = usernameIndex.exists() ? usernameIndex.data().uid : undefined;
+      if (indexedUserId && indexedUserId !== userId) {
+        const userDoc = await getDoc(doc(db, "users", indexedUserId));
+        if (userDoc.exists()) results.set(userDoc.id, { id: userDoc.id, ...userDoc.data() } as UserProfile);
+      }
+    } catch (error) {
+      console.warn("Exact username lookup failed:", error);
+    }
+    const addMatches = (docs: any[]) => {
+      for (const userDoc of docs) {
+        if (userDoc.id === userId) continue;
+        const data = userDoc.data();
+        const username = String(data.username || data.handle || "").replace(/^@/, "").toLowerCase();
+        const displayName = String(data.displayName || [data.firstName, data.lastName].filter(Boolean).join(" ") || "").toLowerCase();
+        if (username.startsWith(q) || displayName.startsWith(q)) {
+          results.set(userDoc.id, { id: userDoc.id, ...data } as UserProfile);
         }
       }
-      return [...results.values()].slice(0, limit_);
-    } catch (error) {
-      console.error("Search error:", error);
-      return [];
+    };
+
+    // Try both current normalized fields and the legacy username field independently.
+    const searches = await Promise.allSettled([
+      getDocs(firestoreQuery(collection(db, "users"), where("usernameLower", ">=", q), where("usernameLower", "<", q + "\uf8ff"), limit(limit_))),
+      getDocs(firestoreQuery(collection(db, "users"), where("username", ">=", q), where("username", "<", q + "\uf8ff"), limit(limit_))),
+      getDocs(firestoreQuery(collection(db, "users"), where("displayNameLower", ">=", q), where("displayNameLower", "<", q + "\uf8ff"), limit(limit_))),
+    ]);
+    for (const search of searches) {
+      if (search.status === "fulfilled") addMatches(search.value.docs);
+      else console.warn("A social search index could not be queried:", search.reason);
     }
+
+    // Some existing accounts lack normalized fields. Search a bounded set locally as a fallback.
+    if (results.size < limit_) {
+      try {
+        const legacy = await getDocs(firestoreQuery(collection(db, "users"), limit(500)));
+        addMatches(legacy.docs);
+      } catch (error) {
+        console.error("Legacy user search failed:", error);
+      }
+    }
+    return [...results.values()].slice(0, limit_);
   },
 
   async fetchSuggestions(

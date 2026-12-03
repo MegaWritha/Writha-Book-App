@@ -19,9 +19,11 @@ import { setFollowStatus } from "@/lib/follow";
 import {
   collection,
   collectionGroup,
+  doc,
   query,
   where,
   getDocs,
+  getDoc,
   limit,
   onSnapshot,
 } from "firebase/firestore";
@@ -63,23 +65,48 @@ export default function UserList() {
 
   const handleSearch = async (text: string) => {
     setSearchQuery(text);
-    if (text.length < 2) {
+    const normalized = text.trim().replace(/^@/, "").toLowerCase();
+    if (normalized.length < 2) {
       setResults([]);
       return;
     }
 
     setLoading(true);
     try {
-      const q = query(
-        collection(db, "users"),
-        where("username", ">=", text.toLowerCase()),
-        where("username", "<=", text.toLowerCase() + "\uf8ff"),
-        limit(10)
-      );
-      const snap = await getDocs(q);
-      setResults(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.id !== currentUserId));
+      const matches = new Map<string, any>();
+      const usernameIndex = await getDoc(doc(db, "usernames", normalized));
+      const indexedUserId = usernameIndex.exists() ? usernameIndex.data().uid : undefined;
+      if (indexedUserId && indexedUserId !== currentUserId) {
+        const exactUser = await getDoc(doc(db, "users", indexedUserId));
+        if (exactUser.exists()) matches.set(exactUser.id, { id: exactUser.id, ...exactUser.data() });
+      }
+      const addMatches = (docs: any[]) => {
+        docs.forEach((d) => {
+          const data = d.data();
+          const username = String(data.username || data.handle || "").replace(/^@/, "").toLowerCase();
+          const displayName = String(data.displayName || [data.firstName, data.lastName].filter(Boolean).join(" ") || "").toLowerCase();
+          if (d.id !== currentUserId && (username.startsWith(normalized) || displayName.startsWith(normalized))) {
+            matches.set(d.id, { id: d.id, ...data });
+          }
+        });
+      };
+      const indexedSearches = await Promise.allSettled([
+        getDocs(query(collection(db, "users"), where("usernameLower", ">=", normalized), where("usernameLower", "<", normalized + "\uf8ff"), limit(20))),
+        getDocs(query(collection(db, "users"), where("username", ">=", normalized), where("username", "<", normalized + "\uf8ff"), limit(20))),
+        getDocs(query(collection(db, "users"), where("displayNameLower", ">=", normalized), where("displayNameLower", "<", normalized + "\uf8ff"), limit(20))),
+      ]);
+      indexedSearches.forEach((result) => {
+        if (result.status === "fulfilled") addMatches(result.value.docs);
+        else console.warn("Username search query failed:", result.reason);
+      });
+      if (matches.size < 20) {
+        const legacy = await getDocs(query(collection(db, "users"), limit(500)));
+        addMatches(legacy.docs);
+      }
+      setResults([...matches.values()].slice(0, 20));
     } catch (e) {
       console.error("Search Error: ", e);
+      setResults([]);
     } finally {
       setLoading(false);
     }
@@ -104,7 +131,7 @@ export default function UserList() {
       <View style={styles.searchBar}>
         <Feather name="search" size={18} color={THEME.textMuted} />
         <TextInput
-          placeholder="Search by username..."
+          placeholder="Search by username or name..."
           placeholderTextColor={THEME.textMuted}
           style={styles.input}
           value={searchQuery}

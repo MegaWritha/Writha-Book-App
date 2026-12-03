@@ -890,9 +890,17 @@ export default function SocialScreen() {
 
                   {followsYouBack.length > 0 && (
                     <View style={[s.sectionBlock, { marginTop: 24 }]}>
-                      <Text style={s.sectionTitle}>
-                        FOLLOWS YOU · FOLLOW BACK ({followsYouBack.length})
-                      </Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                        <Text style={s.sectionTitle}>
+                          FOLLOWS YOU · FOLLOW BACK ({followsYouBack.length})
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => userId && router.push({ pathname: "/user/list", params: { type: "followers", uid: userId } })}
+                          accessibilityRole="button"
+                        >
+                          <Text style={s.notifFollowingLinkTxt}>See all</Text>
+                        </TouchableOpacity>
+                      </View>
                       <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
@@ -1029,6 +1037,16 @@ export default function SocialScreen() {
               <Text style={s.notifFollowingLinkTxt}>Following</Text>
             </TouchableOpacity>
             <TouchableOpacity
+              style={s.notifFollowingLink}
+              onPress={() => {
+                setShowNotifs(false);
+                if (userId) router.push({ pathname: "/user/list", params: { type: "followers", uid: userId } });
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={s.notifFollowingLinkTxt}>Followers</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
               onPress={() => setShowNotifs(false)}
               style={s.notifCloseBtn}
             >
@@ -1050,7 +1068,6 @@ export default function SocialScreen() {
               {notifications.map((notif) => {
                 const cfg = NOTIF_ICONS[notif.type] || NOTIF_ICONS.default;
                 const actorId = notif.fromUserId || notif.fromId;
-                const isFollowingActor = !!actorId && followingIds.includes(actorId);
                 return (
                   <View
                     key={notif.id}
@@ -1085,23 +1102,6 @@ export default function SocialScreen() {
                         {formatTime(notif.createdAt)}
                       </Text>
                     </View>
-                    {notif.type === "follow" && !!actorId && (
-                      <TouchableOpacity
-                        style={[s.notifFollowBackBtn, isFollowingActor && s.notifFollowingBtn]}
-                        onPress={() => !isFollowingActor && handleFollowUser(actorId)}
-                        disabled={isFollowingActor || !!followingLoading[actorId]}
-                        accessibilityRole="button"
-                        accessibilityLabel={isFollowingActor ? "Following this person" : "Follow back"}
-                      >
-                        {followingLoading[actorId] ? (
-                          <ActivityIndicator size="small" color={THEME.accent} />
-                        ) : (
-                          <Text style={[s.notifFollowBackTxt, isFollowingActor && s.notifFollowingTxt]}>
-                            {isFollowingActor ? "Following" : "Follow back"}
-                          </Text>
-                        )}
-                      </TouchableOpacity>
-                    )}
                     {notif.type === "follow_request" && !!actorId && notif.requestStatus === "pending" && (
                       <View style={s.followRequestActions}>
                         <TouchableOpacity
@@ -1709,11 +1709,7 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   notifItemTxt: { color: THEME.text, fontSize: 13, lineHeight: 18 },
   notifPreview: { color: THEME.textMuted, fontSize: 12, marginTop: 3 },
   notifItemTime: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
-  notifFollowBackBtn: { minWidth: 82, alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.purple },
-  notifFollowingBtn: { backgroundColor: THEME.ui2, borderWidth: 1, borderColor: THEME.border },
-  notifFollowBackTxt: { color: "#fff", fontSize: 11, fontWeight: "900" },
-  notifFollowingTxt: { color: THEME.textMuted },
-  notifFollowingLink: { marginLeft: "auto", marginRight: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui2 },
+  notifFollowingLink: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui2 },
   notifFollowingLinkTxt: { color: THEME.purple, fontSize: 12, fontWeight: "800" },
   followRequestActions: { flexDirection: "row", gap: 7, marginTop: 8 },
   acceptFollowRequestBtn: { backgroundColor: THEME.purple, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },

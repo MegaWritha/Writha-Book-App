@@ -107,32 +107,37 @@ export default function UserListScreen() {
     const isMe = item.id === currentUser?.uid;
     const isFollowing = followingIds.includes(item.id);
     const isRequested = requestedIds.includes(item.id);
+    const isFollowBack = isFollowers && uid === currentUser?.uid;
 
     return (
-      <TouchableOpacity
+      <View
         style={styles.userRow}
-        onPress={() => router.push({ pathname: "/profile/[id]", params: { id: item.id } })}
-        activeOpacity={0.8}
       >
-        {/* AVATAR */}
-        {item.profilePic ? (
-          <Image source={{ uri: item.profilePic }} style={styles.avatar} />
-        ) : (
-          <View style={styles.avatarPlaceholder}>
-            <Text style={styles.avatarLetter}>
-              {item.firstName?.[0]?.toUpperCase() || "U"}
-            </Text>
-          </View>
-        )}
+        <TouchableOpacity
+          style={styles.profileTap}
+          onPress={() => router.push({ pathname: "/profile/[id]", params: { id: item.id } })}
+          activeOpacity={0.8}
+        >
+          {/* AVATAR */}
+          {item.profilePic ? (
+            <Image source={{ uri: item.profilePic }} style={styles.avatar} />
+          ) : (
+            <View style={styles.avatarPlaceholder}>
+              <Text style={styles.avatarLetter}>
+                {item.firstName?.[0]?.toUpperCase() || "U"}
+              </Text>
+            </View>
+          )}
 
-        {/* INFO */}
-        <View style={styles.userInfo}>
-          <Text style={styles.userName}>{item.firstName} {item.lastName}</Text>
-          <Text style={styles.userHandle}>@{item.username || "thinker"}</Text>
-          {item.bio ? (
-            <Text style={styles.userBio} numberOfLines={1}>{item.bio}</Text>
-          ) : null}
-        </View>
+          {/* INFO */}
+          <View style={styles.userInfo}>
+            <Text style={styles.userName}>{item.firstName} {item.lastName}</Text>
+            <Text style={styles.userHandle}>@{item.username || "thinker"}</Text>
+            {item.bio ? (
+              <Text style={styles.userBio} numberOfLines={1}>{item.bio}</Text>
+            ) : null}
+          </View>
+        </TouchableOpacity>
 
         {/* FOLLOW BUTTON */}
         {!isMe && (
@@ -142,11 +147,11 @@ export default function UserListScreen() {
             disabled={followingLoading.includes(item.id)}
           >
             <Text style={[styles.followBtnText, (isFollowing || isRequested) && styles.followingBtnText]}>
-              {isFollowing ? "Following" : isRequested ? "Requested · Cancel" : "Follow"}
+              {isFollowing ? "Following" : isRequested ? "Requested · Cancel" : isFollowBack ? "Follow Back" : "Follow"}
             </Text>
           </TouchableOpacity>
         )}
-      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -205,6 +210,7 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   headerTitle: { fontSize: 20, fontWeight: "800", color: THEME.text },
   list: { paddingHorizontal: 20, paddingBottom: 100 },
   userRow: { flexDirection: "row", alignItems: "center", paddingVertical: 14, gap: 12 },
+  profileTap: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   separator: { height: 1, backgroundColor: THEME.border },
   avatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: THEME.accent },
   avatarPlaceholder: { width: 52, height: 52, borderRadius: 26, backgroundColor: THEME.purple, justifyContent: "center", alignItems: "center", borderWidth: 2, borderColor: THEME.accent },
