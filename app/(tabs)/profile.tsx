@@ -198,7 +198,7 @@ export default function ProfileScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.walletShortcut}
-          onPress={() => router.navigate("/(tabs)/wallet" as any)}
+          onPress={() => router.push("/profile/wallet" as any)}
           accessibilityRole="button"
           accessibilityLabel="Open wallet and payouts"
         >

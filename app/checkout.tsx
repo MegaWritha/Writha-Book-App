@@ -158,7 +158,7 @@ export default function CheckoutScreen() {
         "Insufficient Balance",
         `You need ₦${cost.toLocaleString()} but only have ₦${balance.toLocaleString()} in your wallet.`,
         [
-          { text: "Top Up Wallet", onPress: () => router.push("/(tabs)/wallet" as any) },
+          { text: "Top Up Wallet", onPress: () => router.push("/profile/wallet" as any) },
           { text: "Cancel", style: "cancel" },
         ]
       );
@@ -450,7 +450,7 @@ export default function CheckoutScreen() {
                   You need ₦{(cost - balance).toLocaleString()} more.{" "}
                   <Text
                     style={{ color: THEME.accent, fontWeight: "800" }}
-                    onPress={() => router.push("/(tabs)/wallet" as any)}
+                    onPress={() => router.push("/profile/wallet" as any)}
                   >
                     Top up your wallet →
                   </Text>

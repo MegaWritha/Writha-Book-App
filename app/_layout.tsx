@@ -41,6 +41,7 @@ function ThemedStack() {
       <Stack.Screen name="login" />
       <Stack.Screen name="signup" />
       <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="profile/wallet" options={{ headerShown: false }} />
       <Stack.Screen name="weave/[id]" options={{ headerShown: true, title: 'THE WEAVE', headerBackTitle: 'Back' }} />
       <Stack.Screen name="group/[id]" options={{ headerShown: true, title: 'GROUP WEAVES', headerBackTitle: 'Back' }} />
       <Stack.Screen name="create" options={{ headerShown: true, title: 'DISCUSSION', headerBackTitle: 'Back' }} />
