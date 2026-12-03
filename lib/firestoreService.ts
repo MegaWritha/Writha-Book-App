@@ -31,11 +31,14 @@ export const publishStory = async (title: string, content: string, userId: strin
 export const createGroup = async (name: string, description: string, adminId: string) => {
   try {
     const groupRef = await addDoc(collection(db, "groups"), {
-      name,
-      description,
-      adminId,
+      name: name.trim(),
+      topic: description.trim(),
+      type: "discussion",
+      privacy: "public",
+      createdBy: adminId,
       members: [adminId],
       createdAt: serverTimestamp(),
+      lastActivity: serverTimestamp(),
     });
     return groupRef.id;
   } catch (e) {
