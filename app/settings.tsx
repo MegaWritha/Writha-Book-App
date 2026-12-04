@@ -36,9 +36,11 @@ export default function SettingsScreen() {
   const [profile,        setProfile]        = useState<any>(null);
   const [loading,        setLoading]        = useState(true);
   const [notifications,  setNotifications]  = useState(true);
-  const [emailNotifs,    setEmailNotifs]    = useState(false);
   const [privateAccount, setPrivateAccount] = useState(false);
   const [showActivity,   setShowActivity]   = useState(true);
+  const [socialNotifications, setSocialNotifications] = useState(true);
+  const [followerUpdates, setFollowerUpdates] = useState(true);
+  const [eventNotifications, setEventNotifications] = useState(true);
 
   useEffect(() => {
     if (!user) return;
@@ -47,9 +49,11 @@ export default function SettingsScreen() {
         const data = snap.data();
         setProfile(data);
         setNotifications(data.notifications ?? true);
-        setEmailNotifs(data.emailNotifs ?? false);
         setPrivateAccount(data.privateAccount ?? false);
         setShowActivity(data.showActivity ?? true);
+        setSocialNotifications(data.socialNotifications ?? true);
+        setFollowerUpdates(data.followerUpdates ?? true);
+        setEventNotifications(data.eventNotifications ?? true);
       }
       setLoading(false);
     });
@@ -168,21 +172,40 @@ export default function SettingsScreen() {
       ],
     },
     {
+      title: "YOUR WRITING & READING",
+      items: [
+        { icon: "create-outline", label: "Continue writing", type: "arrow", onPress: () => router.push("/drafts" as any) },
+        { icon: "add-circle-outline", label: "Start a new book", type: "arrow", onPress: () => router.push("/write" as any) },
+        { icon: "library-outline", label: "My library", type: "arrow", onPress: () => router.push("/(tabs)/library" as any) },
+        { icon: "wallet-outline", label: "Wallet & earnings", type: "arrow", onPress: () => router.push("/profile/wallet" as any) },
+      ],
+    },
+    {
       title: "NOTIFICATIONS",
       items: [
         {
-          icon: "notifications-outline", label: "Push Notifications", type: "toggle", value: notifications,
+          icon: "notifications-outline", label: "In-app Notifications", type: "toggle", value: notifications,
           onToggle: (val) => { setNotifications(val); updateSetting("notifications", val); },
         },
         {
-          icon: "mail-outline", label: "Email Notifications", type: "toggle", value: emailNotifs,
-          onToggle: (val) => { setEmailNotifs(val); updateSetting("emailNotifs", val); },
+          icon: "heart-outline", label: "Likes, comments & messages", type: "toggle", value: socialNotifications,
+          onToggle: (val) => { setSocialNotifications(val); updateSetting("socialNotifications", val); },
+        },
+        {
+          icon: "people-outline", label: "Follower updates", type: "toggle", value: followerUpdates,
+          onToggle: (val) => { setFollowerUpdates(val); updateSetting("followerUpdates", val); },
+        },
+        {
+          icon: "calendar-outline", label: "Activity updates", type: "toggle", value: eventNotifications,
+          onToggle: (val) => { setEventNotifications(val); updateSetting("eventNotifications", val); },
         },
       ],
     },
     {
-      title: "PRIVACY",
+      title: "SOCIAL & SAFETY",
       items: [
+        { icon: "chatbubbles-outline", label: "Chat preferences", type: "arrow", onPress: () => router.push("/settings/social" as any) },
+        { icon: "shield-checkmark-outline", label: "Blocked users", type: "arrow", onPress: () => router.push("/blocked-users" as any) },
         {
           icon: "eye-off-outline", label: "Private Account", type: "toggle", value: privateAccount,
           onToggle: (val) => { setPrivateAccount(val); updateSetting("privateAccount", val); },
@@ -191,7 +214,12 @@ export default function SettingsScreen() {
           icon: "radio-outline", label: "Show Activity Status", type: "toggle", value: showActivity,
           onToggle: (val) => { setShowActivity(val); updateSetting("showActivity", val); },
         },
-        { icon: "shield-checkmark-outline", label: "Blocked Users", type: "arrow", onPress: () => router.push("/blocked-users") },
+      ],
+    },
+    {
+      title: "PRIVACY",
+      items: [
+        { icon: "lock-closed-outline", label: "Account & login", type: "arrow", onPress: () => router.push("/edit-profile" as any) },
       ],
     },
     {

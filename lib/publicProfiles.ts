@@ -21,7 +21,11 @@ const PUBLIC_PROFILE_FIELDS = [
   "isVerified",
   "weaveCount",
   "booksPublished",
+  "articlesPublished",
   "researchPublished",
+  "publishedWorksCount",
+  "authorTier",
+  "authorBadgeLabel",
   "createdAt",
 ] as const;
 

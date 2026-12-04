@@ -231,7 +231,7 @@ export default function CommentsModal({
             </View>
           }
           renderItem={({ item }) => {
-            const isOwner = item.userId === uid;
+            const isOwner = item.userId === uid || item.authorId === uid;
             const isEditing = editingId === item.id;
 
             return (

@@ -2,7 +2,7 @@ import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
-  StatusBar, ActivityIndicator, Platform, Alert, ScrollView,
+  StatusBar, ActivityIndicator, Platform, Alert, ScrollView, Modal, TextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -11,7 +11,7 @@ import { getScreenTheme } from "@/constants/colors";
 import { db } from "@/lib/firebase";
 import {
   collection, query, onSnapshot, where,
-  updateDoc, deleteDoc, doc, serverTimestamp,
+  updateDoc, deleteDoc, doc, serverTimestamp, addDoc, writeBatch,
 } from "firebase/firestore";
 
 
@@ -34,7 +34,7 @@ const showAlert = (
 };
 
 type ReportStatus = "pending" | "resolved" | "dismissed";
-type ReportType   = "all" | "book" | "comment" | "user" | "post";
+type ReportType   = "all" | "book" | "comment" | "user" | "post" | "article" | "research" | "activity";
 
 const getStatusTabs = (THEME: ReturnType<typeof getScreenTheme>): { key: ReportStatus; label: string; color: string }[] => [
   { key: "pending",   label: "Pending",   color: THEME.accent },
@@ -48,6 +48,9 @@ const TYPE_FILTERS: { key: ReportType; label: string; icon: string }[] = [
   { key: "comment", label: "Comments", icon: "chatbubble-outline" },
   { key: "user",    label: "Users",    icon: "person-outline"    },
   { key: "post",    label: "Posts",    icon: "newspaper-outline" },
+  { key: "article", label: "Articles", icon: "document-text-outline" },
+  { key: "research", label: "Research", icon: "flask-outline" },
+  { key: "activity", label: "Activities", icon: "calendar-outline" },
 ];
 
 export default function ReportsScreen() {
@@ -62,6 +65,8 @@ export default function ReportsScreen() {
   const [statusFilter, setStatusFilter] = useState<ReportStatus>("pending");
   const [typeFilter,   setTypeFilter]   = useState<ReportType>("all");
   const [counts,       setCounts]       = useState({ pending: 0, resolved: 0, dismissed: 0 });
+  const [resolvingReport, setResolvingReport] = useState<any>(null);
+  const [moderationReason, setModerationReason] = useState("");
 
   // ── LOAD REPORTS ─────────────────────────────────────────────────
   useEffect(() => {
@@ -106,41 +111,49 @@ export default function ReportsScreen() {
 
   // ── RESOLVE REPORT ───────────────────────────────────────────────
   const handleResolve = (report: any) => {
-    showAlert(
-      "Resolve Report",
-      `Mark this report as resolved? The reported content will be removed.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Resolve & Remove",
-          onPress: async () => {
-            try {
-              // Mark report resolved
-              await updateDoc(doc(db, "reports", report.id), {
-                status:     "resolved",
-                resolvedAt: serverTimestamp(),
-              });
-              // Delete the reported content
-              if (report.contentType && report.contentId) {
-                const colMap: Record<string, string> = {
-                  book:    "books",
-                  comment: "comments",
-                  post:    "feed",
-                  user:    "users",
-                };
-                const col = colMap[report.contentType];
-                if (col) {
-                  await deleteDoc(doc(db, col, report.contentId)).catch(() => {});
-                }
-              }
-              showAlert("Resolved ✅", "Report resolved and content removed.", [{ text: "OK" }]);
-            } catch (e: any) {
-              showAlert("Error", e.message, [{ text: "OK" }]);
-            }
-          },
-        },
-      ]
-    );
+    setModerationReason("");
+    setResolvingReport(report);
+  };
+
+  const confirmResolve = async () => {
+    const report = resolvingReport;
+    const reason = moderationReason.trim();
+    if (!report || reason.length < 8) {
+      showAlert("Add a reason", "Please explain the rule issue in at least 8 characters.", [{ text: "OK" }]);
+      return;
+    }
+    try {
+      const batch = writeBatch(db);
+      const reportRef = doc(db, "reports", report.id);
+      batch.update(reportRef, { status: "resolved", resolvedAt: serverTimestamp(), moderationReason: reason });
+      if (report.contentType === "user") {
+        batch.update(doc(db, "users", report.contentId), { isBanned: true });
+      } else if (report.contentType === "activity") {
+        batch.update(doc(db, "learningEvents", report.contentId), { status: "removed", moderationReason: reason, updatedAt: serverTimestamp() });
+      } else {
+        const colMap: Record<string, string> = { book: "books", comment: "comments", post: "feed", article: "articles", research: "research", discussion: "discussions", weave: "weaves" };
+        const col = colMap[report.contentType];
+        if (col) batch.delete(doc(db, col, report.contentId));
+        if (report.feedId && report.feedId !== report.contentId) batch.delete(doc(db, "feed", report.feedId));
+      }
+      const notifiedUserId = report.contentType === "user" ? report.contentId : report.authorId;
+      if (notifiedUserId) {
+        const notifRef = doc(collection(db, "users", notifiedUserId, "notifications"));
+        batch.set(notifRef, {
+          type: "content_moderated",
+          message: report.contentType === "user"
+            ? `Your account has been restricted after moderator review. Reason: ${reason}`
+            : `Your ${report.contentType || "content"} was removed after moderator review. Reason: ${reason}`,
+          relatedId: report.contentId,
+          read: false,
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      setResolvingReport(null);
+    } catch (e: any) {
+      showAlert("Could not remove content", e.message || "Please try again.", [{ text: "OK" }]);
+    }
   };
 
   // ── DISMISS REPORT ───────────────────────────────────────────────
@@ -354,6 +367,28 @@ export default function ReportsScreen() {
           renderItem={renderReport}
         />
       )}
+
+      <Modal visible={!!resolvingReport} transparent animationType="fade" onRequestClose={() => setResolvingReport(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.reasonModal}>
+            <Text style={styles.reasonTitle}>Remove reported content?</Text>
+            <Text style={styles.reasonHelp}>The author will receive this explanation. Include the rule problem and what needs to change.</Text>
+            <TextInput
+              value={moderationReason}
+              onChangeText={setModerationReason}
+              placeholder="Explain why this content is being removed"
+              placeholderTextColor={THEME.textMuted}
+              multiline
+              maxLength={500}
+              style={styles.reasonInput}
+            />
+            <View style={styles.reasonActions}>
+              <TouchableOpacity style={styles.cancelReason} onPress={() => setResolvingReport(null)}><Text style={styles.dismissTxt}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.resolveBtn} onPress={confirmResolve}><Text style={styles.resolveTxt}>Remove & Notify</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -394,4 +429,11 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   empty:           { flex: 1, justifyContent: "center", alignItems: "center", gap: 12, marginTop: 80 },
   emptyTitle:      { color: THEME.text, fontSize: 16, fontWeight: "900" },
   emptyDesc:       { color: THEME.textMuted, fontSize: 13, textAlign: "center", paddingHorizontal: 32 },
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)", alignItems: "center", justifyContent: "center", padding: 20 },
+  reasonModal: { width: "100%", maxWidth: 520, backgroundColor: THEME.ui, borderRadius: 20, borderWidth: 1, borderColor: THEME.ui2, padding: 20 },
+  reasonTitle: { color: THEME.text, fontSize: 18, fontWeight: "900", marginBottom: 8 },
+  reasonHelp: { color: THEME.textMuted, fontSize: 13, lineHeight: 19, marginBottom: 14 },
+  reasonInput: { minHeight: 110, maxHeight: 180, borderWidth: 1, borderColor: THEME.ui2, borderRadius: 12, color: THEME.text, padding: 12, textAlignVertical: "top", marginBottom: 16 },
+  reasonActions: { flexDirection: "row", gap: 10 },
+  cancelReason: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, borderColor: THEME.ui2 },
 });

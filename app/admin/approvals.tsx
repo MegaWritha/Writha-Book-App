@@ -12,8 +12,9 @@ import { getScreenTheme } from "@/constants/colors";
 import { db } from "@/lib/firebase";
 import {
   collection, query, where, onSnapshot,
-  updateDoc, doc, serverTimestamp, addDoc, getDoc,
+  updateDoc, doc, serverTimestamp, addDoc, getDoc, getDocs, writeBatch,
 } from "firebase/firestore";
+import { getAuthorBadgeForCount } from "@/lib/authorBadge";
 
 
 const showAlert = (title: string, message: string, buttons: any[]) => {
@@ -65,6 +66,56 @@ const formatTime = (ts: any): string => {
   if (!ts) return "";
   const date = ts.toDate ? ts.toDate() : new Date(ts);
   return date.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
+};
+
+const addPublishedWorkToAuthor = async (authorId: string, kind: "book" | "article" | "research") => {
+  const profileRef = doc(db, "publicProfiles", authorId);
+  const snap = await getDoc(profileRef);
+  if (!snap.exists()) return null;
+  const profile = snap.data();
+  const booksPublished = Number(profile.booksPublished || 0) + (kind === "book" ? 1 : 0);
+  const articlesPublished = Number(profile.articlesPublished || 0) + (kind === "article" ? 1 : 0);
+  const researchPublished = Number(profile.researchPublished || 0) + (kind === "research" ? 1 : 0);
+  const previous = Number(profile.publishedWorksCount)
+    || Number(profile.booksPublished || 0) + Number(profile.articlesPublished || 0) + Number(profile.researchPublished || 0);
+  const publishedWorksCount = previous + 1;
+  const badge = getAuthorBadgeForCount(publishedWorksCount);
+  await updateDoc(profileRef, {
+    isAuthor: true,
+    booksPublished,
+    articlesPublished,
+    researchPublished,
+    publishedWorksCount,
+    authorTier: badge?.tier || "",
+    authorBadgeLabel: badge?.label || "",
+    updatedAt: serverTimestamp(),
+  });
+  return { isAuthor: true, booksPublished, articlesPublished, researchPublished, publishedWorksCount, authorTier: badge?.tier || "", authorBadgeLabel: badge?.label || "" };
+};
+
+const notifyFollowersOfPublication = async (authorId: string, title: string, kind: string) => {
+  try {
+    const followers = await getDocs(collection(db, "users", authorId, "followers"));
+    for (let offset = 0; offset < followers.docs.length; offset += 400) {
+      const followersInChunk = followers.docs.slice(offset, offset + 400);
+      const followerUsers = await Promise.all(followersInChunk.map((follower) => getDoc(doc(db, "users", follower.id))));
+      const batch = writeBatch(db);
+      followersInChunk.forEach((follower, index) => {
+        const prefs = followerUsers[index]?.data();
+        if (prefs?.notifications === false || prefs?.followerUpdates === false) return;
+        const notification = doc(collection(db, "users", follower.id, "notifications"));
+        batch.set(notification, {
+          type: "publication_update",
+          fromUserId: authorId,
+          relatedId: title,
+          message: `A writer you follow published a new ${kind}: ${title}`,
+          read: false,
+          createdAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    }
+  } catch (error) { console.warn("Publication went live, but follower alerts could not be delivered:", error); }
 };
 
 export default function ApprovalsScreen() {
@@ -182,7 +233,10 @@ export default function ApprovalsScreen() {
             });
             const uid = item.authorId || item.userId;
             if (uid) {
+              const badgeFields = await addPublishedWorkToAuthor(uid, "book");
+              if (badgeFields) await updateDoc(doc(db, "books", item.id), badgeFields);
               await addDoc(collection(db, "users", uid, "notifications"), { type: "book_approved", message: "Your book " + item.title + " is now live!", read: false, createdAt: serverTimestamp() });
+              await notifyFollowersOfPublication(uid, item.title, "book");
             }
             showAlert("Published", item.title + " is now live.", [{ text: "OK" }]);
           } catch (e: any) { showAlert("Error", e.message, [{ text: "OK" }]); }
@@ -223,7 +277,7 @@ export default function ApprovalsScreen() {
               const snap = await getDoc(doc(db, srcCol, srcId));
               if (snap.exists()) full = { ...snap.data(), id: snap.id };
             }
-            await addDoc(collection(db, "feed"), {
+            const approvedFeed = await addDoc(collection(db, "feed"), {
               type: item.type, status: "published",
               title: full.title || item.title || "",
               content: full.content || item.content || "",
@@ -251,7 +305,10 @@ export default function ApprovalsScreen() {
               try { await updateDoc(doc(db, srcCol, srcId), { status: "published", approvedAt: serverTimestamp() }); } catch (_) {}
             }
             if (item.userId) {
+              const badgeFields = await addPublishedWorkToAuthor(item.userId, label);
+              if (badgeFields) await updateDoc(approvedFeed, badgeFields);
               await addDoc(collection(db, "users", item.userId, "notifications"), { type: "book_approved", message: "Your " + label + " " + item.title + " is now live in the feed!", read: false, createdAt: serverTimestamp() });
+              await notifyFollowersOfPublication(item.userId, item.title, label);
             }
             showAlert("Published", "The " + label + " is now live.", [{ text: "OK" }]);
           } catch (e: any) { showAlert("Error", e.message, [{ text: "OK" }]); }

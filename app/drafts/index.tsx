@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   TextInput, Alert, Image, ActivityIndicator, Animated,
-  RefreshControl,
+  RefreshControl, Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -283,6 +283,25 @@ export default function DraftsScreen() {
   };
 
   const handleDelete = (draft: Draft) => {
+    const removeDraft = async () => {
+      try {
+        await deleteDoc(doc(db, "books", draft.id));
+      } catch (error: any) {
+        const message = error?.code === "permission-denied"
+          ? "Only the owner can delete an unfinished draft. Refresh the page and try again."
+          : "Could not delete this draft. Please try again.";
+        if (Platform.OS === "web") window.alert(message);
+        else Alert.alert("Error", message);
+      }
+    };
+
+    if (Platform.OS === "web") {
+      if (window.confirm(`Delete “${draft.title?.trim() || "Untitled"}”? This cannot be undone.`)) {
+        void removeDraft();
+      }
+      return;
+    }
+
     Alert.alert(
       "Delete Draft?",
       `"${draft.title?.trim() || "Untitled"}" will be permanently deleted. This cannot be undone.`,
@@ -291,13 +310,7 @@ export default function DraftsScreen() {
         {
           text: "Delete",
           style: "destructive",
-          onPress: async () => {
-            try {
-              await deleteDoc(doc(db, "books", draft.id));
-            } catch {
-              Alert.alert("Error", "Could not delete this draft.");
-            }
-          },
+          onPress: () => void removeDraft(),
         },
       ]
     );

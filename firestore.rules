@@ -5,7 +5,11 @@ service cloud.firestore {
     // ===============================
     // GLOBAL HELPERS
     // ===============================
-    function isSignedIn() { return request.auth != null; }
+    function isSignedIn() {
+      return request.auth != null
+        && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isBanned', false) != true);
+    }
     function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
     function hasPurchased(bookId) {
       return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/library/$(bookId));
@@ -83,8 +87,9 @@ service cloud.firestore {
         allow delete: if isOwner(userId) || (isSignedIn() && request.auth.uid == requesterId);
       }
       match /notifications/{notifId} {
-        allow read, delete: if isOwner(userId);
-        allow update: if isOwner(userId)
+        function isNotificationOwner() { return request.auth != null && request.auth.uid == userId; }
+        allow read, delete: if isNotificationOwner();
+        allow update: if isNotificationOwner()
           || (isSignedIn()
             && resource.data.fromUserId == request.auth.uid
             && resource.data.type == 'follow_request'
@@ -94,7 +99,20 @@ service cloud.firestore {
         allow create: if isAdmin() || isOwner(userId)
           || (isSignedIn()
             && request.resource.data.fromUserId == request.auth.uid
-            && request.resource.data.type in ['follow', 'follow_request', 'follow_request_accepted', 'message', 'event_rsvp', 'like', 'comment', 'share', 'repost']);
+            && get(/databases/$(database)/documents/users/$(userId)).data.get('notifications', true) == true
+            && (
+              (request.resource.data.type in ['follow', 'follow_request', 'follow_request_accepted']
+                && get(/databases/$(database)/documents/users/$(userId)).data.get('followerUpdates', true) == true)
+              || (request.resource.data.type in ['message', 'like', 'comment', 'share', 'repost']
+                && get(/databases/$(database)/documents/users/$(userId)).data.get('socialNotifications', true) == true)
+              || (request.resource.data.type in ['event_rsvp', 'event_published']
+                && get(/databases/$(database)/documents/users/$(userId)).data.get('eventNotifications', true) == true
+                && (request.resource.data.type != 'event_published'
+                  || (request.resource.data.eventId is string
+                    && exists(/databases/$(database)/documents/users/$(request.auth.uid)/followers/$(userId))
+                    && exists(/databases/$(database)/documents/learningEvents/$(request.resource.data.eventId))
+                    && get(/databases/$(database)/documents/learningEvents/$(request.resource.data.eventId)).data.hostId == request.auth.uid)))
+            ));
       }
     }
 
@@ -106,8 +124,9 @@ service cloud.firestore {
           'uid', 'username', 'usernameLower', 'handle', 'displayName',
           'displayNameLower', 'bio', 'website', 'profilePic', 'photoURL',
           'photo', 'coverPic', 'privateAccount', 'showActivity', 'isOnline',
-          'isAuthor', 'isVerified', 'weaveCount', 'booksPublished',
-          'researchPublished', 'createdAt', 'updatedAt'
+          'isAuthor', 'isVerified', 'weaveCount', 'booksPublished', 'articlesPublished',
+          'researchPublished', 'publishedWorksCount', 'authorTier', 'authorBadgeLabel',
+          'createdAt', 'updatedAt'
         ]) && request.resource.data.uid == userId;
       }
 
@@ -115,7 +134,13 @@ service cloud.firestore {
       allow create: if isOwner(userId)
         && hasOnlyPublicProfileFields()
         && request.resource.data.get('isAuthor', false) == false
-        && request.resource.data.get('isVerified', false) == false;
+        && request.resource.data.get('isVerified', false) == false
+        && request.resource.data.get('publishedWorksCount', 0) == 0
+        && request.resource.data.get('authorTier', '') == ''
+        && request.resource.data.get('authorBadgeLabel', '') == ''
+        && request.resource.data.get('booksPublished', 0) == 0
+        && request.resource.data.get('articlesPublished', 0) == 0
+        && request.resource.data.get('researchPublished', 0) == 0;
       allow update: if isAdmin()
           && resource.data.uid == userId
           && request.resource.data.uid == userId
@@ -183,8 +208,7 @@ service cloud.firestore {
         )
       );
 
-      allow delete: if isAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid
-        && resource.data.status == 'draft');
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid);
 
       match /comments/{commentId} {
         allow read: if true;
@@ -341,8 +365,8 @@ service cloud.firestore {
         && request.auth.uid in request.resource.data.attendees
         && request.resource.data.status == 'scheduled'
         && request.resource.data.startsAt is timestamp;
-      allow update: if isEventHost() || isAttendeeListUpdate() || isEventLikeUpdate();
-      allow delete: if isEventHost();
+      allow update: if isAdmin() || isEventHost() || isAttendeeListUpdate() || isEventLikeUpdate();
+      allow delete: if isAdmin() || isEventHost();
 
       match /interested/{userId} {
         allow read: if isSignedIn();
@@ -559,7 +583,6 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (isOwner(resource.data.userId)
           && request.resource.data.userId == resource.data.userId
-          && resource.data.status != 'approved'
           && request.resource.data.status == resource.data.status);
       allow delete: if isAdmin() || isOwner(resource.data.userId);
     }
@@ -569,7 +592,13 @@ service cloud.firestore {
     // ===============================
     match /reports/{reportId} {
       allow read: if isAdmin();
-      allow create: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.contentType in ['book', 'comment', 'user', 'post', 'article', 'research', 'activity', 'discussion', 'weave']
+        && request.resource.data.contentId is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 500;
       allow update, delete: if isAdmin();
     }
 
@@ -638,11 +667,15 @@ service cloud.firestore {
     // ===============================
     match /comments/{commentId} {
       allow read: if true;
-      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow create: if isSignedIn()
+        && (request.resource.data.authorId == request.auth.uid
+          || request.resource.data.userId == request.auth.uid);
       allow update: if isSignedIn()
-        && (resource.data.authorId == request.auth.uid || isAdmin())
-        && request.resource.data.authorId == resource.data.authorId;
-      allow delete: if isSignedIn() && (resource.data.authorId == request.auth.uid || isAdmin());
+        && (resource.data.authorId == request.auth.uid || resource.data.userId == request.auth.uid || isAdmin())
+        && request.resource.data.get('authorId', resource.data.get('authorId', '')) == resource.data.get('authorId', '')
+        && request.resource.data.get('userId', resource.data.get('userId', '')) == resource.data.get('userId', '');
+      allow delete: if isSignedIn()
+        && (resource.data.authorId == request.auth.uid || resource.data.userId == request.auth.uid || isAdmin());
     }
 
     // ===============================

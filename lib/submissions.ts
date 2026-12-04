@@ -4,6 +4,7 @@ import {
   collection, doc, getDoc, setDoc, updateDoc, 
   serverTimestamp, writeBatch, increment 
 } from "firebase/firestore";
+import { getAuthorBadgeForCount } from "@/lib/authorBadge";
 
 export type SubmissionType = "BOOK" | "RESEARCH" | "WEAVE" | "DISCUSSION" | "GROUP_WEAVE";
 
@@ -80,6 +81,8 @@ export const approveSubmission = async (submissionId: string, authorId: string, 
   
   if (!submissionSnap.exists()) throw new Error("Submission not found.");
   const submissionData = submissionSnap.data();
+  const publicProfileSnap = await getDoc(userRef);
+  const publicProfile = publicProfileSnap.data() || {};
 
   // 1. Copy data to Public Collection
   batch.set(publishedRef, {
@@ -95,15 +98,23 @@ export const approveSubmission = async (submissionId: string, authorId: string, 
   });
 
   // 3. Update User Counters Atomically (Author Badge Logic)
-  const userUpdates: any = { updatedAt: serverTimestamp() };
-  
-  if (type === "BOOK") {
-    userUpdates.isAuthor = true; // Unlock Author Badge
-    userUpdates.booksPublished = increment(1);
-  }
-  if (type === "RESEARCH") {
-    userUpdates.researchPublished = increment(1);
-  }
+  const booksPublished = Number(publicProfile.booksPublished || 0) + (type === "BOOK" ? 1 : 0);
+  const articlesPublished = Number(publicProfile.articlesPublished || 0);
+  const researchPublished = Number(publicProfile.researchPublished || 0) + (type === "RESEARCH" ? 1 : 0);
+  const existingPublishedCount = Number(publicProfile.publishedWorksCount)
+    || Number(publicProfile.booksPublished || 0) + Number(publicProfile.articlesPublished || 0) + Number(publicProfile.researchPublished || 0);
+  const publishedWorksCount = existingPublishedCount + ((type === "BOOK" || type === "RESEARCH") ? 1 : 0);
+  const badge = getAuthorBadgeForCount(publishedWorksCount);
+  const userUpdates: any = {
+    booksPublished,
+    articlesPublished,
+    researchPublished,
+    publishedWorksCount,
+    isAuthor: publishedWorksCount > 0,
+    authorTier: badge?.tier || "",
+    authorBadgeLabel: badge?.label || "",
+    updatedAt: serverTimestamp(),
+  };
   if (type === "WEAVE" || type === "GROUP_WEAVE") {
     userUpdates.weaveCount = increment(1);
   }

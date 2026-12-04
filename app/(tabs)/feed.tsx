@@ -12,11 +12,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import {
   collection, query, orderBy, limit, startAfter, onSnapshot,
   getDocs, doc, updateDoc, arrayUnion, arrayRemove, getDoc,
-  deleteDoc, addDoc, serverTimestamp, where, increment, Timestamp, setDoc,
+  deleteDoc, addDoc, serverTimestamp, where, increment, Timestamp, setDoc, writeBatch,
 } from "firebase/firestore";
 import CommentsModal from "@/components/CommentsModal";
 import ShareModal from "@/app/hub/ShareModal";
 import PostShareModal from "@/components/PostShareModal";
+import AuthorBadge from "@/components/AuthorBadge";
 import { useTheme } from "@/contexts/ThemeContext";
 import { acceptFollowRequest, declineFollowRequest } from "@/lib/follow";
 
@@ -226,14 +227,21 @@ const ActivityFeedCard = memo(({ item, uid, userData, onOpen }: any) => {
           <Ionicons name="share-social-outline" size={17} color={THEME.accent} /><Text style={styles.actionText}>Share</Text>
         </TouchableOpacity>
       </View>
-      <View style={styles.rsvpRow}>
-        <TouchableOpacity style={[styles.interestButton, interested && styles.selectedButton]} onPress={() => void toggleInterested()} disabled={busy}>
-          <Text style={[styles.interestText, interested && styles.selectedText]}>{interested ? "Interested ✓" : "Interested"}</Text>
+      {item.hostId === uid ? (
+        <TouchableOpacity style={styles.manageButton} onPress={onOpen} accessibilityRole="button">
+          <Ionicons name="settings-outline" size={16} color={THEME.accent} />
+          <Text style={styles.goingText}>Manage your activity</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.goingButton, going && styles.selectedGoing]} onPress={() => void toggleGoing()} disabled={busy}>
-          <Text style={styles.goingText}>{going ? "Going ✓" : "I’m going"}</Text>
-        </TouchableOpacity>
-      </View>
+      ) : (
+        <View style={styles.rsvpRow}>
+          <TouchableOpacity style={[styles.interestButton, interested && styles.selectedButton]} onPress={() => void toggleInterested()} disabled={busy}>
+            <Text style={[styles.interestText, interested && styles.selectedText]}>{interested ? "Interested ✓" : "Interested"}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.goingButton, going && styles.selectedGoing]} onPress={() => void toggleGoing()} disabled={busy}>
+            <Text style={styles.goingText}>{going ? "Going ✓" : "I’m going"}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       <CommentsModal visible={showComments} onClose={() => setShowComments(false)} postId={item.id} uid={uid || ""} userPhoto={userData?.photoURL || ""} postAuthorId={item.hostId} collection="learningEvents" />
       <PostShareModal visible={showShare} onClose={() => setShowShare(false)} post={{ ...item, type: "learning_event", userId: item.hostId }} />
     </View>
@@ -255,6 +263,7 @@ const createActivityCardStyles = (THEME: ReturnType<typeof getTheme>) => StyleSh
   action: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34 },
   actionText: { color: THEME.textMuted, fontSize: 11, fontWeight: "700" },
   rsvpRow: { flexDirection: "row", gap: 9, marginTop: 8 },
+  manageButton: { flexDirection: "row", gap: 7, minHeight: 40, borderRadius: 12, backgroundColor: THEME.purple, alignItems: "center", justifyContent: "center", marginTop: 8 },
   interestButton: { flex: 1, minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: THEME.border, alignItems: "center", justifyContent: "center" },
   selectedButton: { borderColor: THEME.purple, backgroundColor: THEME.purpleDim },
   interestText: { color: THEME.text, fontSize: 12, fontWeight: "800" },
@@ -475,6 +484,8 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
     follow_request_accepted: { icon: "checkmark-circle", color: THEME.green },
     message:       { icon: "chatbubble-ellipses", color: THEME.blue },
     event_rsvp:    { icon: "calendar",            color: THEME.purple },
+    event_published: { icon: "calendar-outline", color: THEME.accent },
+    publication_update: { icon: "book-outline", color: THEME.accent },
     purchase:      { icon: "cart",             color: THEME.green       },
     review:        { icon: "shield-checkmark", color: THEME.accent      },
     mention:       { icon: "at-circle",        color: THEME.purpleLight },
@@ -483,6 +494,7 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
     share:         { icon: "share-social",     color: THEME.blue        },
     book_approved: { icon: "checkmark-circle", color: THEME.green       },
     book_rejected: { icon: "close-circle",     color: THEME.red         },
+    content_moderated: { icon: "shield-checkmark", color: THEME.red },
     default:       { icon: "notifications",    color: THEME.textMuted   },
   };
 
@@ -580,7 +592,7 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
   const styles = useMemo(() => createStyles(THEME), [isDark]);
   const router = useRouter();
   const liked = item.likedBy?.includes(uid);
-  const isOwner = uid === item.userId || uid === item.authorId;
+  const isOwner = uid === item.userId || uid === item.authorId || uid === item.hostId;
   const TYPE_CONFIG = getTypeConfig(THEME);
   const typeConfig = item.type === "re-weave"
     ? { ...TYPE_CONFIG.discussion, label: "REPOST" }
@@ -635,11 +647,33 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
   };
 
   const handleSettings = () => {
+    const contentType = item.type === "book_update" ? "book" : item.type === "group_output" ? "post" : item.type === "re-weave" ? item.sourceType || "weave" : item.type === "learning_event" ? "activity" : item.type;
     const baseOptions: any[] = [
       { text: "📤 Share", onPress: () => setShowPostShareModal(true) },
       { text: bookmarked ? "🔖 Saved" : "🔖 Bookmark", onPress: handleBookmark },
       { text: "🚫 Hide Post", onPress: () => showAlert("Hidden", "You won't see this post again.", [{ text: "OK" }]) },
-      { text: "⚠️ Report", onPress: () => showAlert("Reported", "Thank you for keeping Writha safe.", [{ text: "OK" }]) },
+      { text: "⚠️ Report", onPress: () => showAlert("Report this content", "Send this post to the Writha moderation team for review?", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Report", onPress: async () => {
+          try {
+            await addDoc(collection(db, "reports"), {
+              contentType,
+              contentId: contentType === "post" ? item.id : item.originalId || item.bookId || item.id,
+              feedId: item.id,
+              authorId: item.userId || item.authorId || "",
+              reporterId: uid,
+              reporterName: auth.currentUser?.displayName || "Writha user",
+              reason: "Reported from the feed for moderator review",
+              contentPreview: String(item.content || item.title || "").slice(0, 240),
+              status: "pending",
+              createdAt: serverTimestamp(),
+            });
+            showAlert("Report sent", "A moderator will review this content.", [{ text: "OK" }]);
+          } catch (error: any) {
+            showAlert("Could not send report", error?.message || "Please try again.", [{ text: "OK" }]);
+          }
+        } },
+      ]) },
     ];
     
     if (isOwner) {
@@ -648,6 +682,16 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
           text: "✏️ Edit Weave",
           onPress: () => router.push(`/weave/edit?id=${item.originalId || item.id}` as any),
         });
+      }
+      if (["article", "research", "discussion"].includes(item.type)) {
+        baseOptions.unshift({
+          text: `✏️ Edit ${item.type[0].toUpperCase()}${item.type.slice(1)}`,
+          onPress: () => router.push({ pathname: "/edit-content/[id]", params: { id: item.originalId || item.id, type: item.type } } as any),
+        });
+      } else if (item.type === "book" || item.type === "book_update") {
+        baseOptions.unshift({ text: "✏️ Edit Book", onPress: () => router.push(`/write/${item.bookId || item.originalId || item.id}` as any) });
+      } else if (item.type === "learning_event") {
+        baseOptions.unshift({ text: "📅 Manage Activity", onPress: () => router.push({ pathname: "/(tabs)/explore", params: { section: "activities", eventId: item.id } } as any) });
       }
       baseOptions.unshift({
         text: "🗑️ Delete Post",
@@ -660,10 +704,30 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
               style: "destructive",
               onPress: async () => {
                 try {
-                  await deleteDoc(doc(db, "feed", item.id));
-                  if (item.type === "weave" && item.originalId) {
-                    await deleteDoc(doc(db, "weaves", item.originalId));
+                  const sourceId = item.originalId || item.bookId || item.id;
+                  const type = item.type === "re-weave" ? item.sourceType : item.type;
+                  if (type === "learning_event") {
+                    const eventSnap = await getDoc(doc(db, "learningEvents", sourceId));
+                    const eventData = eventSnap.data();
+                    await updateDoc(doc(db, "learningEvents", sourceId), { status: "cancelled", updatedAt: serverTimestamp() });
+                    if (eventData?.attendees?.length) {
+                      const recipients = eventData.attendees.filter((attendeeId: string) => attendeeId !== uid);
+                      const recipientProfiles = await Promise.all(recipients.map((attendeeId: string) => getDoc(doc(db, "users", attendeeId))));
+                      const batch = writeBatch(db);
+                      recipients.forEach((attendeeId: string, index: number) => {
+                        const preferences = recipientProfiles[index]?.data();
+                        if (preferences?.notifications === false || preferences?.eventNotifications === false) return;
+                        const notification = doc(collection(db, "users", attendeeId, "notifications"));
+                        batch.set(notification, { type: "event_rsvp", eventId: sourceId, fromUserId: uid, message: `The activity “${item.title || "an activity"}” was cancelled by its host.`, read: false, createdAt: serverTimestamp() });
+                      });
+                      await batch.commit();
+                    }
+                  } else {
+                    const collections: Record<string, string> = { weave: "weaves", discussion: "discussions", article: "articles", research: "research", book: "books", book_update: "books" };
+                    const sourceCollection = collections[type];
+                    if (sourceCollection) await deleteDoc(doc(db, sourceCollection, sourceId));
                   }
+                  await deleteDoc(doc(db, "feed", item.id));
                 } catch (e) { console.error(e); }
               },
             },
@@ -751,6 +815,7 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
             </View>
             <View style={styles.authorMeta}>
               <Text style={styles.authorHandle}>@{authorHandle}</Text>
+              {(item.isAuthor || item.publishedWorksCount || item.authorTier) && <AuthorBadge profile={item} authorId={item.userId || item.authorId} compact />}
               <Text style={styles.authorDot}>·</Text>
               <Text style={styles.postTime}>{formatTime(item.createdAt)}</Text>
             </View>

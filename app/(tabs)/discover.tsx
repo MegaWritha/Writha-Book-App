@@ -24,6 +24,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -109,6 +110,7 @@ export default function DiscoverScreen({ embedded = false }: { embedded?: boolea
   const [search, setSearch] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<LearningEvent | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [updatingEventId, setUpdatingEventId] = useState<string | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -137,7 +139,7 @@ export default function DiscoverScreen({ embedded = false }: { embedded?: boolea
         const now = Date.now();
         const next = snapshot.docs
           .map((entry) => ({ id: entry.id, ...entry.data() } as LearningEvent))
-          .filter((event) => event.status !== "cancelled" && event.startsAt?.toMillis?.() >= now - 2 * 60 * 60 * 1000);
+          .filter((event) => !["cancelled", "removed"].includes(event.status) && event.startsAt?.toMillis?.() >= now - 2 * 60 * 60 * 1000);
         setEvents(next);
         setLoading(false);
       },
@@ -225,6 +227,7 @@ export default function DiscoverScreen({ embedded = false }: { embedded?: boolea
   });
 
   const resetCreateForm = () => {
+    setEditingEventId(null);
     setTitle("");
     setDescription("");
     setCategory("book_club");
@@ -276,9 +279,8 @@ export default function DiscoverScreen({ embedded = false }: { embedded?: boolea
         profileData.username ||
         user.displayName ||
         "Writha host";
-      const eventRef = doc(collection(db, "learningEvents"));
-      const batch = writeBatch(db);
-      batch.set(eventRef, {
+      const eventRef = editingEventId ? doc(db, "learningEvents", editingEventId) : doc(collection(db, "learningEvents"));
+      const eventData = {
         title: title.trim(),
         description: description.trim(),
         category,
@@ -289,30 +291,132 @@ export default function DiscoverScreen({ embedded = false }: { embedded?: boolea
         bookOrTopic: bookOrTopic.trim(),
         ...(linkedGroup ? { groupId: linkedGroup.id, groupName: linkedGroup.name } : {}),
         resourceUrl: resourceUrl.trim(),
-        attendees: [user.uid],
-        likedBy: [],
-        likesCount: 0,
-        status: "scheduled",
-        visibility: "public",
-        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
-      if (joinUrl.trim()) {
-        batch.set(doc(db, "learningEvents", eventRef.id, "privateDetails", "meeting"), {
+      };
+      if (editingEventId) {
+        await updateDoc(eventRef, eventData);
+        const meetingRef = doc(db, "learningEvents", eventRef.id, "privateDetails", "meeting");
+        if (joinUrl.trim()) {
+          await setDoc(meetingRef, {
+            joinUrl: joinUrl.trim(),
+            hostId: user.uid,
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+        } else {
+          await deleteDoc(meetingRef);
+        }
+      } else {
+        const batch = writeBatch(db);
+        batch.set(eventRef, {
+          ...eventData,
+          attendees: [user.uid],
+          likedBy: [],
+          likesCount: 0,
+          status: "scheduled",
+          visibility: "public",
+          createdAt: serverTimestamp(),
+        });
+        if (joinUrl.trim()) batch.set(doc(db, "learningEvents", eventRef.id, "privateDetails", "meeting"), {
           joinUrl: joinUrl.trim(),
           hostId: user.uid,
           createdAt: serverTimestamp(),
         });
+        await batch.commit();
+        void notifyFollowers(eventRef.id, title.trim());
       }
-      await batch.commit();
       setShowCreate(false);
       resetCreateForm();
-      Alert.alert("Activity published", "Readers can now discover and RSVP to your activity.");
+      setSelectedEvent(null);
+      if (Platform.OS === "web") window.alert(editingEventId ? "Activity updated." : "Activity published. Your followers have been notified.");
+      else Alert.alert(editingEventId ? "Activity updated" : "Activity published", editingEventId ? "Your changes are live." : "Readers can now discover and RSVP to your activity.");
     } catch (error) {
       console.error("Could not create learning event:", error);
       Alert.alert("Could not publish", "Please check your connection and try again.");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const notifyFollowers = async (eventId: string, eventTitle: string) => {
+    if (!user) return;
+    try {
+      const followerDocs = await getDocs(collection(db, "users", user.uid, "followers"));
+      for (let start = 0; start < followerDocs.docs.length; start += 400) {
+        const followerUsers = await Promise.all(followerDocs.docs.slice(start, start + 400).map((follower) => getDoc(doc(db, "users", follower.id))));
+        const batch = writeBatch(db);
+        followerDocs.docs.slice(start, start + 400).forEach((follower, index) => {
+          const prefs = followerUsers[index]?.data();
+          if (prefs?.notifications === false || prefs?.eventNotifications === false || prefs?.followerUpdates === false) return;
+          const notificationRef = doc(collection(db, "users", follower.id, "notifications"));
+          batch.set(notificationRef, {
+            type: "event_published",
+            eventId,
+            fromUserId: user.uid,
+            fromUserName: user.displayName || "A reader",
+            message: `${user.displayName || "A reader"} posted a new activity: ${eventTitle}`,
+            read: false,
+            createdAt: serverTimestamp(),
+          });
+        });
+        await batch.commit();
+      }
+    } catch (error) {
+      console.error("Activity was published, but follower notifications could not be sent:", error);
+    }
+  };
+
+  const startEditingEvent = (event: LearningEvent) => {
+    setEditingEventId(event.id);
+    setTitle(event.title || "");
+    setDescription(event.description || "");
+    setCategory(event.category || "book_club");
+    setBookOrTopic(event.bookOrTopic || "");
+    setLinkedGroup(event.groupId ? { id: event.groupId, name: event.groupName || "Group" } : null);
+    setResourceUrl(event.resourceUrl || "");
+    setStartsAt(event.startsAt.toDate());
+    setWebDateTime(formatLocalDateTimeInput(event.startsAt.toDate()));
+    setJoinUrl(privateAccess?.eventId === event.id ? privateAccess.joinUrl : "");
+    setSelectedEvent(null);
+    setShowCreate(true);
+  };
+
+  const deleteActivity = (event: LearningEvent) => {
+    const performDelete = async () => {
+      try {
+        await updateDoc(doc(db, "learningEvents", event.id), {
+          status: "cancelled",
+          cancelledAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        const recipients = (event.attendees || []).filter((attendeeId) => attendeeId !== user?.uid);
+        const recipientProfiles = await Promise.all(recipients.map((attendeeId) => getDoc(doc(db, "users", attendeeId))));
+        const batch = writeBatch(db);
+        recipients.forEach((attendeeId, index) => {
+          const preferences = recipientProfiles[index]?.data();
+          if (preferences?.notifications === false || preferences?.eventNotifications === false) return;
+          const notificationRef = doc(collection(db, "users", attendeeId, "notifications"));
+          batch.set(notificationRef, {
+            type: "event_rsvp", eventId: event.id, fromUserId: user?.uid,
+            message: `The activity “${event.title}” was cancelled by its host.`,
+            read: false, createdAt: serverTimestamp(),
+          });
+        });
+        await batch.commit();
+        setSelectedEvent(null);
+      } catch (error) {
+        console.error("Could not remove activity:", error);
+        if (Platform.OS === "web") window.alert("Could not delete this activity. Please try again.");
+        else Alert.alert("Could not delete", "Please try again.");
+      }
+    };
+    const message = `Delete “${event.title}” from Writha? People who RSVP’d will be notified.`;
+    if (Platform.OS === "web") {
+      if (window.confirm(message)) void performDelete();
+    } else {
+      Alert.alert("Delete activity?", message, [
+        { text: "Keep activity", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: () => void performDelete() },
+      ]);
     }
   };
 
@@ -584,13 +688,28 @@ export default function DiscoverScreen({ embedded = false }: { embedded?: boolea
               )}
             </ScrollView>
             <View style={styles.detailActions}>
-              <TouchableOpacity style={styles.secondaryAction} onPress={() => void toggleSave(selectedEvent)}>
-                <Ionicons name={savedEventIds.includes(selectedEvent.id) ? "bookmark" : "bookmark-outline"} size={18} color={THEME.purple} />
-                <Text style={styles.secondaryActionText}>{savedEventIds.includes(selectedEvent.id) ? "Saved" : "Save to Library"}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.primaryAction} onPress={() => void toggleRsvp(selectedEvent)} disabled={updatingEventId === selectedEvent.id}>
-                {updatingEventId === selectedEvent.id ? <ActivityIndicator color={THEME.accentText} /> : <Text style={styles.primaryActionText}>{selectedEvent.attendees?.includes(user?.uid || "") ? "Cancel RSVP" : "RSVP"}</Text>}
-              </TouchableOpacity>
+              {selectedEvent.hostId === user?.uid ? (
+                <>
+                  <TouchableOpacity style={styles.primaryAction} onPress={() => startEditingEvent(selectedEvent)}>
+                    <Ionicons name="pencil-outline" size={17} color={THEME.accentText} />
+                    <Text style={styles.primaryActionText}>Edit activity</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.deleteEventAction} onPress={() => deleteActivity(selectedEvent)}>
+                    <Ionicons name="trash-outline" size={17} color={THEME.red} />
+                    <Text style={styles.deleteEventActionText}>Delete activity</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <TouchableOpacity style={styles.secondaryAction} onPress={() => void toggleSave(selectedEvent)}>
+                    <Ionicons name={savedEventIds.includes(selectedEvent.id) ? "bookmark" : "bookmark-outline"} size={18} color={THEME.purple} />
+                    <Text style={styles.secondaryActionText}>{savedEventIds.includes(selectedEvent.id) ? "Saved" : "Save to Library"}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.primaryAction} onPress={() => void toggleRsvp(selectedEvent)} disabled={updatingEventId === selectedEvent.id}>
+                    {updatingEventId === selectedEvent.id ? <ActivityIndicator color={THEME.accentText} /> : <Text style={styles.primaryActionText}>{selectedEvent.attendees?.includes(user?.uid || "") ? "Cancel RSVP" : "I’m going"}</Text>}
+                  </TouchableOpacity>
+                </>
+              )}
               {!!privateAccess?.joinUrl && privateAccess.eventId === selectedEvent.id && (selectedEvent.hostId === user?.uid || selectedEvent.attendees?.includes(user?.uid || "")) && (
                 <TouchableOpacity style={styles.joinLink} onPress={() => void openExternalLink(privateAccess.joinUrl)}>
                   <Ionicons name="videocam-outline" size={17} color={THEME.purple} />
@@ -612,7 +731,7 @@ export default function DiscoverScreen({ embedded = false }: { embedded?: boolea
         <View style={[styles.modalScreen, { paddingTop: insets.top }]}>
           <View style={styles.modalHeader}>
             <TouchableOpacity style={styles.iconButton} onPress={() => setShowCreate(false)}><Ionicons name="close" size={21} color={THEME.text} /></TouchableOpacity>
-            <Text style={styles.modalHeaderTitle}>Host an activity</Text>
+            <Text style={styles.modalHeaderTitle}>{editingEventId ? "Edit activity" : "Host an activity"}</Text>
             <View style={{ width: 40 }} />
           </View>
           <ScrollView contentContainerStyle={styles.formBody} keyboardShouldPersistTaps="handled">
@@ -678,7 +797,7 @@ export default function DiscoverScreen({ embedded = false }: { embedded?: boolea
               <Text style={styles.publicNoteText}>This activity will be visible to signed-in Writha readers. Only people who RSVP can see the meeting link.</Text>
             </View>
             <TouchableOpacity style={[styles.publishEventButton, creating && { opacity: 0.7 }]} onPress={() => void handleCreate()} disabled={creating}>
-              {creating ? <ActivityIndicator color={THEME.accentText} /> : <><Ionicons name="calendar" size={18} color={THEME.accentText} /><Text style={styles.publishEventButtonText}>Publish activity</Text></>}
+              {creating ? <ActivityIndicator color={THEME.accentText} /> : <><Ionicons name={editingEventId ? "save-outline" : "calendar"} size={18} color={THEME.accentText} /><Text style={styles.publishEventButtonText}>{editingEventId ? "Save changes" : "Publish activity"}</Text></>}
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -754,6 +873,8 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   detailActions: { borderTopWidth: 1, borderTopColor: THEME.border, padding: 16, gap: 9, paddingBottom: 22 },
   primaryAction: { alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: 13, backgroundColor: THEME.accent, paddingHorizontal: 16 },
   primaryActionText: { color: THEME.accentText, fontWeight: "900", fontSize: 13 },
+  deleteEventAction: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 42, borderRadius: 13, backgroundColor: THEME.red + "18" },
+  deleteEventActionText: { color: THEME.red, fontWeight: "800", fontSize: 12 },
   secondaryAction: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 42, borderRadius: 13, backgroundColor: THEME.purpleDim },
   secondaryActionText: { color: THEME.purple, fontWeight: "800", fontSize: 12 },
   joinLink: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 7, padding: 10 },

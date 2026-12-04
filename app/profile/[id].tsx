@@ -2,20 +2,21 @@ import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, Image, TouchableOpacity,
-  Dimensions, StatusBar, ActivityIndicator, Alert, Share
+  Dimensions, StatusBar, ActivityIndicator, Alert, Share, Platform
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { auth, db } from "@/lib/firebase";
-import { addDoc, collection, query, onSnapshot, doc, where, getDoc, serverTimestamp } from "firebase/firestore";
+import { addDoc, collection, query, onSnapshot, doc, where, getDoc, serverTimestamp, deleteDoc } from "firebase/firestore";
 import FollowButton from "../user/FollowButton";
 import { WeaveCard } from "@/components/WeaveCard";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
+import AuthorBadge from "@/components/AuthorBadge";
 
 const { width } = Dimensions.get("window");
-const TABS = ["Posts", "Discussions", "Books"];
+const TABS = ["Posts", "Discussions", "Activities", "Books"];
 
 
 interface BookItem {
@@ -89,6 +90,7 @@ export default function ScholarProfileScreen() {
   const [profile, setProfile] = useState<any>(null);
   const [allWeaves, setAllWeaves] = useState<any[]>([]);
   const [allDiscussions, setAllDiscussions] = useState<any[]>([]);
+  const [allActivities, setAllActivities] = useState<any[]>([]);
   const [authoredBooks, setAuthoredBooks] = useState<any[]>([]);
   const [libraryBooks, setLibraryBooks] = useState<BookItem[]>([]);
   const [bookStats, setBookStats] = useState<BookStats>({});
@@ -170,7 +172,7 @@ export default function ScholarProfileScreen() {
       return;
     }
 
-    let unsubProfile: any, unsubWeaves: any, unsubDiscussions: any, unsubBooks: any, unsubLikes: any;
+    let unsubProfile: any, unsubWeaves: any, unsubDiscussions: any, unsubBooks: any, unsubLikes: any, unsubActivities: any;
     let unsubBookStats: (() => void) | undefined;
 
     const init = async () => {
@@ -213,6 +215,18 @@ export default function ScholarProfileScreen() {
           query(collection(db, "discussions"), where("userId", "==", id)),
           (snap) => { if (isMounted.current) setAllDiscussions(snap.docs.map((d) => ({ id: d.id, ...d.data(), type: "discussion" }))); },
           (error) => console.warn("Could not load profile discussions:", error)
+        );
+
+        unsubActivities = onSnapshot(
+          query(collection(db, "learningEvents"), where("hostId", "==", id)),
+          (snap) => {
+            if (!isMounted.current) return;
+            setAllActivities(snap.docs
+              .map((entry) => ({ id: entry.id, ...entry.data() }))
+              .filter((event: any) => !["cancelled", "removed"].includes(event.status))
+              .sort((a: any, b: any) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)));
+          },
+          (error) => console.warn("Could not load profile activities:", error)
         );
 
         const booksQuery = isMe
@@ -269,6 +283,7 @@ export default function ScholarProfileScreen() {
       unsubProfile?.();
       unsubWeaves?.();
       unsubDiscussions?.();
+      unsubActivities?.();
       unsubBooks?.();
       unsubLikes?.();
       unsubBookStats?.();
@@ -297,8 +312,35 @@ export default function ScholarProfileScreen() {
   };
 
   const handleMoreOptions = (item: any) => {
-    Alert.alert("SCHOLAR WEAVE", "Actions", [
-      { text: "Share", onPress: () => handleSharePost(item) },
+    const options = ["Edit", "Delete", "Share"];
+    const edit = () => router.push(item.type === "discussion"
+      ? { pathname: "/edit-content/[id]", params: { id: item.id, type: "discussion" } } as any
+      : `/weave/edit?id=${item.id}` as any);
+    const remove = async () => {
+      const confirm = Platform.OS === "web"
+        ? window.confirm("Delete this post? This cannot be undone.")
+        : await new Promise<boolean>((resolve) => Alert.alert("Delete post?", "This cannot be undone.", [
+            { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+            { text: "Delete", style: "destructive", onPress: () => resolve(true) },
+          ]));
+      if (!confirm) return;
+      try { await deleteDoc(doc(db, item.type === "discussion" ? "discussions" : "weaves", item.id)); }
+      catch (error: any) {
+        if (Platform.OS === "web") window.alert(error?.message || "Could not delete this post.");
+        else Alert.alert("Could not delete", error?.message || "Please try again.");
+      }
+    };
+    if (Platform.OS === "web") {
+      const choice = window.prompt("Post options: type 1 to edit, 2 to delete, or 3 to share.");
+      if (choice === "1") edit();
+      else if (choice === "2") void remove();
+      else if (choice === "3") handleSharePost(item);
+      return;
+    }
+    Alert.alert("Post options", "Choose an action", [
+      { text: options[0], onPress: edit },
+      { text: options[1], style: "destructive", onPress: () => void remove() },
+      { text: options[2], onPress: () => handleSharePost(item) },
       { text: "Cancel", style: "cancel" },
     ]);
   };
@@ -382,6 +424,7 @@ export default function ScholarProfileScreen() {
       <View style={[styles.identity, { backgroundColor: colors.background }]}>
         <Text style={[styles.name, { color: colors.text }]}>{getDisplayName()}</Text>
         <Text style={[styles.username, { color: colors.primary }]}>@{getUsername()}</Text>
+        <AuthorBadge profile={profile} authorId={id} />
         <View style={styles.actionRow}>
           {isMe ? (
             <View style={styles.ownerActions}>
@@ -460,6 +503,7 @@ export default function ScholarProfileScreen() {
             <Text style={[styles.tabText, { color: colors.textMuted }, activeTab === tab && { color: colors.primary }]}>{tab}</Text>
             {tab === "Posts" && posts.length > 0 && <View style={styles.tabBadge}><Text style={styles.tabBadgeTxt}>{posts.length}</Text></View>}
             {tab === "Discussions" && discussions.length > 0 && <View style={styles.tabBadge}><Text style={styles.tabBadgeTxt}>{discussions.length}</Text></View>}
+            {tab === "Activities" && allActivities.length > 0 && <View style={styles.tabBadge}><Text style={styles.tabBadgeTxt}>{allActivities.length}</Text></View>}
           </TouchableOpacity>
         ))}
       </View>
@@ -483,6 +527,34 @@ export default function ScholarProfileScreen() {
                 <Text style={{ fontSize: 40 }}>💬</Text>
                 <Text style={[styles.emptyTitle, { color: colors.text }]}>No Discussions Yet</Text>
                 <Text style={[styles.emptySub, { color: colors.textMuted }]}>{isMe ? "Start an intellectual discussion!" : "No discussions from this person."}</Text>
+              </View>
+        )}
+
+        {activeTab === "Activities" && (
+          allActivities.length > 0
+            ? allActivities.map((event) => (
+              <TouchableOpacity
+                key={event.id}
+                style={[styles.activityProfileCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                onPress={() => router.push({ pathname: "/(tabs)/explore", params: { section: "activities", eventId: event.id } } as any)}
+                activeOpacity={0.86}
+              >
+                <View style={styles.activityProfileTop}>
+                  <Ionicons name="calendar-outline" size={17} color={colors.primary} />
+                  <Text style={[styles.activityProfileDate, { color: colors.textMuted }]}>{event.startsAt?.toDate?.().toLocaleString("en-NG", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) || "Upcoming activity"}</Text>
+                </View>
+                <Text style={[styles.activityProfileTitle, { color: colors.text }]} numberOfLines={2}>{event.title}</Text>
+                <Text style={[styles.activityProfileDescription, { color: colors.textMuted }]} numberOfLines={2}>{event.description}</Text>
+                <View style={styles.activityProfileFooter}>
+                  <Text style={[styles.activityProfileCount, { color: colors.textMuted }]}>{event.attendees?.length || 0} going</Text>
+                  <Text style={[styles.activityProfileManage, { color: colors.primary }]}>{isMe ? "Manage activity" : "View activity"}  ›</Text>
+                </View>
+              </TouchableOpacity>
+            ))
+            : <View style={styles.emptyState}>
+                <Text style={{ fontSize: 40 }}>📅</Text>
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>No Activities Yet</Text>
+                <Text style={[styles.emptySub, { color: colors.textMuted }]}>{isMe ? "Host a reading or learning activity and it will appear here." : "This person hasn’t hosted an activity yet."}</Text>
               </View>
         )}
 
@@ -590,6 +662,14 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   emptyTitle: { color: THEME.text, fontSize: 18, fontWeight: "800", marginTop: 12 },
   emptySub: { color: THEME.textMuted, fontSize: 13, marginTop: 6, textAlign: "center" },
   bookWrap: { width: 140, marginRight: 16 },
+  activityProfileCard: { borderWidth: 1, borderRadius: 18, padding: 15, marginBottom: 12 },
+  activityProfileTop: { flexDirection: "row", alignItems: "center", gap: 7 },
+  activityProfileDate: { fontSize: 11, fontWeight: "700" },
+  activityProfileTitle: { fontSize: 16, fontWeight: "900", marginTop: 10 },
+  activityProfileDescription: { fontSize: 12, lineHeight: 18, marginTop: 5 },
+  activityProfileFooter: { flexDirection: "row", justifyContent: "space-between", marginTop: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: THEME.border },
+  activityProfileCount: { fontSize: 11, fontWeight: "700" },
+  activityProfileManage: { fontSize: 11, fontWeight: "900" },
   bookCoverFrame: { width: 140, height: 200, borderRadius: 14, borderWidth: 2, borderColor: THEME.accent, overflow: "hidden" },
   bookCover: { width: "100%", height: "100%" },
   bookTitle: { color: THEME.text, fontWeight: "700", marginTop: 8, fontSize: 11, lineHeight: 16 },
