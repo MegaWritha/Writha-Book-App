@@ -314,10 +314,20 @@ export default function ScholarProfileScreen() {
         <Text style={[styles.username, { color: colors.primary }]}>@{getUsername()}</Text>
         <View style={styles.actionRow}>
           {isMe ? (
-            <TouchableOpacity style={styles.editBtn} onPress={() => router.push("/edit-profile" as any)}>
-              <Ionicons name="pencil" size={16} color={THEME.accent} />
-              <Text style={styles.editBtnTxt}>Edit Profile</Text>
-            </TouchableOpacity>
+            <View style={styles.ownerActions}>
+              <TouchableOpacity style={styles.editBtn} onPress={() => router.push("/edit-profile" as any)}>
+                <Ionicons name="pencil" size={16} color={THEME.accent} />
+                <Text style={styles.editBtnTxt}>Edit Profile</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.ownerShortcut, { backgroundColor: colors.surface }]} onPress={() => router.push("/advertise" as any)}>
+                <Ionicons name="trending-up" size={17} color={colors.primary} />
+                <Text style={[styles.ownerShortcutText, { color: colors.text }]}>Grow readership</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.ownerShortcut, { backgroundColor: colors.surface }]} onPress={() => router.push("/profile/wallet" as any)}>
+                <Ionicons name="wallet-outline" size={17} color={colors.primary} />
+                <Text style={[styles.ownerShortcutText, { color: colors.text }]}>Wallet & payments</Text>
+              </TouchableOpacity>
+            </View>
           ) : (
             <View style={styles.otherActions}>
               <FollowButton targetUserId={id} />
@@ -453,6 +463,9 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   actionRow: { width: "100%", marginTop: 14, marginBottom: 4 },
   editBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 16, borderWidth: 1.5, borderColor: THEME.accent },
   editBtnTxt: { color: THEME.accent, fontWeight: "800", fontSize: 14 },
+  ownerActions: { width: "100%", gap: 8, alignItems: "center" },
+  ownerShortcut: { width: "100%", minHeight: 44, borderRadius: 14, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1, borderColor: THEME.border },
+  ownerShortcutText: { fontSize: 13, fontWeight: "800" },
   otherActions: { width: "100%", flexDirection: "row", alignItems: "center", gap: 10 },
   msgBtn: { flex: 1, minHeight: 48, borderRadius: 16, justifyContent: "center", alignItems: "center", flexDirection: "row", gap: 8 },
   msgBtnText: { fontSize: 14, fontWeight: "900" },

@@ -175,7 +175,13 @@ export default function ApprovalsScreen() {
       {
         text: "Publish", onPress: async () => {
           try {
-            await updateDoc(doc(db, "books", item.id), { status: "published", approvedAt: serverTimestamp(), isPublished: true });
+            await updateDoc(doc(db, "books", item.id), {
+              status: "published",
+              approvedAt: serverTimestamp(),
+              isPublished: true,
+              titleLower: (item.title || "").trim().toLowerCase(),
+              authorNameLower: (item.authorName || item.author || "").trim().toLowerCase(),
+            });
             const uid = item.authorId || item.userId;
             if (uid) {
               await addDoc(collection(db, "users", uid, "notifications"), { type: "book_approved", message: "Your book " + item.title + " is now live!", read: false, createdAt: serverTimestamp() });

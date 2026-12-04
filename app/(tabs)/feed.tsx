@@ -15,6 +15,8 @@ import {
   deleteDoc, addDoc, serverTimestamp, where, increment,
 } from "firebase/firestore";
 import CommentsModal from "@/components/CommentsModal";
+import ShareModal from "@/app/hub/ShareModal";
+import PostShareModal from "@/components/PostShareModal";
 import { useTheme } from "@/contexts/ThemeContext";
 import { acceptFollowRequest, declineFollowRequest } from "@/lib/follow";
 
@@ -423,11 +425,15 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
   const liked = item.likedBy?.includes(uid);
   const isOwner = uid === item.userId || uid === item.authorId;
   const TYPE_CONFIG = getTypeConfig(THEME);
-  const typeConfig = TYPE_CONFIG[item.type] || TYPE_CONFIG.discussion;
+  const typeConfig = item.type === "re-weave"
+    ? { ...TYPE_CONFIG.discussion, label: "REPOST" }
+    : TYPE_CONFIG[item.type] || TYPE_CONFIG.discussion;
   
   // FIX 1: State for showing comments section
   const [showCommentsModal, setShowCommentsModal] = useState(false);
-  const [showComments, setShowComments] = useState(false);
+  const [showRepostModal, setShowRepostModal] = useState(false);
+  const [showPostShareModal, setShowPostShareModal] = useState(false);
+  const showComments = showCommentsModal;
   const [bookmarked, setBookmarked] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -458,7 +464,8 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
       item.type === "article"  ? `${baseUrl}/article/${item.id}`  :
       item.type === "research" ? `${baseUrl}/research/${item.id}` :
       item.type === "book"     ? `${baseUrl}/book/${item.bookId || item.id}` :
-      item.type === "weave"    ? `${baseUrl}/weave/${item.originalId || item.id}` :
+      item.type === "weave" || (item.type === "re-weave" && item.sourceType === "weave") ? `${baseUrl}/weave/${item.originalId || item.id}` :
+      item.type === "re-weave" ? `${baseUrl}/discussion/${item.originalId || item.id}` :
       item.type === "group_output" ? `${baseUrl}/group/${item.groupId}` :
                                  `${baseUrl}/discussion/${item.id}`;
 
@@ -487,17 +494,19 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
 
   // FIX 2 & 6: Proper navigation for all post types including discussion
   const navigateToPost = () => {
-    if (item.type === "book" || item.type === "book_update") {
+    const postType = item.type === "re-weave" ? item.sourceType : item.type;
+    const postId = item.type === "re-weave" ? item.originalId || item.id : item.id;
+    if (postType === "book" || postType === "book_update") {
       router.push(`/book/${item.bookId || item.originalId || item.id}` as any);
-    } else if (item.type === "article") {
-      router.push(`/article/${item.id}` as any);
-    } else if (item.type === "research") {
-      router.push(`/research/${item.originalId || item.id}` as any);
-    } else if (item.type === "weave") {
-      router.push(`/weave/${item.originalId || item.id}` as any);
-    } else if (item.type === "discussion") {
-      router.push(`/discussion/${item.id}` as any);
-    } else if (item.type === "group_output" && item.groupId) {
+    } else if (postType === "article") {
+      router.push(`/article/${postId}` as any);
+    } else if (postType === "research") {
+      router.push(`/research/${postId}` as any);
+    } else if (postType === "weave") {
+      router.push(`/weave/${postId}` as any);
+    } else if (postType === "discussion") {
+      router.push(`/discussion/${postId}` as any);
+    } else if (postType === "group_output" && item.groupId) {
       router.push(`/group/${item.groupId}` as any);
     } else {
       router.push(`/post/${item.id}` as any);
@@ -546,7 +555,7 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
 
   if (item.type === "ad") return <AdCard item={item} />;
 
-  const authorName = item.userName || item.authorName || item.displayName || item.fullName || "Scholar";
+  const authorName = item.userName || item.authorName || item.displayName || item.fullName || "Reader";
   const authorHandle = item.userHandle || item.authorUsername || item.username || authorName.toLowerCase().replace(/\s/g, "");
   const authorPhoto = item.userPhoto || item.authorPhoto || item.photoURL ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=F1F5F9&color=4F46E5&bold=true`;
@@ -708,7 +717,7 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
           </View>
         )}
 
-        {(item.type === "discussion" || item.type === "article" || item.type === "group_output" || !item.type) && (
+        {(item.type === "discussion" || item.type === "re-weave" || item.type === "article" || item.type === "group_output" || !item.type) && (
           <View>
             {item.title && <Text style={styles.postTitle}>{item.title}</Text>}
             {item.content && (
@@ -716,9 +725,9 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
                 {item.content}
               </Text>
             )}
-            {(item.coverUrl || item.image) && (
+            {(item.coverUrl || item.imageUrl || item.image) && (
               <Image
-                source={{ uri: item.coverUrl || item.image }}
+                source={{ uri: item.coverUrl || item.imageUrl || item.image }}
                 style={styles.postImage}
                 resizeMode="cover"
               />
@@ -811,7 +820,7 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
 
         <TouchableOpacity
           style={styles.actionBtn}
-          onPress={() => setShowCommentsModal(!showComments)}
+          onPress={() => setShowCommentsModal(true)}
           activeOpacity={0.7}
         >
           <Ionicons
@@ -824,17 +833,12 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
           </Text>
         </TouchableOpacity>
 
-        {/* FIX 2: View button now correctly navigates */}
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={navigateToPost}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="arrow-redo-outline" size={18} color={THEME.textMuted} />
-          <Text style={styles.actionTxt}>View</Text>
+        <TouchableOpacity style={styles.actionBtn} onPress={() => setShowRepostModal(true)} activeOpacity={0.7}>
+          <Ionicons name="repeat-outline" size={19} color={THEME.textMuted} />
+          <Text style={styles.actionTxt}>Repost</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionBtn} onPress={onShare}>
+        <TouchableOpacity style={styles.actionBtn} onPress={() => setShowPostShareModal(true)}>
           <Ionicons name="share-social-outline" size={18} color={THEME.accent} />
         </TouchableOpacity>
 
@@ -851,11 +855,14 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
       <CommentsModal
         visible={showCommentsModal}
         onClose={() => setShowCommentsModal(false)}
-        postId={item.id}
+        postId={item.type === "weave" ? item.originalId || item.id : item.id}
         uid={uid}
         userPhoto={userPhoto}
         postAuthorId={item.userId || item.authorId}
+        collection={item.type === "weave" ? "weaves" : "feed"}
       />
+      <ShareModal visible={showRepostModal} onClose={() => setShowRepostModal(false)} postData={item} />
+      <PostShareModal visible={showPostShareModal} onClose={() => setShowPostShareModal(false)} post={item} />
     </Animated.View>
   );
 });
@@ -1081,6 +1088,14 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
         <View style={styles.headerRight}>
           <TouchableOpacity
             style={styles.headerIconBtn}
+            onPress={() => router.push("/createDiscussion" as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Create a post"
+          >
+            <Ionicons name="add" size={24} color={THEME.accent} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerIconBtn}
             onPress={() => setShowNotifs(true)}
           >
             <Ionicons name="notifications-outline" size={22} color={THEME.text} />
@@ -1157,6 +1172,16 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
                 </ScrollView>
               </View>
             )}
+
+            {/* Filter tabs */}
+            <TouchableOpacity style={styles.growCard} onPress={() => router.push("/advertise" as any)} activeOpacity={0.88}>
+              <View style={styles.growIcon}><Ionicons name="trending-up" size={20} color={THEME.accent} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.growTitle}>Grow your readership</Text>
+                <Text style={styles.growSub}>Promote your book or post to more readers.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={THEME.accent} />
+            </TouchableOpacity>
 
             {/* Filter tabs */}
             <ScrollView
@@ -1255,6 +1280,10 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   
   // Filter tabs
   filterScroll: { marginBottom: 8 },
+  growCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 18, marginBottom: 14, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.border },
+  growIcon: { width: 40, height: 40, borderRadius: 13, justifyContent: "center", alignItems: "center", backgroundColor: THEME.accentDim },
+  growTitle: { color: THEME.text, fontSize: 14, fontWeight: "900" },
+  growSub: { color: THEME.textMuted, fontSize: 11, marginTop: 3 },
   filterContent: { paddingHorizontal: 16, gap: 8 },
   filterTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.border },
   filterTabActive: { backgroundColor: THEME.accent, borderColor: THEME.accent },

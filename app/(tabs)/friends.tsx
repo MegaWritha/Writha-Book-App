@@ -190,6 +190,7 @@ export default function SocialScreen() {
       setSearchQuery(query);
       if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
       if (query.trim().length < 2) {
+        setSearching(false);
         return;
       }
       setSearching(true);
@@ -362,8 +363,10 @@ export default function SocialScreen() {
       f.username?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const filteredGroups = groups.filter(
-    (g) => !searchQuery || g.name?.toLowerCase().includes(searchQuery.toLowerCase())
+  const publicGroupIds = new Set(publicGroups.map((g) => g.id));
+  const searchableGroups = [...new Map([...groups, ...publicGroups].map((g) => [g.id, g])).values()];
+  const filteredGroups = (searchQuery ? searchableGroups : groups).filter(
+    (g) => !searchQuery || `${g.name || ""} ${g.topic || ""} ${g.type || ""}`.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const displayFriends =
@@ -1108,6 +1111,16 @@ export default function SocialScreen() {
                     <Text style={s.emptyCreateBtnTxt}>Create Group Weave</Text>
                   </TouchableOpacity>
                 </View>
+              ) : filteredGroups.length === 0 ? (
+                <View style={s.emptyState}>
+                  <Text style={{ fontSize: 36 }}>🔍</Text>
+                  <Text style={s.emptySubtitle}>No groups found for “{searchQuery}”. Try a different group name or topic.</Text>
+                </View>
+              ) : searchQuery.length > 0 ? (
+                <>
+                  <Text style={s.sectionTitle}>GROUP SEARCH RESULTS ({filteredGroups.length})</Text>
+                  {filteredGroups.map((item) => renderGroupCard(item, publicGroupIds.has(item.id)))}
+                </>
               ) : (
                 <>
                   <Text style={s.sectionTitle}>MY GROUPS</Text>

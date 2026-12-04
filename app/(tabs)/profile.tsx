@@ -66,6 +66,11 @@ export default function ProfileScreen() {
   const router = useRouter();
   const user = auth.currentUser;
 
+  // Keep the owner profile on the same screen and layout used for other people.
+  useEffect(() => auth.onAuthStateChanged((currentUser) => {
+    if (currentUser?.uid) router.replace(`/profile/${currentUser.uid}` as any);
+  }), [router]);
+
   const [allWeaves, setAllWeaves] = useState<any[]>([]);
   const [libraryBooks, setLibraryBooks] = useState<any[]>([]);
   const [userComments, setUserComments] = useState<any[]>([]);

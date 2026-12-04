@@ -91,7 +91,7 @@ export default function ChatScreen() {
   const { isDark } = useTheme();
   const THEME = getTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
-  const { id } = useLocalSearchParams<{ id: string | string[] }>();
+  const { id, shareTitle, shareUrl } = useLocalSearchParams<{ id: string | string[]; shareTitle?: string | string[]; shareUrl?: string | string[] }>();
   const router = useRouter();
   const currentUser = auth.currentUser?.uid;
   const otherId = Array.isArray(id) ? id[0] : id;
@@ -107,6 +107,12 @@ export default function ChatScreen() {
   const [isOtherTyping, setIsOtherTyping] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const title = Array.isArray(shareTitle) ? shareTitle[0] : shareTitle;
+    const url = Array.isArray(shareUrl) ? shareUrl[0] : shareUrl;
+    if (url && !text.trim()) setText(`${title || "A post on Writha"}\n${url}`);
+  }, [shareTitle, shareUrl]);
 
   // UI state
   const [replyTo, setReplyTo] = useState<any>(null);

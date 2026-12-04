@@ -8,7 +8,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { auth, db } from "../../lib/firebase";
 import {
-  collection, query, onSnapshot, doc, limit,
+  collection, query, onSnapshot, doc, limit, getDocs,
   orderBy, updateDoc, increment,
   arrayUnion, arrayRemove, where,
 } from "firebase/firestore";
@@ -393,10 +393,55 @@ export default function HomeScreen() {
           d.content?.toLowerCase().includes(q) || d.title?.toLowerCase().includes(q)
         )
         .map((d) => ({ ...d, _type: d.type || "discussion" })),
+      ...groups
+        .filter((g) => `${g.name || ""} ${g.topic || ""}`.toLowerCase().includes(q))
+        .map((g) => ({ ...g, _type: "group" })),
     ];
     setSearchResults(results);
     Keyboard.dismiss();
   };
+
+  const updateSearch = (value: string) => {
+    setSearchQuery(value);
+    const q = value.toLowerCase().trim();
+    if (q.length < 2) { setSearchResults(null); return; }
+    setSearchResults([
+      ...books.filter((b) => `${b.title || ""} ${b.genre || ""} ${b.authorName || ""}`.toLowerCase().includes(q)).map((b) => ({ ...b, _type: "book" })),
+      ...weaves.filter((w) => `${w.title || ""} ${w.content || ""}`.toLowerCase().includes(q)).map((w) => ({ ...w, _type: "weave" })),
+      ...feedItems.filter((d) => `${d.title || ""} ${d.content || ""}`.toLowerCase().includes(q)).map((d) => ({ ...d, _type: d.type || "discussion" })),
+      ...groups.filter((g) => `${g.name || ""} ${g.topic || ""}`.toLowerCase().includes(q)).map((g) => ({ ...g, _type: "group" })),
+    ]);
+  };
+
+  useEffect(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const legacyPrefix = q.charAt(0).toUpperCase() + q.slice(1);
+        const matches = await Promise.all([
+          getDocs(query(collection(db, "books"), where("status", "==", "published"), where("titleLower", ">=", q), where("titleLower", "<=", `${q}\uf8ff`), limit(8))),
+          getDocs(query(collection(db, "books"), where("status", "==", "published"), where("authorNameLower", ">=", q), where("authorNameLower", "<=", `${q}\uf8ff`), limit(8))),
+          getDocs(query(collection(db, "books"), where("status", "==", "published"), where("title", ">=", legacyPrefix), where("title", "<=", `${legacyPrefix}\uf8ff`), limit(8))),
+          getDocs(query(collection(db, "books"), where("status", "==", "published"), where("authorName", ">=", legacyPrefix), where("authorName", "<=", `${legacyPrefix}\uf8ff`), limit(8))),
+        ]);
+        if (!active) return;
+        const booksById = new Map<string, any>();
+        matches.forEach((snap) => snap.docs.forEach((book) => booksById.set(book.id, { id: book.id, ...book.data(), _type: "book" })));
+        if (!booksById.size) return;
+        setSearchResults((current) => {
+          if (!current) return current;
+          const combined = new Map(current.map((item) => [`${item._type}:${item.id}`, item]));
+          booksById.forEach((book) => combined.set(`book:${book.id}`, book));
+          return [...combined.values()];
+        });
+      } catch (error) {
+        console.warn("Book suggestions could not be loaded", error);
+      }
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [searchQuery]);
 
   const BookCard = ({ item }: { item: any }) => {
     const isLiked = item.likedBy?.includes(user?.uid);
@@ -582,7 +627,7 @@ export default function HomeScreen() {
           placeholder="Search books, weaves, discussions..."
           placeholderTextColor={THEME.textMuted}
           value={searchQuery}
-          onChangeText={setSearchQuery}
+          onChangeText={updateSearch}
           onSubmitEditing={handleSearch}
           returnKeyType="search"
         />
@@ -613,7 +658,7 @@ export default function HomeScreen() {
               <Text style={styles.clearSearchTxt}>Back to Feed</Text>
             </TouchableOpacity>
             {searchResults.length === 0 ? (
-              <EmptyCard emoji="🔍" text="No results found." />
+              <EmptyCard emoji="🔍" text={`No books, posts or groups found for “${searchQuery}”. Try another title or name.`} />
             ) : (
               <FlatList
                 horizontal
@@ -629,6 +674,8 @@ export default function HomeScreen() {
                       onPress={() => {
                         if (item._type === "article") {
                           router.push(`/article/${item.id}` as any);
+                        } else if (item._type === "group") {
+                          router.push(`/group/${item.id}` as any);
                         } else if (item._type === "research") {
                           router.push(`/research/${item.originalId || item.id}` as any);
                         } else {

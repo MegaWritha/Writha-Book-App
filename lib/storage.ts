@@ -25,7 +25,7 @@ export const formatNumber = (num: number = 0) => {
 // --- 3. YOUR EXISTING UPLOAD CODE ---
 export const uploadToWrithaStorage = async (
   uri: string, 
-  path: 'avatars' | 'covers' | 'submissions'
+  path: 'avatars' | 'covers' | 'submissions' | 'posts'
 ): Promise<string> => {
   const user = auth.currentUser;
   if (!user) throw new Error("Auth required");

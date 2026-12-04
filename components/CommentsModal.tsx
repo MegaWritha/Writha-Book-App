@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View, Text, StyleSheet, FlatList, TextInput,
   TouchableOpacity, Image, ActivityIndicator, Modal,
@@ -6,26 +6,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 import { db, auth } from "@/lib/firebase";
 import {
   collection, query, orderBy, onSnapshot,
-  addDoc, updateDoc, deleteDoc, doc, serverTimestamp, increment,
+  addDoc, updateDoc, deleteDoc, doc, getDoc, serverTimestamp, increment,
 } from "firebase/firestore";
-
-const THEME = {
-  bg:        "#07030F",
-  ui:        "#0F0820",
-  ui2:       "#170D2E",
-  ui3:       "#201540",
-  accent:    "#FFD700",
-  accentDim: "rgba(255,215,0,0.08)",
-  purple:    "#6D28D9",
-  text:      "#EDE8F5",
-  textMuted: "#6B5F80",
-  blue:      "#38BDF8",
-  red:       "#EF4444",
-  border:    "#1A1030",
-};
 
 const showAlert = (
   title: string,
@@ -65,11 +53,31 @@ export default function CommentsModal({
   postAuthorId,
   collection: collectionName = "feed",
 }: Props) {
+  const { isDark } = useTheme();
+  const THEME = getScreenTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const router = useRouter();
   const [comments,    setComments]    = useState<any[]>([]);
   const [text,        setText]        = useState("");
   const [posting,     setPosting]     = useState(false);
   const [editingId,   setEditingId]   = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
+  const [previewProfile, setPreviewProfile] = useState<any>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+
+  const openProfilePreview = async (userId?: string) => {
+    if (!userId) return;
+    setProfileLoading(true);
+    setPreviewProfile({ id: userId, displayName: "Loading profile…" });
+    try {
+      const snap = await getDoc(doc(db, "users", userId));
+      setPreviewProfile({ id: userId, ...(snap.exists() ? snap.data() : {}) });
+    } catch (error) {
+      console.error("Could not load commenter profile", error);
+    } finally {
+      setProfileLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!visible || !postId) return;
@@ -94,7 +102,7 @@ export default function CommentsModal({
         {
           content:   text.trim(),
           userId:    uid,
-          userName:  user?.displayName || "Scholar",
+          userName:  user?.displayName || "Reader",
           userPhoto: user?.photoURL    || "",
           createdAt: serverTimestamp(),
           edited:    false,
@@ -193,8 +201,11 @@ export default function CommentsModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
-      <SafeAreaView style={styles.modal}>
+    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.overlay}>
+      <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+      <SafeAreaView style={styles.sheet}>
+        <View style={styles.handle} />
 
         {/* HEADER */}
         <View style={styles.header}>
@@ -236,7 +247,9 @@ export default function CommentsModal({
                 <View style={styles.commentContent}>
                   <View style={styles.bubble}>
                     <View style={styles.bubbleHeader}>
-                      <Text style={styles.commentName}>{item.userName || "Scholar"}</Text>
+                      <TouchableOpacity onPress={() => openProfilePreview(item.userId)} accessibilityRole="button">
+                        <Text style={styles.commentName}>{item.userName || "Reader"}</Text>
+                      </TouchableOpacity>
                       {isOwner && !isEditing && (
                         <View style={styles.ownerActions}>
                           <TouchableOpacity
@@ -336,13 +349,59 @@ export default function CommentsModal({
         </View>
 
       </SafeAreaView>
+      {!!previewProfile && (
+        <View style={styles.profileOverlay}>
+          <TouchableOpacity style={styles.profileBackdrop} onPress={() => setPreviewProfile(null)} />
+          <View style={styles.profileCard}>
+            <TouchableOpacity style={styles.profileClose} onPress={() => setPreviewProfile(null)}>
+              <Ionicons name="close" size={20} color={THEME.text} />
+            </TouchableOpacity>
+            {previewProfile.photoURL || previewProfile.profilePic ? (
+              <Image source={{ uri: previewProfile.photoURL || previewProfile.profilePic }} style={styles.profileAvatar} />
+            ) : (
+              <View style={[styles.profileAvatar, styles.avatarFallback]}><Text style={{ color: THEME.accent, fontWeight: "900" }}>{(previewProfile.displayName || previewProfile.username || "R")[0].toUpperCase()}</Text></View>
+            )}
+            <Text style={styles.profileName}>{previewProfile.displayName || previewProfile.username || "Reader"}</Text>
+            {!!previewProfile.username && <Text style={styles.profileHandle}>@{previewProfile.username}</Text>}
+            {!!previewProfile.bio && <Text style={styles.profileBio} numberOfLines={3}>{previewProfile.bio}</Text>}
+            {!!previewProfile.genres?.length && <Text style={styles.profileGenres}>{previewProfile.genres.slice(0, 3).join(" · ")}</Text>}
+            {profileLoading && <ActivityIndicator color={THEME.accent} style={{ marginVertical: 10 }} />}
+            <View style={styles.profileActions}>
+              <TouchableOpacity style={styles.profileActionSecondary} onPress={() => { const profileId = previewProfile.id; setPreviewProfile(null); router.push(`/chat/${profileId}` as any); }}>
+                <Ionicons name="chatbubble-outline" size={16} color={THEME.accent} /><Text style={styles.profileActionSecondaryText}>Message</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.profileActionPrimary} onPress={() => { const profileId = previewProfile.id; setPreviewProfile(null); router.push(`/profile/${profileId}` as any); }}>
+                <Text style={styles.profileActionPrimaryText}>View profile</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
+      </View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  modal:          { flex: 1, backgroundColor: THEME.bg },
-  header:         { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, paddingTop: 60, borderBottomWidth: 1, borderBottomColor: THEME.border },
+const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
+  overlay:        { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(8,4,14,0.45)" },
+  backdrop:       { ...StyleSheet.absoluteFill },
+  sheet:          { height: "86%", overflow: "hidden", backgroundColor: THEME.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: THEME.border },
+  handle:         { width: 42, height: 4, borderRadius: 2, backgroundColor: THEME.textMuted, opacity: 0.55, alignSelf: "center", marginTop: 9 },
+  profileOverlay: { ...StyleSheet.absoluteFill, justifyContent: "center", alignItems: "center", padding: 24, zIndex: 10 },
+  profileBackdrop:{ ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.45)" },
+  profileCard:    { width: "100%", maxWidth: 360, alignItems: "center", padding: 22, paddingTop: 30, borderRadius: 22, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.border },
+  profileClose:   { position: "absolute", right: 12, top: 12, padding: 5 },
+  profileAvatar:  { width: 68, height: 68, borderRadius: 22, marginBottom: 10 },
+  profileName:    { color: THEME.text, fontSize: 18, fontWeight: "900" },
+  profileHandle:  { color: THEME.purpleLight, marginTop: 3, fontSize: 13, fontWeight: "700" },
+  profileBio:     { color: THEME.textMuted, textAlign: "center", lineHeight: 19, marginTop: 10 },
+  profileGenres:  { color: THEME.accent, fontSize: 12, fontWeight: "700", marginTop: 8, textAlign: "center" },
+  profileActions: { flexDirection: "row", gap: 9, width: "100%", marginTop: 18 },
+  profileActionSecondary: { flex: 1, minHeight: 44, borderRadius: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderWidth: 1, borderColor: THEME.border },
+  profileActionSecondaryText: { color: THEME.text, fontWeight: "800" },
+  profileActionPrimary: { flex: 1, minHeight: 44, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: THEME.accent },
+  profileActionPrimaryText: { color: THEME.accentText, fontWeight: "900" },
+  header:         { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: THEME.border },
   title:          { color: THEME.text, fontSize: 22, fontWeight: "900" },
   closeBtn:       { width: 36, height: 36, borderRadius: 12, backgroundColor: THEME.ui, justifyContent: "center", alignItems: "center" },
   empty:          { alignItems: "center", paddingTop: 60, gap: 12 },

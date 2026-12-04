@@ -18,12 +18,15 @@ export default function ShareModal({ visible, onClose, postData }: any) {
     try {
       await addDoc(collection(db, "feed"), {
         ...postData,
+        userId: auth.currentUser.uid,
+        userName: auth.currentUser.displayName || "Reader",
+        userPhoto: auth.currentUser.photoURL || null,
         sharedBy: auth.currentUser.uid,
-        authorName: auth.currentUser.displayName || "Scholar",
+        sharedByName: auth.currentUser.displayName || "Reader",
         authorPhoto: auth.currentUser.photoURL || null,
         sharedAt: serverTimestamp(),
         type: "re-weave",
-        originalId: postData.id, // Keeps a reference to the source
+        originalId: postData.originalId || postData.id, // Keeps a reference to the source
         sourceType: postData.type,
       });
       onClose();

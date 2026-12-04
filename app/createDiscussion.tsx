@@ -4,12 +4,14 @@ import {
   TextInput, Switch, KeyboardAvoidingView, Platform, Alert,
   ActivityIndicator, Image,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { auth, db } from "../lib/firebase";
 import { collection, addDoc, serverTimestamp, doc, updateDoc, increment } from "firebase/firestore";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
+import { uploadToWrithaStorage } from "@/lib/storage";
 
 const MOODS = [
   "💡 Idea", "🔥 Hot Take", "🤔 Question",
@@ -78,6 +80,7 @@ export default function CreateDiscussion() {
   const [allowComments, setAllowComments] = useState(true);
   const [loading, setLoading] = useState(false);
   const [posted, setPosted] = useState(false); // ── NEW
+  const [imageUri, setImageUri] = useState<string | null>(null);
 
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
   const WORD_LIMIT = 500;
@@ -86,6 +89,16 @@ export default function CreateDiscussion() {
 
   const handleChangeText = (text: string) => {
     setContent(text);
+  };
+
+  const chooseImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert("Photo access needed", "Allow photo library access to attach an image.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.82 });
+    if (!result.canceled && result.assets[0]) setImageUri(result.assets[0].uri);
   };
 
   const handlePost = async () => {
@@ -107,17 +120,29 @@ export default function CreateDiscussion() {
 
     setLoading(true);
     try {
+      let imageUrl: string | null = null;
+      if (imageUri) {
+        try {
+          imageUrl = await uploadToWrithaStorage(imageUri, "posts");
+        } catch (uploadError) {
+          console.error("Discussion image upload failed", uploadError);
+          Alert.alert("Photo could not be uploaded", "Check that Firebase Storage is enabled for this app, then try again.");
+          setLoading(false);
+          return;
+        }
+      }
       const payload = {
         content: content.trim(),
         mood,
         userId: user.uid,
-        userName: user.displayName || "Scholar",
+        userName: user.displayName || "Reader",
         userPhoto: user.photoURL || "",
         likesCount: 0,
         commentsCount: 0,
         likedBy: [],
         publishToWeb,
         allowComments,
+        ...(imageUrl ? { imageUrl } : {}),
         type: "discussion",
         createdAt: serverTimestamp(),
       };
@@ -140,7 +165,7 @@ export default function CreateDiscussion() {
   if (posted) {
     return (
       <View style={styles.container}>
-        <SuccessScreen styles={styles} theme={THEME} onDone={() => router.replace("/(tabs)" as any)} />
+      <SuccessScreen styles={styles} theme={THEME} onDone={() => router.replace("/(tabs)/feed" as any)} />
       </View>
     );
   }
@@ -205,7 +230,7 @@ export default function CreateDiscussion() {
               </View>
             )}
             <View>
-              <Text style={styles.userName}>{user.displayName || "Scholar"}</Text>
+              <Text style={styles.userName}>{user.displayName || "Reader"}</Text>
               <Text style={styles.userHandle}>Posting to Writha Community</Text>
             </View>
           </View>
@@ -267,6 +292,20 @@ export default function CreateDiscussion() {
               </View>
             </View>
           </View>
+
+          {imageUri ? (
+            <View style={styles.imagePreviewWrap}>
+              <Image source={{ uri: imageUri }} style={styles.imagePreview} resizeMode="cover" />
+              <TouchableOpacity style={styles.removeImage} onPress={() => setImageUri(null)} accessibilityLabel="Remove attached photo">
+                <Ionicons name="close" size={18} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity style={styles.addImageBtn} onPress={chooseImage} accessibilityRole="button">
+              <Ionicons name="image-outline" size={18} color={THEME.purple} />
+              <Text style={styles.addImageText}>Add a photo</Text>
+            </TouchableOpacity>
+          )}
 
           {/* SETTINGS */}
           <SectionLabel styles={styles} theme={THEME} label="POST SETTINGS" icon="settings-outline" />
@@ -386,6 +425,11 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
     marginTop: 10, paddingTop: 10,
     borderTopWidth: 1, borderTopColor: THEME.ui2, gap: 8,
   },
+  addImageBtn: { flexDirection: "row", alignItems: "center", gap: 8, padding: 14, marginTop: 12, marginBottom: 8, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: THEME.border, backgroundColor: THEME.ui },
+  addImageText: { color: THEME.purple, fontWeight: "800", fontSize: 13 },
+  imagePreviewWrap: { position: "relative", marginTop: 12, marginBottom: 8, borderRadius: 16, overflow: "hidden" },
+  imagePreview: { width: "100%", height: 220, backgroundColor: THEME.ui2 },
+  removeImage: { position: "absolute", top: 10, right: 10, width: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.65)" },
   wordCountWrap: { flexDirection: "row", justifyContent: "space-between" },
   wordCountTxt: { color: THEME.textMuted, fontSize: 11 },
   wordCountNum: { color: THEME.textMuted, fontSize: 11, fontWeight: "700" },

@@ -205,9 +205,11 @@ export default function PublishDetails() {
               const docId = `draft_${user.uid}_${Date.now()}`;
               await setDoc(doc(db, "books", docId), {
                 title,
+                titleLower: title.trim().toLowerCase(),
                 subtitle,
                 authorId:      user.uid,
                 authorName:    authorName.trim() || user.displayName || "Author",
+                authorNameLower: (authorName.trim() || user.displayName || "Author").toLowerCase(),
                 coverUrl:      finalCover,
                 genre:         finalGenre,
                 tags,
