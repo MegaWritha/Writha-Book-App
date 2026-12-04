@@ -41,6 +41,7 @@ export default function SettingsScreen() {
   const [socialNotifications, setSocialNotifications] = useState(true);
   const [followerUpdates, setFollowerUpdates] = useState(true);
   const [eventNotifications, setEventNotifications] = useState(true);
+  const [expandedSection, setExpandedSection] = useState<string | null>("APPEARANCE");
 
   useEffect(() => {
     if (!user) return;
@@ -217,12 +218,6 @@ export default function SettingsScreen() {
       ],
     },
     {
-      title: "PRIVACY",
-      items: [
-        { icon: "lock-closed-outline", label: "Account & login", type: "arrow", onPress: () => router.push("/edit-profile" as any) },
-      ],
-    },
-    {
       title: "SUPPORT",
       items: [
         { icon: "help-circle-outline",   label: "Help & FAQ",       type: "arrow", onPress: () => router.push("/help") },
@@ -273,51 +268,55 @@ export default function SettingsScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {sections.map((section) => (
-            <View key={section.title} style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: colors.primary }]}>{section.title}</Text>
-              <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                {section.items.map((item, index) => (
-                  <TouchableOpacity
-                    key={item.label}
-                    style={[
-                      styles.row,
-                      index < section.items.length - 1 && [styles.rowBorder, { borderBottomColor: colors.border }],
-                    ]}
-                    onPress={item.type !== "toggle" ? item.onPress : undefined}
-                    activeOpacity={item.type === "toggle" ? 1 : 0.7}
-                  >
-                    <View style={styles.rowLeft}>
-                      <View style={[styles.iconWrap, { backgroundColor: colors.surfaceSecondary }]}>
-                        <Ionicons
-                          name={item.icon as any}
-                          size={18}
-                          color={colors.primary}
-                        />
-                      </View>
-                      <Text style={[styles.rowLabel, { color: colors.text }]}>{item.label}</Text>
-                    </View>
-                    {item.type === "toggle" && (
-                      <Switch
-                        value={item.value}
-                        onValueChange={item.onToggle}
-                        trackColor={{ false: colors.border, true: colors.primaryLight }}
-                        thumbColor={item.value ? colors.primary : colors.textMuted}
-                      />
-                    )}
-                    {item.type === "arrow" && (
-                      <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-                    )}
-                  </TouchableOpacity>
-                ))}
+          {sections.map((section) => {
+            const expanded = expandedSection === section.title;
+            return (
+              <View key={section.title} style={styles.section}>
+                <TouchableOpacity
+                  style={[styles.sectionToggle, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  onPress={() => setExpandedSection(expanded ? null : section.title)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                >
+                  <Text style={[styles.sectionTitle, { color: colors.primary }]}>{section.title}</Text>
+                  <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={colors.primary} />
+                </TouchableOpacity>
+                {expanded && (
+                  <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    {section.items.map((item, index) => (
+                      <TouchableOpacity
+                        key={item.label}
+                        style={[styles.row, index < section.items.length - 1 && [styles.rowBorder, { borderBottomColor: colors.border }]]}
+                        onPress={item.type !== "toggle" ? item.onPress : undefined}
+                        activeOpacity={item.type === "toggle" ? 1 : 0.7}
+                      >
+                        <View style={styles.rowLeft}>
+                          <View style={[styles.iconWrap, { backgroundColor: colors.surfaceSecondary }]}>
+                            <Ionicons name={item.icon as any} size={18} color={colors.primary} />
+                          </View>
+                          <Text style={[styles.rowLabel, { color: colors.text }]}>{item.label}</Text>
+                        </View>
+                        {item.type === "toggle" ? (
+                          <Switch value={item.value} onValueChange={item.onToggle} trackColor={{ false: colors.border, true: colors.primaryLight }} thumbColor={item.value ? colors.primary : colors.textMuted} />
+                        ) : <Ionicons name="chevron-forward" size={18} color={colors.primary} />}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
               </View>
-            </View>
-          ))}
+            );
+          })}
 
           {/* Danger zone rendered directly */}
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.primary }]}>DANGER ZONE</Text>
-            <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <TouchableOpacity
+              style={[styles.sectionToggle, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={() => setExpandedSection(expandedSection === "DANGER ZONE" ? null : "DANGER ZONE")}
+            >
+              <Text style={[styles.sectionTitle, { color: colors.primary }]}>DANGER ZONE</Text>
+              <Ionicons name={expandedSection === "DANGER ZONE" ? "chevron-up" : "chevron-down"} size={18} color={colors.primary} />
+            </TouchableOpacity>
+            {expandedSection === "DANGER ZONE" && <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <TouchableOpacity
                 style={[styles.row, styles.rowBorder]}
                 onPress={handleLogout}
@@ -345,7 +344,7 @@ export default function SettingsScreen() {
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.error} />
               </TouchableOpacity>
-            </View>
+            </View>}
           </View>
 
           <Text style={[styles.version, { color: colors.textMuted }]}>MegaWritha Limited • Writha v1.0.0</Text>
@@ -367,8 +366,9 @@ const createStyles = (colors: ReturnType<typeof useTheme>["colors"], isDark: boo
   avatarLetter:    { fontSize: 22, fontWeight: "900", color: isDark ? "#21152A" : "#FFFFFF" },
   profileName:     { fontSize: 16, fontWeight: "800", color: colors.text },
   profileUsername: { color: colors.textMuted, marginTop: 2, fontSize: 13 },
-  section:         { marginHorizontal: 20, marginBottom: 24 },
-  sectionTitle:    { fontSize: 11, fontWeight: "800", color: colors.primary, letterSpacing: 1.5, marginBottom: 8, marginLeft: 4 },
+  section:         { marginHorizontal: 20, marginBottom: 8 },
+  sectionToggle:   { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, borderRadius: 14, borderWidth: 1 },
+  sectionTitle:    { fontSize: 11, fontWeight: "800", color: colors.primary, letterSpacing: 1.1, marginLeft: 2 },
   sectionCard:     { backgroundColor: colors.surface, borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: colors.border },
   row:             { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 16 },
   rowBorder:       { borderBottomWidth: 1, borderBottomColor: colors.border },

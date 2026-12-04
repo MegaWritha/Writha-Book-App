@@ -14,19 +14,18 @@ import {
 } from "firebase/firestore";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "@/contexts/ThemeContext";
+import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
 
-const getTheme = (isDark: boolean) => isDark ? {
-  bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D", ui3: "#3B2560",
-  accent: "#FFD700", accentButton: "#FFD700", accentDim: "rgba(255,215,0,0.12)", buttonText: "#24143A",
-  purple: "#6D28D9", purpleLight: "#A78BFA", text: "#EDE8F5",
-  textMuted: "#A99BBE", green: "#22C55E", red: "#EF4444", blue: "#38BDF8",
-} : {
-  bg: "#F8FAFC", ui: "#FFFFFF", ui2: "#F1F5F9", ui3: "#E2E8F0",
-  accent: "#8A6500", accentButton: "#E3BC18", accentDim: "rgba(138,101,0,0.10)", buttonText: "#24143A",
-  purple: "#6D28D9", purpleLight: "#6D28D9", text: "#0F172A",
-  textMuted: "#64748B", green: "#16A34A", red: "#DC2626", blue: "#0284C7",
+const getTheme = (isDark: boolean) => {
+  const app = getScreenTheme(isDark);
+  return {
+    bg: app.bg, ui: app.ui, ui2: app.ui2, ui3: app.ui3,
+    accent: app.accent, accentButton: app.accent, accentDim: app.accentDim, buttonText: app.accentText,
+    purple: app.purple, purpleLight: app.purpleLight, text: app.text,
+    textMuted: app.textMuted, green: app.green, red: app.red, blue: app.blue,
+  };
 };
 
 type TabType = "reading" | "purchased" | "saved" | "drafts" | "published" | "submissions" | "stats";
@@ -296,7 +295,7 @@ export default function LibraryScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={isDark ? ["#0F071A", "#120A20"] : ["#F8FAFC", "#F1F5F9"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[THEME.bg, THEME.ui2]} style={StyleSheet.absoluteFill} />
 
       {/* HEADER */}
       <View style={[styles.headerBtns, { paddingTop: insets.top + 12 }]}>
@@ -375,7 +374,7 @@ export default function LibraryScreen() {
               </Text>
               {badgeCount > 0 && (
                 <View style={[styles.tabBadge, isActive && styles.tabBadgeActive]}>
-                  <Text style={[styles.tabBadgeTxt, isActive && { color: THEME.accent }]}>
+                  <Text style={[styles.tabBadgeTxt, isActive && { color: THEME.buttonText }]}>
                     {badgeCount}
                   </Text>
                 </View>
@@ -396,7 +395,7 @@ export default function LibraryScreen() {
         {activeTab === "stats" ? (
           <View style={styles.statsSection}>
             <View style={styles.mainStatCard}>
-              <LinearGradient colors={isDark ? ["#1E1135", "#2D1B4D"] : ["#FFFFFF", "#F1F5F9"]} style={styles.mainStatGradient}>
+              <LinearGradient colors={[THEME.ui, THEME.ui2]} style={styles.mainStatGradient}>
                 <Text style={styles.mainStatVal}>{totalReads.toLocaleString()}</Text>
                 <Text style={styles.mainStatLabel}>TOTAL PORTFOLIO READS</Text>
                 <View style={styles.mainStatDivider} />
