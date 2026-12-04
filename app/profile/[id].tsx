@@ -87,6 +87,12 @@ export default function ScholarProfileScreen() {
   // ✅ FIX: All three conditions must be true — never show Edit button by accident
   const isMe = authReady && !!currentUser && !!id && id === currentUser.uid;
 
+  // The signed-in user's own page belongs in the Profile tab so the bottom
+  // navigation, original settings button, and admin shortcut remain available.
+  useEffect(() => {
+    if (isMe) router.replace("/(tabs)/profile" as any);
+  }, [isMe, router]);
+
   const [profile, setProfile] = useState<any>(null);
   const [allWeaves, setAllWeaves] = useState<any[]>([]);
   const [allDiscussions, setAllDiscussions] = useState<any[]>([]);
@@ -428,10 +434,6 @@ export default function ScholarProfileScreen() {
         <View style={styles.actionRow}>
           {isMe ? (
             <View style={styles.ownerActions}>
-              <TouchableOpacity style={[styles.ownerShortcut, { backgroundColor: colors.surface }]} onPress={() => router.push("/settings" as any)} accessibilityRole="button" accessibilityLabel="Open settings">
-                <Ionicons name="settings-outline" size={17} color={colors.primary} />
-                <Text style={[styles.ownerShortcutText, { color: colors.text }]}>Settings</Text>
-              </TouchableOpacity>
               <TouchableOpacity style={styles.editBtn} onPress={() => router.push("/edit-profile" as any)}>
                 <Ionicons name="pencil" size={16} color={THEME.accent} />
                 <Text style={styles.editBtnTxt}>Edit Profile</Text>

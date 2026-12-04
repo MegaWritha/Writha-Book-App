@@ -68,11 +68,6 @@ export default function ProfileScreen() {
   const router = useRouter();
   const user = auth.currentUser;
 
-  // Keep the owner profile on the same screen and layout used for other people.
-  useEffect(() => auth.onAuthStateChanged((currentUser) => {
-    if (currentUser?.uid) router.replace(`/profile/${currentUser.uid}` as any);
-  }), [router]);
-
   const [allWeaves, setAllWeaves] = useState<any[]>([]);
   const [libraryBooks, setLibraryBooks] = useState<any[]>([]);
   const [userComments, setUserComments] = useState<any[]>([]);
@@ -81,8 +76,6 @@ export default function ProfileScreen() {
   const [profile, setProfile] = useState<any>(null);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
   const [activeTab, setActiveTab] = useState("Posts");
-  // ✅ NEW: Admin state
-  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -92,8 +85,6 @@ export default function ProfileScreen() {
       if (snap.exists()) {
         const data = snap.data();
         setProfile(data);
-        // ✅ Check admin from profile snapshot
-        setIsAdmin(data.isAdmin === true);
       }
     });
 
@@ -188,6 +179,16 @@ export default function ProfileScreen() {
         <TouchableOpacity style={styles.settingsBtn} onPress={() => router.push("/settings")}>
           <Ionicons name="settings-outline" size={22} color={THEME.text} />
         </TouchableOpacity>
+        {profile?.isAdmin === true && (
+          <TouchableOpacity
+            style={styles.adminIconBtn}
+            onPress={() => router.push("/admin" as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Admin Panel"
+          >
+            <MaterialCommunityIcons name="shield-crown" size={21} color={THEME.accent} />
+          </TouchableOpacity>
+        )}
         <View style={styles.avatarWrap}>
           <View style={styles.premiumAvatarBorder}>
             <Image
@@ -240,16 +241,6 @@ export default function ProfileScreen() {
           </View>
           <Ionicons name="chevron-forward" size={18} color={THEME.muted} />
         </TouchableOpacity>
-        {/* ✅ ADMIN BUTTON — only visible if isAdmin is true */}
-        {isAdmin && (
-          <TouchableOpacity
-            style={styles.adminBtn}
-            onPress={() => router.push("/admin" as any)}
-          >
-            <MaterialCommunityIcons name="shield-crown" size={18} color="#000" />
-            <Text style={styles.adminBtnTxt}>ADMIN PANEL</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* STATS */}
@@ -349,6 +340,7 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   coverImgFull: { height: "100%", width: "100%" },
   coverCamera: { position: "absolute", top: 35, left: 35, backgroundColor: THEME.surface2, padding: 8, borderRadius: 20, borderWidth: 1, borderColor: THEME.accent },
   settingsBtn: { position: "absolute", top: 35, right: 35, backgroundColor: THEME.surface2, padding: 8, borderRadius: 20 },
+  adminIconBtn: { position: "absolute", top: 35, right: 83, width: 40, height: 40, borderRadius: 20, backgroundColor: THEME.surface2, borderWidth: 1, borderColor: THEME.accent, alignItems: "center", justifyContent: "center" },
   avatarWrap: { position: "absolute", bottom: -45, width: "100%", alignItems: "center" },
   premiumAvatarBorder: { borderWidth: 5, borderColor: THEME.bg, borderRadius: 60 },
   avatar: { width: 110, height: 110, borderRadius: 55, borderWidth: 3, borderColor: THEME.surface, backgroundColor: THEME.surface },
@@ -364,9 +356,6 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   walletShortcutCopy: { flex: 1, alignItems: "flex-start" },
   walletShortcutTitle: { color: THEME.text, fontSize: 13, fontWeight: "800" },
   walletShortcutSub: { color: THEME.muted, fontSize: 10, marginTop: 3 },
-  // ✅ NEW: Admin button style
-  adminBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.accent, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 25, marginTop: 14 },
-  adminBtnTxt: { color: THEME.bg, fontWeight: "900", fontSize: 13, letterSpacing: 1 },
   stats: { flexDirection: "row", margin: 20, backgroundColor: THEME.surface, borderRadius: 20, paddingVertical: 20 },
   statBox: { flex: 1, alignItems: "center" },
   statValue: { fontWeight: "800", color: THEME.text, fontSize: 18 },
