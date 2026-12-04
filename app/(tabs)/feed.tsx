@@ -12,7 +12,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import {
   collection, query, orderBy, limit, startAfter, onSnapshot,
   getDocs, doc, updateDoc, arrayUnion, arrayRemove, getDoc,
-  deleteDoc, addDoc, serverTimestamp, where, increment,
+  deleteDoc, addDoc, serverTimestamp, where, increment, Timestamp, setDoc,
 } from "firebase/firestore";
 import CommentsModal from "@/components/CommentsModal";
 import ShareModal from "@/app/hub/ShareModal";
@@ -94,6 +94,7 @@ const FILTER_TABS = [
   { key: "research",   label: "Research"    },
   { key: "weave",      label: "Weaves"      },
   { key: "group_output", label: "Group posts" },
+  { key: "learning_event", label: "Activities" },
 ];
 
 const REACTIONS = ["❤️", "🔥", "🤯", "👏", "💡", "😂"];
@@ -108,6 +109,160 @@ const formatTime = (ts: any): string => {
   if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
   return date.toLocaleDateString("en-NG", { month: "short", day: "numeric" });
 };
+
+const formatActivityDate = (value: any) => {
+  const date = value?.toDate ? value.toDate() : new Date(value || 0);
+  return Number.isNaN(date.getTime())
+    ? "Time to be confirmed"
+    : date.toLocaleString("en-NG", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+};
+
+const ActivityFeedCard = memo(({ item, uid, userData, onOpen }: any) => {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createActivityCardStyles(THEME), [isDark]);
+  const [showComments, setShowComments] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const [interested, setInterested] = useState(false);
+  const [interestedCount, setInterestedCount] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const going = !!uid && (item.attendees || []).includes(uid);
+  const liked = !!uid && (item.likedBy || []).includes(uid);
+
+  useEffect(() => {
+    if (!uid) { setInterested(false); return; }
+    return onSnapshot(doc(db, "learningEvents", item.id, "interested", uid), (snap) => setInterested(snap.exists()));
+  }, [item.id, uid]);
+
+  useEffect(() => onSnapshot(
+    collection(db, "learningEvents", item.id, "interested"),
+    (snap) => setInterestedCount(snap.size),
+    (error) => console.error("Could not load activity interest count:", error)
+  ), [item.id]);
+
+  const toggleLike = async () => {
+    if (!uid) return;
+    const nextLiked = !liked;
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, "learningEvents", item.id), {
+        likedBy: nextLiked ? arrayUnion(uid) : arrayRemove(uid),
+        likesCount: increment(nextLiked ? 1 : -1),
+        updatedAt: serverTimestamp(),
+      });
+      if (nextLiked && item.hostId && item.hostId !== uid) {
+        await addDoc(collection(db, "users", item.hostId, "notifications"), {
+          type: "like", eventId: item.id,
+          message: `${userData?.displayName || "A reader"} liked your activity: ${item.title}`,
+          fromUserId: uid, fromUserName: userData?.displayName || "Reader",
+          fromUserPhoto: userData?.photoURL || "", read: false, createdAt: serverTimestamp(),
+        });
+      }
+    } catch (error) { console.error("Could not like activity:", error); }
+    finally { setBusy(false); }
+  };
+
+  const toggleInterested = async () => {
+    if (!uid) return;
+    setBusy(true);
+    try {
+      const ref = doc(db, "learningEvents", item.id, "interested", uid);
+      if (interested) await deleteDoc(ref);
+      else {
+        await setDoc(ref, { userId: uid, createdAt: serverTimestamp() });
+        if (item.hostId && item.hostId !== uid) {
+          await addDoc(collection(db, "users", item.hostId, "notifications"), {
+            type: "event_rsvp", eventId: item.id,
+            message: `${userData?.displayName || "A reader"} is interested in your activity: ${item.title}`,
+            fromUserId: uid, fromUserName: userData?.displayName || "Reader",
+            fromUserPhoto: userData?.photoURL || "", read: false, createdAt: serverTimestamp(),
+          });
+        }
+      }
+    } catch (error) { console.error("Could not update activity interest:", error); }
+    finally { setBusy(false); }
+  };
+
+  const toggleGoing = async () => {
+    if (!uid) return;
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, "learningEvents", item.id), {
+        attendees: going ? arrayRemove(uid) : arrayUnion(uid),
+        updatedAt: serverTimestamp(),
+      });
+      if (!going && item.hostId && item.hostId !== uid) {
+        await addDoc(collection(db, "users", item.hostId, "notifications"), {
+          type: "event_rsvp", eventId: item.id,
+          message: `${userData?.displayName || "A reader"} is going to your activity: ${item.title}`,
+          fromUserId: uid, fromUserName: userData?.displayName || "Reader",
+          fromUserPhoto: userData?.photoURL || "", read: false, createdAt: serverTimestamp(),
+        });
+      }
+    } catch (error) { console.error("Could not RSVP to activity:", error); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <View style={styles.card}>
+      <TouchableOpacity onPress={onOpen} activeOpacity={0.88}>
+        <View style={styles.topRow}>
+          <View style={styles.badge}><Ionicons name="calendar-outline" size={13} color={THEME.accent} /><Text style={styles.badgeText}>WRITHA ACTIVITY</Text></View>
+          <Text style={styles.goingCount}>{interestedCount} interested · {(item.attendees || []).length} going</Text>
+        </View>
+        <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
+        <Text style={styles.description} numberOfLines={3}>{item.description}</Text>
+        <View style={styles.meta}><Ionicons name="time-outline" size={15} color={THEME.accent} /><Text style={styles.metaText}>{formatActivityDate(item.startsAt)}</Text></View>
+        <Text style={styles.host}>Hosted by {item.hostName || "Writha reader"}{item.bookOrTopic ? ` · ${item.bookOrTopic}` : ""}</Text>
+      </TouchableOpacity>
+      <View style={styles.actions}>
+        <TouchableOpacity style={styles.action} onPress={() => void toggleLike()} disabled={busy} accessibilityLabel={liked ? "Unlike activity" : "Like activity"}>
+          <Ionicons name={liked ? "heart" : "heart-outline"} size={18} color={liked ? THEME.red : THEME.textMuted} /><Text style={styles.actionText}>{item.likesCount || 0}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.action} onPress={() => setShowComments(true)} accessibilityLabel="Comment on activity">
+          <Ionicons name="chatbubble-outline" size={17} color={THEME.textMuted} /><Text style={styles.actionText}>Comment</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.action} onPress={() => setShowShare(true)} accessibilityLabel="Share activity">
+          <Ionicons name="share-social-outline" size={17} color={THEME.accent} /><Text style={styles.actionText}>Share</Text>
+        </TouchableOpacity>
+      </View>
+      <View style={styles.rsvpRow}>
+        <TouchableOpacity style={[styles.interestButton, interested && styles.selectedButton]} onPress={() => void toggleInterested()} disabled={busy}>
+          <Text style={[styles.interestText, interested && styles.selectedText]}>{interested ? "Interested ✓" : "Interested"}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.goingButton, going && styles.selectedGoing]} onPress={() => void toggleGoing()} disabled={busy}>
+          <Text style={styles.goingText}>{going ? "Going ✓" : "I’m going"}</Text>
+        </TouchableOpacity>
+      </View>
+      <CommentsModal visible={showComments} onClose={() => setShowComments(false)} postId={item.id} uid={uid || ""} userPhoto={userData?.photoURL || ""} postAuthorId={item.hostId} collection="learningEvents" />
+      <PostShareModal visible={showShare} onClose={() => setShowShare(false)} post={{ ...item, type: "learning_event", userId: item.hostId }} />
+    </View>
+  );
+});
+
+const createActivityCardStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
+  card: { backgroundColor: THEME.ui, borderRadius: 20, borderWidth: 1, borderColor: THEME.border, padding: 16, marginBottom: 14 },
+  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  badge: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: THEME.accentDim, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 9 },
+  badgeText: { color: THEME.accent, fontSize: 9, fontWeight: "900", letterSpacing: 0.5 },
+  goingCount: { color: THEME.textMuted, fontSize: 11, fontWeight: "700" },
+  title: { color: THEME.text, fontSize: 18, fontWeight: "900", marginTop: 12 },
+  description: { color: THEME.textMuted, fontSize: 12, lineHeight: 18, marginTop: 6 },
+  meta: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 12 },
+  metaText: { color: THEME.text, fontSize: 11, fontWeight: "700" },
+  host: { color: THEME.textMuted, fontSize: 10, marginTop: 8 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 18, borderTopWidth: 1, borderTopColor: THEME.border, marginTop: 14, paddingTop: 11 },
+  action: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34 },
+  actionText: { color: THEME.textMuted, fontSize: 11, fontWeight: "700" },
+  rsvpRow: { flexDirection: "row", gap: 9, marginTop: 8 },
+  interestButton: { flex: 1, minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: THEME.border, alignItems: "center", justifyContent: "center" },
+  selectedButton: { borderColor: THEME.purple, backgroundColor: THEME.purpleDim },
+  interestText: { color: THEME.text, fontSize: 12, fontWeight: "800" },
+  selectedText: { color: THEME.purpleLight },
+  goingButton: { flex: 1, minHeight: 40, borderRadius: 12, backgroundColor: THEME.accent, alignItems: "center", justifyContent: "center" },
+  selectedGoing: { backgroundColor: THEME.green },
+  goingText: { color: "#000", fontSize: 12, fontWeight: "900" },
+});
 
 // ── STORY RING ────────────────────────────────────────────────────────────
 const StoryRing = memo(({ user, onPress }: { user: any; onPress: () => void }) => {
@@ -371,7 +526,7 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
                       disabled={!actorId}
                       onPress={() => {
                         if (!actorId) return;
-                        if (notif.type === "event_rsvp" && notif.eventId) router.push({ pathname: "/(tabs)/explore", params: { section: "activities", eventId: notif.eventId } });
+                        if (notif.eventId) router.push({ pathname: "/(tabs)/explore", params: { section: "activities", eventId: notif.eventId } });
                         else if (notif.type === "message") router.push(`/chat/${actorId}` as any);
                         else router.push({ pathname: "/profile/[id]", params: { id: actorId } });
                       }}
@@ -841,6 +996,7 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
   const uid = auth.currentUser?.uid;
 
   const [posts, setPosts] = useState<any[]>([]);
+  const [activities, setActivities] = useState<any[]>([]);
   const [userData, setUserData] = useState<any>(null);
   const [activeUsers, setActiveUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -886,6 +1042,21 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
       setActiveUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
     return () => unsub();
+  }, []);
+
+  // Upcoming learning activities are part of Pulse as well as Discover.
+  useEffect(() => {
+    const q = query(
+      collection(db, "learningEvents"),
+      where("startsAt", ">=", Timestamp.fromMillis(Date.now() - 2 * 60 * 60 * 1000)),
+      orderBy("startsAt", "asc"),
+      limit(100)
+    );
+    return onSnapshot(q, (snap) => {
+      setActivities(snap.docs
+        .map((entry) => ({ id: entry.id, ...entry.data(), type: "learning_event" }))
+        .filter((event: any) => event.status !== "cancelled"));
+    }, (error) => console.error("Could not load activities in Pulse:", error));
   }, []);
 
   // Fetch feed
@@ -1023,9 +1194,19 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
     } catch (e) { console.error(e); }
   }, [uid, userData]);
 
+  const feedItems = useMemo(() => {
+    const activityItems = activities.map((event) => ({ ...event, userId: event.hostId, createdAt: event.createdAt || event.startsAt }));
+    return [...posts, ...activityItems].sort((a, b) => {
+      if (a.type === "ad") return 1;
+      if (b.type === "ad") return -1;
+      const toMillis = (value: any) => value?.toMillis ? value.toMillis() : value?.toDate ? value.toDate().getTime() : new Date(value || 0).getTime();
+      return toMillis(b.createdAt) - toMillis(a.createdAt);
+    });
+  }, [posts, activities]);
+
   const filteredPosts = filterTab === "all"
-    ? posts
-    : posts.filter((p) =>
+    ? feedItems
+    : feedItems.filter((p) =>
         p.type === filterTab ||
         (filterTab === "book" && p.type === "book_update")
       );
@@ -1175,7 +1356,14 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
             </ScrollView>
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item }) => item.type === "learning_event" ? (
+          <ActivityFeedCard
+            item={item}
+            uid={uid}
+            userData={userData}
+            onOpen={() => router.push({ pathname: "/(tabs)/explore", params: { section: "activities", eventId: item.id } } as any)}
+          />
+        ) : (
           <PostCard
             item={item}
             uid={uid}

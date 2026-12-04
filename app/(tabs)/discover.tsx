@@ -290,6 +290,8 @@ export default function DiscoverScreen({ embedded = false }: { embedded?: boolea
         ...(linkedGroup ? { groupId: linkedGroup.id, groupName: linkedGroup.name } : {}),
         resourceUrl: resourceUrl.trim(),
         attendees: [user.uid],
+        likedBy: [],
+        likesCount: 0,
         status: "scheduled",
         visibility: "public",
         createdAt: serverTimestamp(),

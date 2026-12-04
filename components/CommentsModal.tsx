@@ -108,15 +108,20 @@ export default function CommentsModal({
           edited:    false,
         }
       );
-      await updateDoc(doc(db, collectionName, postId), {
-        commentsCount: increment(1),
-      });
+      // Learning-event comments are counted from their comments subcollection;
+      // the event document is intentionally not client-writable for counters.
+      if (collectionName !== "learningEvents") {
+        await updateDoc(doc(db, collectionName, postId), { commentsCount: increment(1) });
+      }
       if (postAuthorId && postAuthorId !== uid) {
         await addDoc(
           collection(db, "users", postAuthorId, "notifications"),
           {
             type:          "comment",
-            message:       `${user?.displayName || "Someone"} commented on your post`,
+            message:       collectionName === "learningEvents"
+              ? `${user?.displayName || "Someone"} commented on your activity`
+              : `${user?.displayName || "Someone"} commented on your post`,
+            ...(collectionName === "learningEvents" ? { eventId: postId } : {}),
             postId,
             fromUserId:    uid,
             fromUserName:  user?.displayName || "Scholar",
@@ -177,9 +182,9 @@ export default function CommentsModal({
               await deleteDoc(
                 doc(db, collectionName, postId, "comments", commentId)
               );
-              await updateDoc(doc(db, collectionName, postId), {
-                commentsCount: increment(-1),
-              });
+              if (collectionName !== "learningEvents") {
+                await updateDoc(doc(db, collectionName, postId), { commentsCount: increment(-1) });
+              }
             } catch (e) {
               console.error(e);
             }

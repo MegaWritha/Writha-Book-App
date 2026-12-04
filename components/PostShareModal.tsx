@@ -14,6 +14,7 @@ const getPostUrl = (post: any) => {
   const base = "https://writha-book-app.vercel.app";
   const type = post.type === "re-weave" ? post.sourceType : post.type;
   const id = post.type === "re-weave" ? post.originalId || post.id : post.id;
+  if (type === "learning_event") return `${base}/explore?section=activities&eventId=${encodeURIComponent(id)}`;
   if (type === "article") return `${base}/article/${id}`;
   if (type === "research") return `${base}/research/${id}`;
   if (type === "book" || type === "book_update") return `${base}/book/${post.bookId || id}`;
@@ -69,6 +70,7 @@ export default function PostShareModal({ visible, onClose, post }: Props) {
           type: "share",
           message: `${auth.currentUser?.displayName || "Someone"} shared your post`,
           postId: post?.originalId || post?.id,
+          ...(post?.type === "learning_event" ? { eventId: post.id } : {}),
           fromUserId: uid,
           fromUserName: auth.currentUser?.displayName || "Reader",
           fromUserPhoto: auth.currentUser?.photoURL || "",
