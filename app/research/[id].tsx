@@ -382,7 +382,7 @@ export default function ResearchDetailScreen() {
                   </Text>
                   <TouchableOpacity
                     style={styles.purchaseBtn}
-                    onPress={() => router.push(`/checkout/${research.id}` as any)}
+                    onPress={() => router.push({ pathname: "/checkout", params: { id: research.id, type: "research" } } as any)}
                   >
                     <Ionicons name="cart-outline" size={18} color={THEME.accentText} />
                     <Text style={styles.purchaseBtnTxt}>

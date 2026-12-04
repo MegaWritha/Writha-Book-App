@@ -1,7 +1,7 @@
 import { safeBack } from "@/lib/navigation";
 import React, { useRef, useMemo, useCallback, useState, useEffect } from "react";
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  View, Text, StyleSheet, ScrollView, type ScrollViewInstance, TouchableOpacity,
   Dimensions, StatusBar, ActivityIndicator, Animated,
   Platform, Image, Easing, FlatList, Pressable,
 } from "react-native";
@@ -28,7 +28,7 @@ export default function ReaderScreen() {
   const { id, mode }  = useLocalSearchParams();
   const router        = useRouter();
   const flatListRef   = useRef<FlatList>(null);
-  const scrollRef     = useRef<ScrollView>(null);
+  const scrollRef     = useRef<ScrollViewInstance | null>(null);
   const scrollPageOffsets = useRef<Record<number, number>>({});
   const previousReadingMode = useRef<"scroll" | "swipe">("scroll");
 
@@ -262,7 +262,6 @@ export default function ReaderScreen() {
       <StatusBar
         hidden={!showControls}
         barStyle={T.statusBar}
-        backgroundColor={T.ui}
       />
 
       {/* ── TOP BAR ── */}

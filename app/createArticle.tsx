@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
+  type TextInputInstance,
   TouchableOpacity,
   Image,
   Switch,
@@ -81,7 +82,7 @@ export default function CreateArticleScreen() {
   const styles = createStyles(THEME);
   const router       = useRouter();
   const user         = auth.currentUser;
-  const bodyInputRef = useRef<TextInput>(null);
+  const bodyInputRef = useRef<TextInputInstance | null>(null);
 
   // Content
   const [title,         setTitle]         = useState("");
@@ -883,7 +884,7 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   coverPlaceholderSub:   { color: THEME.textMuted, fontSize: 11 },
   coverPreviewWrap:      { height: 180, position: "relative" },
   coverPreview:          { width: "100%", height: "100%" },
-  coverOverlay:          { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", alignItems: "center", gap: 6 },
+  coverOverlay:          { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", alignItems: "center", gap: 6 },
   coverOverlayTxt:       { color: "#fff", fontWeight: "700", fontSize: 13 },
   titleInput:            { color: THEME.text, fontSize: 28, fontWeight: "900", lineHeight: 36, marginBottom: 4 },
   charHintRow:           { flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },

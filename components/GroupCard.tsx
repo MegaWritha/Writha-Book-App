@@ -1,15 +1,18 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet, Dimensions } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const { width } = Dimensions.get("window");
 
-const THEME = {
-  bg: "#000000", surface: "#0A0A0A", accent: "#D4AF37",
-  purple: "#8E2DE2", text: "#FFFFFF", textMuted: "#555555",
-  border: "#1A1A1A",
+const getTheme = (isDark: boolean) => isDark ? {
+  bg: "#0F071A", surface: "#1E1135", accent: "#FFD700",
+  purple: "#A78BFA", text: "#EDE8F5", textMuted: "#A99BBE", border: "#3B2560",
+} : {
+  bg: "#F8FAFC", surface: "#FFFFFF", accent: "#2563EB",
+  purple: "#4F46E5", text: "#0F172A", textMuted: "#64748B", border: "#E2E8F0",
 };
 
 const PHASE_COLORS: Record<string, string> = {
@@ -51,6 +54,9 @@ interface GroupCardProps {
 }
 
 export function GroupCard({ group }: GroupCardProps) {
+  const { isDark } = useTheme();
+  const THEME = getTheme(isDark);
+  const styles = useMemo(() => createStyles(THEME), [isDark]);
   const memberCount = group.memberCount ?? group.members?.length ?? 0;
   const isPrivate = group.isPrivate || group.visibility === "private";
   const type = group.type || group.category || "discussion";
@@ -62,8 +68,7 @@ export function GroupCard({ group }: GroupCardProps) {
 
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // Fixed route — matches your actual group screen path
-    router.push(`/groups/${group.id}` as any);
+    router.push(`/group/${group.id}` as any);
   };
 
   return (
@@ -139,7 +144,7 @@ export function GroupCard({ group }: GroupCardProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   container: {
     flexDirection: "row", alignItems: "center",
     backgroundColor: THEME.surface, borderRadius: 20,
@@ -150,7 +155,7 @@ const styles = StyleSheet.create({
   accentStrip: { width: 3, alignSelf: "stretch", borderRadius: 3, marginRight: 2 },
   avatarWrapper: {
     width: 52, height: 52, borderRadius: 16,
-    backgroundColor: "#111", borderWidth: 1,
+    backgroundColor: THEME.bg, borderWidth: 1, borderColor: THEME.border,
     justifyContent: "center", alignItems: "center",
   },
   avatarText: { fontSize: 22, fontWeight: "900" },
@@ -164,7 +169,7 @@ const styles = StyleSheet.create({
     justifyContent: "center", alignItems: "center",
   },
   description: { color: THEME.textMuted, fontSize: 12, lineHeight: 17 },
-  bookTitle: { color: "#444", fontSize: 11, fontWeight: "600" },
+  bookTitle: { color: THEME.textMuted, fontSize: 11, fontWeight: "600" },
   footer: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   typeTag: {
     paddingHorizontal: 9, paddingVertical: 3,

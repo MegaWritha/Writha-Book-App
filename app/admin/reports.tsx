@@ -36,7 +36,7 @@ const showAlert = (
 type ReportStatus = "pending" | "resolved" | "dismissed";
 type ReportType   = "all" | "book" | "comment" | "user" | "post";
 
-const STATUS_TABS: { key: ReportStatus; label: string; color: string }[] = [
+const getStatusTabs = (THEME: ReturnType<typeof getScreenTheme>): { key: ReportStatus; label: string; color: string }[] => [
   { key: "pending",   label: "Pending",   color: THEME.accent },
   { key: "resolved",  label: "Resolved",  color: THEME.green  },
   { key: "dismissed", label: "Dismissed", color: THEME.textMuted },
@@ -54,6 +54,7 @@ export default function ReportsScreen() {
   const { isDark } = useTheme();
   const THEME = getScreenTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const STATUS_TABS = useMemo(() => getStatusTabs(THEME), [isDark]);
   const router = useRouter();
 
   const [loading,      setLoading]      = useState(true);

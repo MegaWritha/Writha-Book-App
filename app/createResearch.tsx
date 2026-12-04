@@ -986,7 +986,7 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   coverEmptySub:         { color: THEME.textMuted, fontSize: 10 },
   coverPreviewWrap:      { height: 140, position: "relative" },
   coverPreview:          { width: "100%", height: "100%" },
-  coverEditOverlay:      { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", alignItems: "center", gap: 4 },
+  coverEditOverlay:      { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", alignItems: "center", gap: 4 },
   coverEditTxt:          { color: "#fff", fontWeight: "700" },
 
   // Inputs

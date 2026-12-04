@@ -698,7 +698,7 @@ export default function HomeScreen() {
             )}
 
             <View style={styles.section}>
-              <SectionHeader title="Trending Books" icon="fire" onSeeAll={() => {}} />
+              <SectionHeader title="Trending Books" icon="fire" onSeeAll={() => router.push("/(tabs)/library" as any)} />
               {books.length === 0 ? (
                 <EmptyCard emoji="📚" text="No books yet. Be the first to publish!" />
               ) : (
@@ -714,7 +714,7 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.section}>
-              <SectionHeader title="Trending Weaves" icon="feather" onSeeAll={() => {}} />
+              <SectionHeader title="Trending Weaves" icon="feather" onSeeAll={() => router.push("/(tabs)/feed" as any)} />
               {weaves.length === 0 ? (
                 <EmptyCard emoji="✍️" text="No weaves yet. Start collaborating!" />
               ) : (
@@ -733,7 +733,7 @@ export default function HomeScreen() {
               <SectionHeader
                 title="Trending"
                 icon="forum"
-                onSeeAll={() => router.push("/createDiscussion" as any)}
+                onSeeAll={() => router.push("/(tabs)/feed" as any)}
               />
               {feedItems.length === 0 ? (
                 <EmptyCard emoji="💬" text="No posts yet. Start the first discussion!" />
@@ -749,7 +749,7 @@ export default function HomeScreen() {
 
             {Object.entries(groupedBooks).map(([genre, genreBooks]) => (
               <View key={genre} style={styles.section}>
-                <SectionHeader title={genre} icon="bookshelf" onSeeAll={() => {}} />
+                <SectionHeader title={genre} icon="bookshelf" onSeeAll={() => router.push("/(tabs)/library" as any)} />
                 <FlatList
                   horizontal
                   data={genreBooks}
@@ -765,7 +765,7 @@ export default function HomeScreen() {
               <SectionHeader
                 title="Active Groups"
                 icon="account-group"
-                onSeeAll={() => router.push("/(tabs)/social" as any)}
+                onSeeAll={() => router.push("/(tabs)/friends" as any)}
               />
               {groups.length === 0 ? (
                 <EmptyCard emoji="👥" text="No groups yet. Create one!" />

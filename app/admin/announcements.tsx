@@ -34,7 +34,7 @@ const showAlert = (
   }
 };
 
-const ANNOUNCEMENT_TYPES = [
+const getAnnouncementTypes = (THEME: ReturnType<typeof getScreenTheme>) => [
   { key: "general",     label: "General",     icon: "megaphone",           color: THEME.blue   },
   { key: "maintenance", label: "Maintenance", icon: "construct",           color: THEME.orange },
   { key: "feature",     label: "New Feature", icon: "sparkles",            color: THEME.green  },
@@ -47,6 +47,7 @@ export default function AnnouncementsScreen() {
   const { isDark } = useTheme();
   const THEME = getScreenTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const ANNOUNCEMENT_TYPES = useMemo(() => getAnnouncementTypes(THEME), [isDark]);
   const router = useRouter();
   const user   = auth.currentUser;
 

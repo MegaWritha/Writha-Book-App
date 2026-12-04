@@ -100,12 +100,12 @@ export default function AdvertiseScreen() {
             </View>
 
             <Text style={styles.sectionTitle}>Campaign details</Text>
-            <Field label="Your name *" value={form.contactName} onChangeText={(v) => set("contactName", v)} placeholder="Name" styles={styles} theme={theme} />
-            <Field label="Contact email *" value={form.email} onChangeText={(v) => set("email", v)} placeholder="you@example.com" keyboardType="email-address" styles={styles} theme={theme} />
-            <Field label="Campaign headline *" value={form.headline} onChangeText={(v) => set("headline", v)} placeholder="Book, event, class, or research title" styles={styles} theme={theme} />
-            <Field label="Description" value={form.description} onChangeText={(v) => set("description", v)} placeholder="What should readers know?" multiline styles={styles} theme={theme} />
-            <Field label="Image URL (optional)" value={form.imageUrl} onChangeText={(v) => set("imageUrl", v)} placeholder="https://..." keyboardType="url" styles={styles} theme={theme} />
-            <Field label="Destination link *" value={form.destinationUrl} onChangeText={(v) => set("destinationUrl", v)} placeholder="https://..." keyboardType="url" styles={styles} theme={theme} />
+            <Field label="Your name *" value={form.contactName} onChangeText={(v: string) => set("contactName", v)} placeholder="Name" styles={styles} theme={theme} />
+            <Field label="Contact email *" value={form.email} onChangeText={(v: string) => set("email", v)} placeholder="you@example.com" keyboardType="email-address" styles={styles} theme={theme} />
+            <Field label="Campaign headline *" value={form.headline} onChangeText={(v: string) => set("headline", v)} placeholder="Book, event, class, or research title" styles={styles} theme={theme} />
+            <Field label="Description" value={form.description} onChangeText={(v: string) => set("description", v)} placeholder="What should readers know?" multiline styles={styles} theme={theme} />
+            <Field label="Image URL (optional)" value={form.imageUrl} onChangeText={(v: string) => set("imageUrl", v)} placeholder="https://..." keyboardType="url" styles={styles} theme={theme} />
+            <Field label="Destination link *" value={form.destinationUrl} onChangeText={(v: string) => set("destinationUrl", v)} placeholder="https://..." keyboardType="url" styles={styles} theme={theme} />
 
             <View style={styles.notice}>
               <Ionicons name="information-circle-outline" size={19} color={theme.accent} />

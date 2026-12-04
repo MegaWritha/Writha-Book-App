@@ -483,7 +483,7 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   // Hero
   heroWrap:               { width, height: 280, position: "relative" },
   heroCover:              { width: "100%", height: "100%" },
-  heroOverlay:            { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(15,7,26,0.4)" },
+  heroOverlay:            { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15,7,26,0.4)" },
   heroNoCover:            { width, height: 120, backgroundColor: THEME.ui },
 
   // Content

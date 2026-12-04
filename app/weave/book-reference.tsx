@@ -391,7 +391,7 @@ export default function BookReferenceScreen({ onSelect, onClose }: Props) {
                     {searchResults.filter(r => r.isOnPlatform).length} on Writha ·{" "}
                     {searchResults.filter(r => !r.isOnPlatform).length} referenced
                   </Text>
-                ) : null
+                ) : undefined
               }
               ListEmptyComponent={
                 searchQuery.length < 2 ? (
@@ -405,7 +405,7 @@ export default function BookReferenceScreen({ onSelect, onClose }: Props) {
                       Search for any book — on Writha or not
                     </Text>
                   </View>
-                ) : null
+                ) : undefined
               }
             />
           )}

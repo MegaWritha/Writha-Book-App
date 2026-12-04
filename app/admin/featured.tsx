@@ -36,7 +36,7 @@ const showAlert = (
 
 type FeaturedSlot = "hero" | "trending" | "editors_pick" | "new_arrival" | null;
 
-const FEATURED_SLOTS: { key: FeaturedSlot; label: string; icon: string; color: string; desc: string }[] = [
+const getFeaturedSlots = (THEME: ReturnType<typeof getScreenTheme>): { key: FeaturedSlot; label: string; icon: string; color: string; desc: string }[] => [
   { key: "hero",         label: "Hero Banner",    icon: "star",           color: THEME.accent,  desc: "Top of home screen" },
   { key: "trending",     label: "Trending",       icon: "trending-up",    color: THEME.red,     desc: "Trending section"   },
   { key: "editors_pick", label: "Editor's Pick",  icon: "ribbon",         color: THEME.purple,  desc: "Curated selection"  },
@@ -47,6 +47,7 @@ export default function FeaturedScreen() {
   const { isDark } = useTheme();
   const THEME = getScreenTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const FEATURED_SLOTS = useMemo(() => getFeaturedSlots(THEME), [isDark]);
   const router = useRouter();
 
   const [loading,        setLoading]        = useState(true);

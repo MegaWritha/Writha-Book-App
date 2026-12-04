@@ -500,7 +500,6 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
     } else if (item.type === "group_output" && item.groupId) {
       router.push(`/group/${item.groupId}` as any);
     } else {
-      // Default fallback
       router.push(`/post/${item.id}` as any);
     }
   };

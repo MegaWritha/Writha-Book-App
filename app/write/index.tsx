@@ -3,7 +3,7 @@ import { getScreenTheme } from "@/constants/colors";
 import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity,
+  View, Text, StyleSheet, TextInput, type ScrollViewInstance, TouchableOpacity,
   ScrollView, Switch, KeyboardAvoidingView, Platform,
   ActivityIndicator, StatusBar, Image, Alert,
 } from "react-native";
@@ -293,7 +293,7 @@ export default function WriteStudio() {
               const local = JSON.parse(cached);
               if (local.book) {
                 hydrateBook(local.book);
-                draftIdRef.current = bookId;
+                draftIdRef.current = bookId ?? null;
                 setSyncFailed(true);
                 setLocalSavedAt(new Date(local.savedAt));
                 recovered = true;
@@ -792,13 +792,13 @@ export default function WriteStudio() {
     ScrollViewRef.current?.scrollTo({ y: 0, animated: true });
   };
 
-  const ScrollViewRef = useRef<ScrollView>(null);
+  const ScrollViewRef = useRef<ScrollViewInstance | null>(null);
 
   // LOADING SCREEN
   if (!draftLoaded) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: T.bg }]}>
-        <StatusBar barStyle={T.statusBar} backgroundColor={T.bg} />
+        <StatusBar barStyle={T.statusBar} />
         <ActivityIndicator size="large" color={T.accent} />
         <Text style={[styles.loadingText, { color: T.textMuted }]}>
           Loading your writing studio...
@@ -812,7 +812,7 @@ export default function WriteStudio() {
       style={[styles.container, { backgroundColor: T.bg }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <StatusBar barStyle={T.statusBar} backgroundColor={T.bg} />
+      <StatusBar barStyle={T.statusBar} />
 
       {/* HEADER */}
       <View

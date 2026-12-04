@@ -89,7 +89,7 @@ export default function BookIndex() {
   };
 
   const handleDownload = async () => {
-    if (!book) return;
+    if (!book || !bookId) return;
     setDownloading(true);
     try {
       const serialized = JSON.stringify(book);

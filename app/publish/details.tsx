@@ -660,7 +660,7 @@ const makeStyles = (T: typeof DARK_THEME | typeof LIGHT_THEME) => StyleSheet.cre
   coverPickerBtn:       { borderRadius: 16, overflow: "hidden", borderWidth: 1.5, borderColor: T.ui2, borderStyle: "dashed", marginBottom: 4 },
   coverPreviewWrap:     { width: "100%", height: 200, position: "relative" },
   coverPreviewImg:      { width: "100%", height: "100%" },
-  coverPreviewOverlay:  { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", alignItems: "center", gap: 6 },
+  coverPreviewOverlay:  { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", alignItems: "center", gap: 6 },
   coverPreviewOverlayTxt: { color: "#fff", fontWeight: "700", fontSize: 13 },
   coverEmpty:           { height: 130, justifyContent: "center", alignItems: "center", gap: 8 },
   coverEmptyTxt:        { color: T.textMuted, fontWeight: "800", fontSize: 13 },

@@ -2,7 +2,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect, useRef } from "react";
 import {
-  View, Text, StyleSheet, ScrollView, TextInput,
+  View, Text, StyleSheet, ScrollView, TextInput, type ScrollViewInstance, type TextInputInstance,
   TouchableOpacity, StatusBar, ActivityIndicator,
   Platform, Alert, Dimensions, Image, KeyboardAvoidingView,
 } from "react-native";
@@ -125,8 +125,8 @@ export default function WeaveDetail() {
   const [likeCount,      setLikeCount]      = useState(0);
   const [showFullContent, setShowFullContent] = useState(false);
 
-  const scrollRef     = useRef<ScrollView>(null);
-  const commentInputRef = useRef<TextInput>(null);
+  const scrollRef     = useRef<ScrollViewInstance | null>(null);
+  const commentInputRef = useRef<TextInputInstance | null>(null);
 
   // ── LOAD WEAVE ───────────────────────────────────────────────────
   useEffect(() => {

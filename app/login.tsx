@@ -364,7 +364,7 @@ export default function LoginScreen() {
 
 const createStyles = (THEME: ReturnType<typeof getScreenTheme>, isDark: boolean) => StyleSheet.create({
   container: { flex: 1 },
-  overlay:   { ...StyleSheet.absoluteFillObject, backgroundColor: isDark ? "rgba(10,5,20,0.88)" : "rgba(17,9,26,0.28)" },
+  overlay:   { ...StyleSheet.absoluteFill, backgroundColor: isDark ? "rgba(10,5,20,0.88)" : "rgba(17,9,26,0.28)" },
 
   scrollContent: {
     flexGrow: 1, justifyContent: "center",
@@ -450,7 +450,7 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>, isDark: boolean)
   bioText:    { color: "rgba(79,70,229,0.60)", fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
 
   // Success
-  successOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center" },
+  successOverlay: { ...StyleSheet.absoluteFill, backgroundColor: THEME.bg, justifyContent: "center", alignItems: "center" },
   successTitle:   { color: THEME.textMuted, fontSize: 16, fontWeight: "300", letterSpacing: 4 },
   successSub:     { color: THEME.accent, fontSize: 42, fontWeight: "900", letterSpacing: 6, marginTop: 4 },
 });

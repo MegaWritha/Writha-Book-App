@@ -23,7 +23,8 @@ export default function ShareModal({ visible, onClose, postData }: any) {
         authorPhoto: auth.currentUser.photoURL || null,
         sharedAt: serverTimestamp(),
         type: "re-weave",
-        originalId: postData.id // Keeps a reference to the source
+        originalId: postData.id, // Keeps a reference to the source
+        sourceType: postData.type,
       });
       onClose();
     } catch (error) {
