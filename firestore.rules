@@ -122,7 +122,7 @@ service cloud.firestore {
       function hasOnlyPublicProfileFields() {
         return request.resource.data.keys().hasOnly([
           'uid', 'username', 'usernameLower', 'handle', 'displayName',
-          'displayNameLower', 'bio', 'website', 'profilePic', 'photoURL',
+          'displayNameLower', 'searchKeywords', 'bio', 'website', 'profilePic', 'photoURL',
           'photo', 'coverPic', 'privateAccount', 'showActivity', 'isOnline',
           'isAuthor', 'isVerified', 'weaveCount', 'booksPublished', 'articlesPublished',
           'researchPublished', 'publishedWorksCount', 'authorTier', 'authorBadgeLabel',
@@ -150,7 +150,7 @@ service cloud.firestore {
           && request.resource.data.uid == userId
           && hasOnlyPublicProfileFields()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'username', 'usernameLower', 'handle', 'displayName', 'displayNameLower',
+            'username', 'usernameLower', 'handle', 'displayName', 'displayNameLower', 'searchKeywords',
             'bio', 'website', 'profilePic', 'photoURL', 'photo', 'coverPic',
             'privateAccount', 'showActivity', 'isOnline', 'weaveCount', 'updatedAt'
           ]));

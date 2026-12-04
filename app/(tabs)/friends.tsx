@@ -877,12 +877,32 @@ export default function SocialScreen() {
                 </TouchableOpacity>
               </View>
 
+              {chatFolder === "inbox" && chatRequests.length > 0 && (
+                <TouchableOpacity
+                  style={s.incomingRequestsHint}
+                  onPress={() => setChatFolder("requests")}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${chatRequests.length} message requests`}
+                >
+                  <View style={s.incomingRequestsIcon}>
+                    <Ionicons name="mail-unread-outline" size={20} color={THEME.accent} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.incomingRequestsTitle}>
+                      {chatRequests.length} new message {chatRequests.length === 1 ? "request" : "requests"}
+                    </Text>
+                    <Text style={s.incomingRequestsSubtitle}>Review messages from people you don’t follow.</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
+                </TouchableOpacity>
+              )}
+
               {activeChats.length === 0 && searchQuery.length === 0 && chatFolder === "inbox" ? (
                 <View style={s.emptyState}>
                   <Text style={{ fontSize: 48 }}>💬</Text>
                   <Text style={s.emptyTitle}>No Chats Yet</Text>
                   <Text style={s.emptySubtitle}>
-                    Go to a friend's profile and tap Message to start a conversation
+                    Message requests from new people will appear in Requests. You can also visit a profile and tap Message.
                   </Text>
                 </View>
               ) : activeChats.length === 0 && chatFolder === "requests" ? (
@@ -1516,6 +1536,10 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   chatFolderTxtActive: { color: "#000", fontWeight: "900" },
   requestCountBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: THEME.red, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   requestCountTxt: { color: "#fff", fontSize: 10, fontWeight: "900" },
+  incomingRequestsHint: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 14, borderRadius: 16, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.border },
+  incomingRequestsIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: THEME.ui2, alignItems: "center", justifyContent: "center" },
+  incomingRequestsTitle: { color: THEME.text, fontSize: 13, fontWeight: "900" },
+  incomingRequestsSubtitle: { color: THEME.textMuted, fontSize: 11, lineHeight: 16, marginTop: 3 },
   tabsContainer: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   tabs: {
     flexDirection: "row",

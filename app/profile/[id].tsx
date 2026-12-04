@@ -2,7 +2,7 @@ import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, Image, TouchableOpacity,
-  Dimensions, StatusBar, ActivityIndicator, Alert, Share, Platform
+  Dimensions, StatusBar, ActivityIndicator, Alert, Share, Platform, Modal
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -106,6 +106,7 @@ export default function ScholarProfileScreen() {
   const [profileError, setProfileError] = useState(false);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
   const [profileAccess, setProfileAccess] = useState<"loading" | "allowed" | "restricted">("loading");
+  const [selectedActionPost, setSelectedActionPost] = useState<any>(null);
 
   useEffect(() => {
     if (!profile || !authReady) return;
@@ -317,39 +318,42 @@ export default function ScholarProfileScreen() {
     }
   };
 
-  const handleMoreOptions = (item: any) => {
-    const options = ["Edit", "Delete", "Share"];
-    const edit = () => router.push(item.type === "discussion"
+  const handleMoreOptions = (item: any) => setSelectedActionPost(item);
+
+  const handleEditSelectedPost = () => {
+    const item = selectedActionPost;
+    if (!item) return;
+    setSelectedActionPost(null);
+    router.push(item.type === "discussion"
       ? { pathname: "/edit-content/[id]", params: { id: item.id, type: "discussion" } } as any
       : `/weave/edit?id=${item.id}` as any);
+  };
+
+  const handleDeleteSelectedPost = async () => {
+    const item = selectedActionPost;
+    if (!item) return;
     const remove = async () => {
-      const confirm = Platform.OS === "web"
-        ? window.confirm("Delete this post? This cannot be undone.")
-        : await new Promise<boolean>((resolve) => Alert.alert("Delete post?", "This cannot be undone.", [
-            { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
-            { text: "Delete", style: "destructive", onPress: () => resolve(true) },
-          ]));
-      if (!confirm) return;
-      try { await deleteDoc(doc(db, item.type === "discussion" ? "discussions" : "weaves", item.id)); }
-      catch (error: any) {
+      setSelectedActionPost(null);
+      try {
+        await deleteDoc(doc(db, item.type === "discussion" ? "discussions" : "weaves", item.id));
+      } catch (error: any) {
         if (Platform.OS === "web") window.alert(error?.message || "Could not delete this post.");
         else Alert.alert("Could not delete", error?.message || "Please try again.");
       }
     };
     if (Platform.OS === "web") {
-      const choice = window.prompt("Post options: type 1 to edit, 2 to delete, or 3 to share.");
-      if (choice === "1") edit();
-      else if (choice === "2") void remove();
-      else if (choice === "3") handleSharePost(item);
+      if (window.confirm("Delete this post? This cannot be undone.")) await remove();
       return;
     }
-    Alert.alert("Post options", "Choose an action", [
-      { text: options[0], onPress: edit },
-      { text: options[1], style: "destructive", onPress: () => void remove() },
-      { text: options[2], onPress: () => handleSharePost(item) },
+    Alert.alert("Delete post?", "This cannot be undone.", [
       { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => void remove() },
     ]);
   };
+
+  const canManageSelectedPost = !!selectedActionPost && (
+    selectedActionPost.userId === currentUser?.uid || selectedActionPost.authorId === currentUser?.uid
+  );
 
   const getDisplayName = () => {
     if (!profile) return "Scholar";
@@ -605,6 +609,48 @@ export default function ScholarProfileScreen() {
       </View>
       </>}
 
+      <Modal
+        visible={!!selectedActionPost}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedActionPost(null)}
+      >
+        <View style={styles.postActionOverlay}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setSelectedActionPost(null)}
+            accessibilityLabel="Close post options"
+          />
+          <View style={[styles.postActionSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.postActionHeading, { color: colors.text }]}>Post options</Text>
+            {canManageSelectedPost && (
+              <TouchableOpacity style={styles.postActionButton} onPress={handleEditSelectedPost} accessibilityRole="button">
+                <Ionicons name="create-outline" size={20} color={colors.text} />
+                <Text style={[styles.postActionLabel, { color: colors.text }]}>Edit</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={styles.postActionButton} onPress={() => {
+              const item = selectedActionPost;
+              setSelectedActionPost(null);
+              if (item) void handleSharePost(item);
+            }} accessibilityRole="button">
+              <Ionicons name="share-outline" size={20} color={colors.text} />
+              <Text style={[styles.postActionLabel, { color: colors.text }]}>Share</Text>
+            </TouchableOpacity>
+            {canManageSelectedPost && (
+              <TouchableOpacity style={styles.postActionButton} onPress={() => void handleDeleteSelectedPost()} accessibilityRole="button">
+                <Ionicons name="trash-outline" size={20} color="#EF4444" />
+                <Text style={[styles.postActionLabel, { color: "#EF4444" }]}>Delete</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={[styles.postActionButton, styles.postActionCancel]} onPress={() => setSelectedActionPost(null)} accessibilityRole="button">
+              <Text style={[styles.postActionLabel, { color: colors.textMuted }]}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       <View style={{ height: 100 }} />
     </ScrollView>
   );
@@ -672,6 +718,12 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   activityProfileFooter: { flexDirection: "row", justifyContent: "space-between", marginTop: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: THEME.border },
   activityProfileCount: { fontSize: 11, fontWeight: "700" },
   activityProfileManage: { fontSize: 11, fontWeight: "900" },
+  postActionOverlay: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,0.55)", padding: 20 },
+  postActionSheet: { width: "100%", maxWidth: 420, borderRadius: 20, borderWidth: 1, padding: 16 },
+  postActionHeading: { fontSize: 17, fontWeight: "900", marginBottom: 8, paddingHorizontal: 8 },
+  postActionButton: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 10, borderRadius: 12 },
+  postActionLabel: { fontSize: 15, fontWeight: "700" },
+  postActionCancel: { justifyContent: "center", marginTop: 5, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: THEME.border },
   bookCoverFrame: { width: 140, height: 200, borderRadius: 14, borderWidth: 2, borderColor: THEME.accent, overflow: "hidden" },
   bookCover: { width: "100%", height: "100%" },
   bookTitle: { color: THEME.text, fontWeight: "700", marginTop: 8, fontSize: 11, lineHeight: 16 },

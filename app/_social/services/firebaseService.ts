@@ -220,13 +220,21 @@ export const friendsService = {
     } catch (error) {
       console.warn("Exact username lookup failed:", error);
     }
+    const terms = q.split(/[^a-z0-9_]+/).filter(Boolean);
     const addMatches = (docs: any[]) => {
       for (const userDoc of docs) {
         if (userDoc.id === userId) continue;
         const data = userDoc.data();
         const username = String(data.username || data.handle || "").replace(/^@/, "").toLowerCase();
         const displayName = String(data.displayName || [data.firstName, data.lastName].filter(Boolean).join(" ") || "").toLowerCase();
-        if (username.startsWith(q) || displayName.startsWith(q)) {
+        const searchKeywords = Array.isArray(data.searchKeywords)
+          ? data.searchKeywords.map((keyword: unknown) => String(keyword).toLowerCase())
+          : [];
+        const words = `${username} ${displayName}`.split(/[^a-z0-9_]+/).filter(Boolean);
+        const matchesEveryTerm = terms.every((term) =>
+          words.some((word) => word.startsWith(term)) || searchKeywords.includes(term)
+        );
+        if (matchesEveryTerm) {
           results.set(userDoc.id, { id: userDoc.id, ...data } as UserProfile);
         }
       }
@@ -237,6 +245,9 @@ export const friendsService = {
       getDocs(firestoreQuery(collection(db, "publicProfiles"), where("usernameLower", ">=", q), where("usernameLower", "<", q + "\uf8ff"), limit(limit_))),
       getDocs(firestoreQuery(collection(db, "publicProfiles"), where("username", ">=", q), where("username", "<", q + "\uf8ff"), limit(limit_))),
       getDocs(firestoreQuery(collection(db, "publicProfiles"), where("displayNameLower", ">=", q), where("displayNameLower", "<", q + "\uf8ff"), limit(limit_))),
+      ...terms.map((term) => getDocs(firestoreQuery(
+        collection(db, "publicProfiles"), where("searchKeywords", "array-contains", term), limit(limit_)
+      ))),
     ]);
     for (const search of searches) {
       if (search.status === "fulfilled") addMatches(search.value.docs);

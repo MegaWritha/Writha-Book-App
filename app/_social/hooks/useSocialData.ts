@@ -28,6 +28,7 @@ export const useSocialData = (userId: string | undefined) => {
   const [friends, setFriends] = useState<UserProfile[]>([]);
   const [suggestions, setSuggestions] = useState<UserProfile[]>([]);
   const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
+  const searchRequestRef = useRef(0);
   const userDataCacheRef = useRef(new Map<string, UserProfile>());
 
   // ==================== GROUPS ====================
@@ -260,6 +261,7 @@ export const useSocialData = (userId: string | undefined) => {
   // ==================== SEARCH ====================
   const searchUsers = useCallback(
     async (query: string) => {
+      const requestId = ++searchRequestRef.current;
       if (!userId) return;
 
       if (query.trim().length < 2) {
@@ -269,12 +271,12 @@ export const useSocialData = (userId: string | undefined) => {
 
       try {
         const results = await friendsService.searchUsers(query, userId);
-        if (isMountedRef.current) {
+        if (isMountedRef.current && requestId === searchRequestRef.current) {
           setSearchResults(results);
         }
       } catch (error) {
         console.error("Search error:", error);
-        if (isMountedRef.current) {
+        if (isMountedRef.current && requestId === searchRequestRef.current) {
           setSearchResults([]);
         }
       }

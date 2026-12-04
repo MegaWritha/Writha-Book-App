@@ -8,6 +8,7 @@ const PUBLIC_PROFILE_FIELDS = [
   "handle",
   "displayName",
   "displayNameLower",
+  "searchKeywords",
   "bio",
   "website",
   "profilePic",
@@ -37,13 +38,38 @@ export function buildPublicProfile(uid: string, source: Record<string, any>) {
   if (!profile.displayName && source.username !== undefined) {
     profile.displayName = profile.username || "Writha reader";
   }
+  if (hasPublicSearchIdentity(source)) {
+    profile.searchKeywords = buildSearchKeywords({ ...source, ...profile });
+  }
   return profile;
+}
+
+function hasPublicSearchIdentity(source: Record<string, any>) {
+  return ["username", "usernameLower", "handle", "displayName", "displayNameLower", "firstName", "lastName", "fullName"]
+    .some((field) => source[field] !== undefined);
+}
+
+function buildSearchKeywords(source: Record<string, any>): string[] {
+  const identity = [
+    source.usernameLower, source.username, source.handle,
+    source.displayNameLower, source.displayName, source.fullName,
+    source.firstName, source.lastName,
+  ].filter((value) => typeof value === "string").join(" ");
+  const words = identity.toLowerCase().replace(/^@/gm, "").split(/[^a-z0-9_]+/).filter(Boolean);
+  const prefixes = new Set<string>();
+  for (const word of words) {
+    for (let length = 2; length <= Math.min(word.length, 32); length++) {
+      prefixes.add(word.slice(0, length));
+    }
+  }
+  return [...prefixes];
 }
 
 function buildEditablePublicProfile(uid: string, source: Record<string, any>) {
   const profile: Record<string, any> = { uid };
   const editableFields = [
     "username", "usernameLower", "handle", "displayName", "displayNameLower",
+    "searchKeywords",
     "bio", "website", "profilePic", "photoURL", "photo", "coverPic",
     "privateAccount", "showActivity", "isOnline", "createdAt",
   ] as const;
@@ -52,6 +78,9 @@ function buildEditablePublicProfile(uid: string, source: Record<string, any>) {
   }
   if (!profile.displayName && source.username !== undefined) {
     profile.displayName = profile.username || "Writha reader";
+  }
+  if (hasPublicSearchIdentity(source)) {
+    profile.searchKeywords = buildSearchKeywords({ ...source, ...profile });
   }
   return profile;
 }

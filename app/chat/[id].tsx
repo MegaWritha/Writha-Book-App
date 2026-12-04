@@ -150,13 +150,14 @@ export default function ChatScreen() {
     const notificationRef = doc(collection(db, "users", otherId, "notifications"));
     const senderName = auth.currentUser?.displayName || "A Writha reader";
     const sentAt = serverTimestamp();
+    let shouldNotifyReceiver = false;
 
     await runTransaction(db, async (transaction) => {
       const chatSnapshot = await transaction.get(chatRef);
       const chat = chatSnapshot.data() || {};
       const receiverFollowing = await transaction.get(doc(db, "users", otherId, "following", currentUser));
       const unreadCount = Number(chat.unreadCount?.[otherId] || 0);
-      const shouldNotify = unreadCount === 0;
+      shouldNotifyReceiver = unreadCount === 0;
       const requestStatuses = chat.messageRequestStatusByUser || {};
       const requestStatusUpdates: Record<string, string> = {};
       if (!receiverFollowing.exists() && requestStatuses[otherId] !== "accepted") {
@@ -179,12 +180,14 @@ export default function ChatScreen() {
         lastMessageSenderId: currentUser,
         [`unreadCount.${otherId}`]: increment(1),
         [`typingStatus.${currentUser}`]: false,
-        ...(shouldNotify ? { [`notificationIdsByUser.${otherId}`]: notificationRef.id } : {}),
         ...requestStatusUpdates,
       });
+    });
 
-      if (shouldNotify) {
-        transaction.set(notificationRef, {
+    // Notification preferences must never block delivery of the actual message.
+    if (shouldNotifyReceiver) {
+      try {
+        await setDoc(notificationRef, {
           type: "message",
           fromId: currentUser,
           fromUserId: currentUser,
@@ -195,8 +198,11 @@ export default function ChatScreen() {
           read: false,
           createdAt: sentAt,
         });
+        await updateDoc(chatRef, { [`notificationIdsByUser.${otherId}`]: notificationRef.id });
+      } catch (notificationError) {
+        console.warn("Message saved, but its notification could not be delivered:", notificationError);
       }
-    });
+    }
   };
 
   useEffect(() => {
