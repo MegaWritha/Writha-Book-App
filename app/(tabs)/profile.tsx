@@ -12,9 +12,11 @@ import { auth, db } from "@/lib/firebase";
 import {
   collection, query, onSnapshot, doc,
   deleteDoc, where, updateDoc, getDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { WeaveCard } from "@/components/WeaveCard";
 import { useTheme } from "@/contexts/ThemeContext";
+import { buildPublicProfile } from "@/lib/publicProfiles";
 
 const { width } = Dimensions.get("window");
 const TABS = ["Posts", "Discussions", "Books Read", "Comments"];
@@ -152,7 +154,13 @@ export default function ProfileScreen() {
       aspect: field === "coverPic" ? [3, 1] : [1, 1],
       quality: 0.7,
     });
-    if (!result.canceled) await updateDoc(doc(db, "users", user!.uid), { [field]: result.assets[0].uri });
+    if (!result.canceled) {
+      const changes = { [field]: result.assets[0].uri };
+      const batch = writeBatch(db);
+      batch.update(doc(db, "users", user!.uid), changes);
+      batch.set(doc(db, "publicProfiles", user!.uid), buildPublicProfile(user!.uid, changes), { merge: true });
+      await batch.commit();
+    }
   };
 
   if (loading) return (

@@ -7,10 +7,11 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { auth, db } from "@/lib/firebase";
-import { doc, onSnapshot, updateDoc, deleteDoc } from "firebase/firestore";
+import { doc, onSnapshot, updateDoc, deleteDoc, writeBatch } from "firebase/firestore";
 import { signOut, deleteUser } from "firebase/auth";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useTheme } from "@/contexts/ThemeContext";
+import { buildPublicProfile } from "@/lib/publicProfiles";
 
 type SectionItem = {
   icon: string;
@@ -57,7 +58,12 @@ export default function SettingsScreen() {
 
   const updateSetting = async (field: string, value: boolean) => {
     if (!user) return;
-    await updateDoc(doc(db, "users", user.uid), { [field]: value });
+    const batch = writeBatch(db);
+    batch.update(doc(db, "users", user.uid), { [field]: value });
+    if (field === "privateAccount" || field === "showActivity") {
+      batch.set(doc(db, "publicProfiles", user.uid), buildPublicProfile(user.uid, { [field]: value }), { merge: true });
+    }
+    await batch.commit();
   };
 
   const handleLogout = async () => {

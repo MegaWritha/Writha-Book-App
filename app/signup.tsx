@@ -11,6 +11,7 @@ import * as Haptics from "expo-haptics";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { doc, getDoc, writeBatch, serverTimestamp } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
+import { buildPublicProfile } from "@/lib/publicProfiles";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 import {
@@ -228,6 +229,7 @@ export default function SignupScreen() {
 
       const batch       = writeBatch(db);
       const userRef     = doc(db, "users",     uid);
+      const publicProfileRef = doc(db, "publicProfiles", uid);
       const usernameRef = doc(db, "usernames", cleanUsername);
 
       batch.set(userRef, {
@@ -273,6 +275,26 @@ export default function SignupScreen() {
         createdAt:             serverTimestamp(),
         updatedAt:             serverTimestamp(),
       });
+
+      batch.set(publicProfileRef, buildPublicProfile(uid, {
+        username: cleanUsername,
+        usernameLower: cleanUsername,
+        displayName: `${form.firstName.trim()} ${form.lastName.trim()}`,
+        displayNameLower: `${form.firstName.trim()} ${form.lastName.trim()}`.toLowerCase(),
+        profilePic: "",
+        photoURL: "",
+        coverPic: "",
+        bio: "",
+        privateAccount: false,
+        showActivity: true,
+        isOnline: false,
+        isAuthor: false,
+        isVerified: false,
+        booksPublished: 0,
+        researchPublished: 0,
+        weaveCount: 0,
+        createdAt: serverTimestamp(),
+      }));
 
       batch.set(usernameRef, { uid, createdAt: serverTimestamp() });
       await batch.commit();

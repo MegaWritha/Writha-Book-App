@@ -25,7 +25,7 @@ export async function getGroups() {
 // This handles the Wallet/Profile data
 export async function getUserData(userId: string) {
   try {
-    const q = query(collection(db, "users"), where("uid", "==", userId));
+    const q = query(collection(db, "publicProfiles"), where("uid", "==", userId));
     const querySnapshot = await getDocs(q);
     return querySnapshot.docs[0]?.data() || { balance: 0, bio: "" };
   } catch (error) {

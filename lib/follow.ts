@@ -21,7 +21,7 @@ export async function setFollowStatus(
   const followerRef = doc(db, "users", targetUserId, "followers", currentUserId);
   const notificationRef = doc(collection(db, "users", targetUserId, "notifications"));
   const profileRef = doc(db, "users", currentUserId);
-  const targetProfileRef = doc(db, "users", targetUserId);
+  const targetProfileRef = doc(db, "publicProfiles", targetUserId);
   const requestRef = doc(db, "users", targetUserId, "followRequests", currentUserId);
 
   await runTransaction(db, async (transaction) => {

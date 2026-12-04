@@ -64,7 +64,7 @@ export const chatService = {
     }
 
     try {
-      const snap = await getDoc(doc(db, "users", userId));
+      const snap = await getDoc(doc(db, "publicProfiles", userId));
       if (snap.exists()) {
         const data = snap.data() as UserProfile;
         cache.set(userId, data);
@@ -94,7 +94,7 @@ export const chatService = {
     const result: Record<string, UserProfile> = {};
 
     try {
-      const promises = toFetch.map((id) => getDoc(doc(db, "users", id)));
+      const promises = toFetch.map((id) => getDoc(doc(db, "publicProfiles", id)));
       const snaps = await Promise.all(promises);
 
       snaps.forEach((snap, idx) => {
@@ -179,7 +179,7 @@ export const friendsService = {
     if (toFetch.length > 0) {
       try {
         const snaps = await Promise.all(
-          toFetch.map((id) => getDoc(doc(db, "users", id)))
+          toFetch.map((id) => getDoc(doc(db, "publicProfiles", id)))
         );
         snaps.forEach((snap, idx) => {
           if (snap.exists()) {
@@ -214,7 +214,7 @@ export const friendsService = {
       const usernameIndex = await getDoc(doc(db, "usernames", q));
       const indexedUserId = usernameIndex.exists() ? usernameIndex.data().uid : undefined;
       if (indexedUserId && indexedUserId !== userId) {
-        const userDoc = await getDoc(doc(db, "users", indexedUserId));
+        const userDoc = await getDoc(doc(db, "publicProfiles", indexedUserId));
         if (userDoc.exists()) results.set(userDoc.id, { id: userDoc.id, ...userDoc.data() } as UserProfile);
       }
     } catch (error) {
@@ -234,9 +234,9 @@ export const friendsService = {
 
     // Try both current normalized fields and the legacy username field independently.
     const searches = await Promise.allSettled([
-      getDocs(firestoreQuery(collection(db, "users"), where("usernameLower", ">=", q), where("usernameLower", "<", q + "\uf8ff"), limit(limit_))),
-      getDocs(firestoreQuery(collection(db, "users"), where("username", ">=", q), where("username", "<", q + "\uf8ff"), limit(limit_))),
-      getDocs(firestoreQuery(collection(db, "users"), where("displayNameLower", ">=", q), where("displayNameLower", "<", q + "\uf8ff"), limit(limit_))),
+      getDocs(firestoreQuery(collection(db, "publicProfiles"), where("usernameLower", ">=", q), where("usernameLower", "<", q + "\uf8ff"), limit(limit_))),
+      getDocs(firestoreQuery(collection(db, "publicProfiles"), where("username", ">=", q), where("username", "<", q + "\uf8ff"), limit(limit_))),
+      getDocs(firestoreQuery(collection(db, "publicProfiles"), where("displayNameLower", ">=", q), where("displayNameLower", "<", q + "\uf8ff"), limit(limit_))),
     ]);
     for (const search of searches) {
       if (search.status === "fulfilled") addMatches(search.value.docs);
@@ -246,7 +246,7 @@ export const friendsService = {
     // Some existing accounts lack normalized fields. Search a bounded set locally as a fallback.
     if (results.size < limit_) {
       try {
-        const legacy = await getDocs(firestoreQuery(collection(db, "users"), limit(500)));
+        const legacy = await getDocs(firestoreQuery(collection(db, "publicProfiles"), limit(500)));
         addMatches(legacy.docs);
       } catch (error) {
         console.error("Legacy user search failed:", error);
@@ -260,7 +260,7 @@ export const friendsService = {
     limit_: number = 30
   ): Promise<UserProfile[]> {
     try {
-      const q = firestoreQuery(collection(db, "users"), limit(limit_));
+      const q = firestoreQuery(collection(db, "publicProfiles"), limit(limit_));
       const snap = await getDocs(q);
       return snap.docs
         .map((d) => ({ id: d.id, ...d.data() } as UserProfile))

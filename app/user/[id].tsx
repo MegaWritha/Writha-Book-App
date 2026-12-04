@@ -77,7 +77,7 @@ export default function UserList() {
       const usernameIndex = await getDoc(doc(db, "usernames", normalized));
       const indexedUserId = usernameIndex.exists() ? usernameIndex.data().uid : undefined;
       if (indexedUserId && indexedUserId !== currentUserId) {
-        const exactUser = await getDoc(doc(db, "users", indexedUserId));
+        const exactUser = await getDoc(doc(db, "publicProfiles", indexedUserId));
         if (exactUser.exists()) matches.set(exactUser.id, { id: exactUser.id, ...exactUser.data() });
       }
       const addMatches = (docs: any[]) => {
@@ -91,16 +91,16 @@ export default function UserList() {
         });
       };
       const indexedSearches = await Promise.allSettled([
-        getDocs(query(collection(db, "users"), where("usernameLower", ">=", normalized), where("usernameLower", "<", normalized + "\uf8ff"), limit(20))),
-        getDocs(query(collection(db, "users"), where("username", ">=", normalized), where("username", "<", normalized + "\uf8ff"), limit(20))),
-        getDocs(query(collection(db, "users"), where("displayNameLower", ">=", normalized), where("displayNameLower", "<", normalized + "\uf8ff"), limit(20))),
+        getDocs(query(collection(db, "publicProfiles"), where("usernameLower", ">=", normalized), where("usernameLower", "<", normalized + "\uf8ff"), limit(20))),
+        getDocs(query(collection(db, "publicProfiles"), where("username", ">=", normalized), where("username", "<", normalized + "\uf8ff"), limit(20))),
+        getDocs(query(collection(db, "publicProfiles"), where("displayNameLower", ">=", normalized), where("displayNameLower", "<", normalized + "\uf8ff"), limit(20))),
       ]);
       indexedSearches.forEach((result) => {
         if (result.status === "fulfilled") addMatches(result.value.docs);
         else console.warn("Username search query failed:", result.reason);
       });
       if (matches.size < 20) {
-        const legacy = await getDocs(query(collection(db, "users"), limit(500)));
+        const legacy = await getDocs(query(collection(db, "publicProfiles"), limit(500)));
         addMatches(legacy.docs);
       }
       setResults([...matches.values()].slice(0, 20));

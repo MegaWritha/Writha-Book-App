@@ -1,0 +1,77 @@
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
+
+/** Fields approved for profile discovery and public profile cards. */
+const PUBLIC_PROFILE_FIELDS = [
+  "username",
+  "usernameLower",
+  "handle",
+  "displayName",
+  "displayNameLower",
+  "bio",
+  "website",
+  "profilePic",
+  "photoURL",
+  "photo",
+  "coverPic",
+  "privateAccount",
+  "showActivity",
+  "isOnline",
+  "isAuthor",
+  "isVerified",
+  "weaveCount",
+  "booksPublished",
+  "researchPublished",
+  "createdAt",
+] as const;
+
+export function buildPublicProfile(uid: string, source: Record<string, any>) {
+  const profile: Record<string, any> = { uid };
+  for (const field of PUBLIC_PROFILE_FIELDS) {
+    if (source[field] !== undefined) profile[field] = source[field];
+  }
+  if (!profile.displayName && source.username !== undefined) {
+    profile.displayName = profile.username || "Writha reader";
+  }
+  return profile;
+}
+
+function buildEditablePublicProfile(uid: string, source: Record<string, any>) {
+  const profile: Record<string, any> = { uid };
+  const editableFields = [
+    "username", "usernameLower", "handle", "displayName", "displayNameLower",
+    "bio", "website", "profilePic", "photoURL", "photo", "coverPic",
+    "privateAccount", "showActivity", "isOnline", "createdAt",
+  ] as const;
+  for (const field of editableFields) {
+    if (source[field] !== undefined) profile[field] = source[field];
+  }
+  if (!profile.displayName && source.username !== undefined) {
+    profile.displayName = profile.username || "Writha reader";
+  }
+  return profile;
+}
+
+/** Backfill a signed-in user's safe profile projection without exposing private fields. */
+export async function ensureOwnPublicProfile(uid: string): Promise<void> {
+  if (auth.currentUser?.uid !== uid) return;
+  const privateSnapshot = await getDoc(doc(db, "users", uid));
+  if (!privateSnapshot.exists()) return;
+
+  const publicRef = doc(db, "publicProfiles", uid);
+  await setDoc(publicRef, {
+    ...buildEditablePublicProfile(uid, privateSnapshot.data()),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+/** Refresh the safe projection after the account owner edits their profile. */
+export async function syncOwnPublicProfile(uid: string): Promise<void> {
+  if (auth.currentUser?.uid !== uid) return;
+  const privateSnapshot = await getDoc(doc(db, "users", uid));
+  if (!privateSnapshot.exists()) return;
+  await setDoc(doc(db, "publicProfiles", uid), {
+    ...buildEditablePublicProfile(uid, privateSnapshot.data()),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}

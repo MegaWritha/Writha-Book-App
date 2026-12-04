@@ -320,6 +320,9 @@ if (isPublic) {
       await updateDoc(doc(db, "users", user.uid), {
         weaveCount: increment(1),
       });
+      await updateDoc(doc(db, "publicProfiles", user.uid), {
+        weaveCount: increment(1),
+      });
 
       // 4. Increment weave count on book reference if external
       if (!selectedBook!.isOnPlatform && selectedBook!.id) {

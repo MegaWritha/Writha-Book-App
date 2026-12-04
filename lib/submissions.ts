@@ -66,7 +66,7 @@ export const approveSubmission = async (submissionId: string, authorId: string, 
   
   // References
   const submissionRef = doc(db, "submissions", submissionId);
-  const userRef = doc(db, "users", authorId);
+  const userRef = doc(db, "publicProfiles", authorId);
   
   // Determine Destination Collection based on Type
   let destinationCollection = "feed"; // Default fallback

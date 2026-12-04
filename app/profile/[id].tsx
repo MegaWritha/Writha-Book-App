@@ -175,7 +175,7 @@ export default function ScholarProfileScreen() {
 
     const init = async () => {
       try {
-        const profileSnap = await getDoc(doc(db, "users", id));
+        const profileSnap = await getDoc(doc(db, "publicProfiles", id));
         if (!profileSnap.exists()) {
           if (isMounted.current) { setProfileError(true); setLoading(false); }
           return;
@@ -189,7 +189,7 @@ export default function ScholarProfileScreen() {
         const restricted = isPrivate && !viewerFollows;
         if (isMounted.current) setProfileAccess(restricted ? "restricted" : "allowed");
 
-        unsubProfile = onSnapshot(doc(db, "users", id), (snap) => {
+        unsubProfile = onSnapshot(doc(db, "publicProfiles", id), (snap) => {
           if (snap.exists() && isMounted.current) setProfile(snap.data());
         });
 

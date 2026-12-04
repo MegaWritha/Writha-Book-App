@@ -40,7 +40,7 @@ export default function CollectivePublishPanel({
       const memberIds: string[] = groupData?.members || [];
       const profiles = await Promise.all(memberIds.map(async (id) => {
         try {
-          const snapshot = await getDoc(doc(db, "users", id));
+          const snapshot = await getDoc(doc(db, "publicProfiles", id));
           const profile = snapshot.data() || {};
           return {
             id,

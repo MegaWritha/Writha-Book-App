@@ -17,8 +17,7 @@ import {
 
 type UserItem = {
   id: string;
-  firstName: string;
-  lastName: string;
+  displayName?: string;
   username: string;
   profilePic?: string;
   bio?: string;
@@ -76,7 +75,7 @@ export default function UserListScreen() {
     const load = async () => {
       try {
         if (uid !== currentUser.uid) {
-          const profileSnap = await getDoc(doc(db, "users", uid));
+          const profileSnap = await getDoc(doc(db, "publicProfiles", uid));
           if (profileSnap.data()?.privateAccount === true) {
             const follows = await getDoc(doc(db, "users", uid, "followers", currentUser.uid));
             if (!follows.exists()) {
@@ -89,7 +88,7 @@ export default function UserListScreen() {
         unsubscribe = onSnapshot(collection(db, "users", uid, subCol), async (snap) => {
           const ids = snap.docs.map(d => d.id);
           const userDetails = await Promise.all(ids.map(async (userId) => {
-            const userSnap = await getDoc(doc(db, "users", userId));
+            const userSnap = await getDoc(doc(db, "publicProfiles", userId));
             return userSnap.exists() ? { id: userId, ...userSnap.data() } as UserItem : null;
           }));
           if (!active) return;
@@ -144,14 +143,14 @@ export default function UserListScreen() {
           ) : (
             <View style={styles.avatarPlaceholder}>
               <Text style={styles.avatarLetter}>
-                {item.firstName?.[0]?.toUpperCase() || "U"}
+                {(item.displayName || item.username || "U")[0].toUpperCase()}
               </Text>
             </View>
           )}
 
           {/* INFO */}
           <View style={styles.userInfo}>
-            <Text style={styles.userName}>{item.firstName} {item.lastName}</Text>
+            <Text style={styles.userName}>{item.displayName || "@" + item.username}</Text>
             <Text style={styles.userHandle}>@{item.username || "thinker"}</Text>
             {item.bio ? (
               <Text style={styles.userBio} numberOfLines={1}>{item.bio}</Text>

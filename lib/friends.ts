@@ -1,7 +1,7 @@
 import { db, auth } from "./firebase";
 import { 
   doc, getDoc, setDoc, updateDoc, deleteDoc, 
-  writeBatch, increment, serverTimestamp, 
+  writeBatch, serverTimestamp,
   collection, query, where, getDocs 
 } from "firebase/firestore";
 
@@ -39,7 +39,7 @@ export const sendFriendRequest = async (targetUserId: string) => {
 
 /**
  * Accepts a request. 
- * Creates bidirectional links and increments 'friendCount' for both users.
+ * Creates bidirectional links without editing another user's private profile.
  */
 export const acceptFriendRequest = async (requestingUserId: string) => {
   const user = auth.currentUser;
@@ -52,17 +52,9 @@ export const acceptFriendRequest = async (requestingUserId: string) => {
   const theirFriendRef = doc(db, "users", requestingUserId, "friends", user.uid);
   const requestRef = doc(db, "users", user.uid, "friendRequests", requestingUserId);
 
-  // Profile references for counters
-  const myProfileRef = doc(db, "users", user.uid);
-  const theirProfileRef = doc(db, "users", requestingUserId);
-
   batch.set(myFriendRef, { since: serverTimestamp(), uid: requestingUserId });
   batch.set(theirFriendRef, { since: serverTimestamp(), uid: user.uid });
   batch.delete(requestRef);
-
-  // Atomic increments on the Flat Schema
-  batch.update(myProfileRef, { friendCount: increment(1) });
-  batch.update(theirProfileRef, { friendCount: increment(1) });
 
   await batch.commit();
 };

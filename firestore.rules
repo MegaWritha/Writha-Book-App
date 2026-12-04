@@ -27,16 +27,28 @@ service cloud.firestore {
     // 1. USER PROFILES
     // ===============================
     match /users/{userId} {
-      allow read: if isSignedIn();
+      // This document contains account and financial details. Only its owner
+      // and trusted admins may read it. Public profile cards live separately.
+      allow read: if isOwner(userId) || isAdmin();
       // A client can create its own profile, but must never grant itself admin.
       allow create: if isOwner(userId)
-        && !request.resource.data.keys().hasAny(['isAdmin']);
+        && !request.resource.data.keys().hasAny(['isAdmin', 'isBanned', 'wallet', 'bankInfo', 'payoutDetails'])
+        && request.resource.data.get('role', 'user') == 'user'
+        && request.resource.data.get('walletBalance', 0) == 0
+        && request.resource.data.get('walletPending', 0) == 0
+        && request.resource.data.get('walletTotalEarned', 0) == 0
+        && request.resource.data.get('isAuthor', false) == false
+        && request.resource.data.get('isVerified', false) == false;
       // Admins may change only role flags on other profiles; ordinary users cannot
       // grant themselves admin or alter protected account data.
       allow update: if (isAdmin()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isAdmin']))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isAdmin', 'isBanned']))
         || (isOwner(userId)
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['wallet', 'metadata', 'social', 'isAdmin']));
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'wallet', 'walletBalance', 'walletPending', 'walletTotalEarned', 'bankInfo',
+            'payoutDetails', 'metadata', 'social', 'isAdmin', 'isBanned', 'role',
+            'isAuthor', 'isVerified'
+          ]));
 
       match /likedBooks/{bookId} { allow read, write: if isOwner(userId); }
       match /library/{bookId} { allow read, write: if isOwner(userId); }
@@ -66,7 +78,7 @@ service cloud.firestore {
         allow create: if isSignedIn()
           && request.auth.uid == requesterId
           && request.resource.data.fromUserId == request.auth.uid
-          && get(/databases/$(database)/documents/users/$(userId)).data.privateAccount == true;
+          && get(/databases/$(database)/documents/publicProfiles/$(userId)).data.privateAccount == true;
         allow update: if false;
         allow delete: if isOwner(userId) || (isSignedIn() && request.auth.uid == requesterId);
       }
@@ -84,6 +96,40 @@ service cloud.firestore {
             && request.resource.data.fromUserId == request.auth.uid
             && request.resource.data.type in ['follow', 'follow_request', 'follow_request_accepted', 'message', 'event_rsvp', 'like', 'comment', 'share', 'repost']);
       }
+    }
+
+    // Deliberately limited profile projection. Never copy email, phone, birth
+    // date, wallet, bank details, push tokens, or admin fields into this record.
+    match /publicProfiles/{userId} {
+      function hasOnlyPublicProfileFields() {
+        return request.resource.data.keys().hasOnly([
+          'uid', 'username', 'usernameLower', 'handle', 'displayName',
+          'displayNameLower', 'bio', 'website', 'profilePic', 'photoURL',
+          'photo', 'coverPic', 'privateAccount', 'showActivity', 'isOnline',
+          'isAuthor', 'isVerified', 'weaveCount', 'booksPublished',
+          'researchPublished', 'createdAt', 'updatedAt'
+        ]) && request.resource.data.uid == userId;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId)
+        && hasOnlyPublicProfileFields()
+        && request.resource.data.get('isAuthor', false) == false
+        && request.resource.data.get('isVerified', false) == false;
+      allow update: if isAdmin()
+          && resource.data.uid == userId
+          && request.resource.data.uid == userId
+          && hasOnlyPublicProfileFields()
+        || (isOwner(userId)
+          && resource.data.uid == userId
+          && request.resource.data.uid == userId
+          && hasOnlyPublicProfileFields()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'username', 'usernameLower', 'handle', 'displayName', 'displayNameLower',
+            'bio', 'website', 'profilePic', 'photoURL', 'photo', 'coverPic',
+            'privateAccount', 'showActivity', 'isOnline', 'weaveCount', 'updatedAt'
+          ]));
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     // Article drafts are private to the author until they are submitted.

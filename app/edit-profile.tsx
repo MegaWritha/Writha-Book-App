@@ -9,8 +9,9 @@ import { useRouter } from "expo-router";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 import { auth, db } from "@/lib/firebase";
-import { doc, onSnapshot, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot, writeBatch } from "firebase/firestore";
 import * as ImagePicker from "expo-image-picker";
+import { buildPublicProfile } from "@/lib/publicProfiles";
 
 export default function EditProfileScreen() {
   const router = useRouter();
@@ -73,7 +74,7 @@ export default function EditProfileScreen() {
     }
     setSaving(true);
     try {
-      await updateDoc(doc(db, "users", user.uid), {
+      const changes = {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
@@ -86,7 +87,11 @@ export default function EditProfileScreen() {
         profilePic,
         coverPic,
         updatedAt: new Date(),
-      });
+      };
+      const batch = writeBatch(db);
+      batch.update(doc(db, "users", user.uid), changes);
+      batch.set(doc(db, "publicProfiles", user.uid), buildPublicProfile(user.uid, changes), { merge: true });
+      await batch.commit();
       Alert.alert("Success", "Profile updated successfully!", [
         { text: "OK", onPress: () => safeBack(router) }
       ]);

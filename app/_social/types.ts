@@ -13,7 +13,6 @@ export interface UserProfile {
   displayName: string;
   username: string;
   photoURL?: string;
-  email?: string;
   bio?: string;
   isOnline: boolean;
   weaveCount: number;

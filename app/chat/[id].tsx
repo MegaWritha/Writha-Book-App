@@ -211,7 +211,7 @@ export default function ChatScreen() {
       try {
         await ensureChatDoc();
 
-        unsubUser = onSnapshot(doc(db, "users", otherId), (snap) =>
+        unsubUser = onSnapshot(doc(db, "publicProfiles", otherId), (snap) =>
           setOtherUser(snap.data() || {})
         );
 

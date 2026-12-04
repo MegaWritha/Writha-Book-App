@@ -39,3 +39,5 @@ yarn-error.*
 .vercel
 
 .env
+functions/serviceAccountKey.json
+functions/*service-account*.json

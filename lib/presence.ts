@@ -1,5 +1,5 @@
 import { db, auth } from "./firebase";
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { AppState, AppStateStatus } from "react-native";
 
 export const initPresence = () => {
@@ -7,31 +7,23 @@ export const initPresence = () => {
   if (!userId) return;
 
   const userRef = doc(db, "users", userId);
+  const publicProfileRef = doc(db, "publicProfiles", userId);
 
-  const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-    if (nextAppState === "active") {
-      // User is back in the app
-      await updateDoc(userRef, {
-        isOnline: true,
-        lastSeen: serverTimestamp(),
-      });
-    } else {
-      // User left the app or put it in background
-      await updateDoc(userRef, {
-        isOnline: false,
-        lastSeen: serverTimestamp(),
-      });
-    }
+  const setPresence = async (isOnline: boolean) => {
+    const lastSeen = serverTimestamp();
+    await updateDoc(userRef, { isOnline, lastSeen });
+    await setDoc(publicProfileRef, { uid: userId, isOnline, updatedAt: lastSeen }, { merge: true });
   };
 
-  // Set initial state to online
-  updateDoc(userRef, { isOnline: true, lastSeen: serverTimestamp() });
+  const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+    await setPresence(nextAppState === "active");
+  };
 
+  void setPresence(true);
   const subscription = AppState.addEventListener("change", handleAppStateChange);
 
   return () => {
     subscription.remove();
-    // Set to offline when component unmounts
-    updateDoc(userRef, { isOnline: false, lastSeen: serverTimestamp() });
+    void setPresence(false);
   };
 };

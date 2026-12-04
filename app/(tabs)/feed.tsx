@@ -878,7 +878,7 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
   // Active users listener
   useEffect(() => {
     const q = query(
-      collection(db, "users"),
+      collection(db, "publicProfiles"),
       where("isOnline", "==", true),
       limit(10)
     );

@@ -11,6 +11,7 @@ import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth, db } from "@/lib/firebase"; 
 import { doc, getDoc } from "firebase/firestore";
+import { ensureOwnPublicProfile } from "@/lib/publicProfiles";
 
 import {
   useFonts, Lora_400Regular, Lora_500Medium, Lora_600SemiBold, Lora_700Bold,
@@ -69,6 +70,14 @@ export default function RootLayout() {
     });
     return unsubscribe;
   }, []);
+
+  // Each signed-in account can safely backfill its own public profile projection.
+  useEffect(() => {
+    if (!user?.uid) return;
+    ensureOwnPublicProfile(user.uid).catch((error) => {
+      console.warn("Could not sync the public profile card:", error);
+    });
+  }, [user?.uid]);
 
   // 2. Security & Navigation Logic
   useEffect(() => {

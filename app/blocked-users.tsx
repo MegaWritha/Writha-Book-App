@@ -36,7 +36,7 @@ export default function BlockedUsersScreen() {
         const profiles = await Promise.all(
           ids.map(async (uid) => {
             try {
-              const d = await getDoc(doc(db, "users", uid));
+              const d = await getDoc(doc(db, "publicProfiles", uid));
               return d.exists() ? { id: uid, ...d.data() } : { id: uid, displayName: "Unknown User" };
             } catch {
               return { id: uid, displayName: "Unknown User" };
