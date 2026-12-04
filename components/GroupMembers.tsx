@@ -63,7 +63,7 @@ export default function GroupMembers({ groupId }: { groupId: string }) {
       const profiles: MemberProfile[] = await Promise.all(
         memberIds.map(async (uid) => {
           try {
-            const userSnap = await getDoc(doc(db, "users", uid));
+            const userSnap = await getDoc(doc(db, "publicProfiles", uid));
             if (userSnap.exists()) {
               const u = userSnap.data() as any;
               return {

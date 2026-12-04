@@ -43,7 +43,7 @@ export default function PostShareModal({ visible, onClose, post }: Props) {
           const chat = chatSnap.data();
           const otherId = chat.participants?.find((participant: string) => participant !== uid);
           if (!otherId || (chat.participants || []).length !== 2) return null;
-          const personSnap = await getDoc(doc(db, "users", otherId));
+          const personSnap = await getDoc(doc(db, "publicProfiles", otherId));
           return personSnap.exists() ? { id: otherId, ...personSnap.data() } : null;
         }));
         if (active) setConversations(people.filter(Boolean));

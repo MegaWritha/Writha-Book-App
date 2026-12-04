@@ -70,7 +70,7 @@ export default function CommentsModal({
     setProfileLoading(true);
     setPreviewProfile({ id: userId, displayName: "Loading profile…" });
     try {
-      const snap = await getDoc(doc(db, "users", userId));
+      const snap = await getDoc(doc(db, "publicProfiles", userId));
       setPreviewProfile({ id: userId, ...(snap.exists() ? snap.data() : {}) });
     } catch (error) {
       console.error("Could not load commenter profile", error);
