@@ -154,11 +154,11 @@ export default function ChaptersScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* HEADER */}
       <LinearGradient
-        colors={["#F1F5F9", THEME.bg]}
+        colors={[THEME.ui, THEME.bg]}
         style={[styles.header, { paddingTop: insets.top + 16 }]}
       >
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
@@ -204,8 +204,8 @@ export default function ChaptersScreen() {
               style={styles.sectionCard}
               onPress={() =>
                 router.push({
-                  pathname: "/book/[id]/reader",
-                  params: { id: bookId, sectionIndex: section.index },
+                  pathname: "/book/[id]/read",
+                  params: { id: bookId, sectionIndex: section.index, sectionTitle: section.title },
                 } as any)
               }
               activeOpacity={0.85}

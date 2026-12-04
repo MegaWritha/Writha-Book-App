@@ -136,7 +136,6 @@ export default function ApprovalsScreen() {
           message: "Your advertising inquiry for " + item.bookTitle + " has been approved! We will contact you at " + item.email + " with payment details within 24 hours.",
           read: false, createdAt: serverTimestamp(),
         });
-        await updateDoc(doc(db, "users", item.userId), { hasUnread: true });
       }
       showAlert("Approved", "Contact " + item.name + " at " + item.email + " to finalize.", [{ text: "OK" }]);
     } catch (e: any) {
@@ -157,7 +156,6 @@ export default function ApprovalsScreen() {
           message: "Your advertising inquiry for " + item.bookTitle + " was not approved. " + reason,
           read: false, createdAt: serverTimestamp(),
         });
-        await updateDoc(doc(db, "users", item.userId), { hasUnread: true });
       }
       setDecliningId(null);
       setDeclineNote("");
@@ -185,7 +183,6 @@ export default function ApprovalsScreen() {
             const uid = item.authorId || item.userId;
             if (uid) {
               await addDoc(collection(db, "users", uid, "notifications"), { type: "book_approved", message: "Your book " + item.title + " is now live!", read: false, createdAt: serverTimestamp() });
-              await updateDoc(doc(db, "users", uid), { hasUnread: true });
             }
             showAlert("Published", item.title + " is now live.", [{ text: "OK" }]);
           } catch (e: any) { showAlert("Error", e.message, [{ text: "OK" }]); }
@@ -204,7 +201,6 @@ export default function ApprovalsScreen() {
             const uid = item.authorId || item.userId;
             if (uid) {
               await addDoc(collection(db, "users", uid, "notifications"), { type: "book_rejected", message: "Your book " + item.title + " needs revisions before resubmission.", read: false, createdAt: serverTimestamp() });
-              await updateDoc(doc(db, "users", uid), { hasUnread: true });
             }
             showAlert("Rejected", item.title + " has been rejected.", [{ text: "OK" }]);
           } catch (e: any) { showAlert("Error", e.message, [{ text: "OK" }]); }
@@ -256,7 +252,6 @@ export default function ApprovalsScreen() {
             }
             if (item.userId) {
               await addDoc(collection(db, "users", item.userId, "notifications"), { type: "book_approved", message: "Your " + label + " " + item.title + " is now live in the feed!", read: false, createdAt: serverTimestamp() });
-              await updateDoc(doc(db, "users", item.userId), { hasUnread: true });
             }
             showAlert("Published", "The " + label + " is now live.", [{ text: "OK" }]);
           } catch (e: any) { showAlert("Error", e.message, [{ text: "OK" }]); }
@@ -276,7 +271,6 @@ export default function ApprovalsScreen() {
       if (srcId) { try { await updateDoc(doc(db, srcCol, srcId), { status: "rejected", rejectedAt: serverTimestamp(), rejectReason: reason }); } catch (_) {} }
       if (item.userId) {
         await addDoc(collection(db, "users", item.userId, "notifications"), { type: "book_rejected", message: "Your submission " + item.title + " was not approved. " + reason, read: false, createdAt: serverTimestamp() });
-        await updateDoc(doc(db, "users", item.userId), { hasUnread: true });
       }
       setRejectingId(null);
       setRejectNote("");

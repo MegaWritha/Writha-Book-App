@@ -28,9 +28,15 @@ service cloud.firestore {
     // ===============================
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['wallet', 'metadata', 'social', 'isAdmin']);
+      // A client can create its own profile, but must never grant itself admin.
+      allow create: if isOwner(userId)
+        && !request.resource.data.keys().hasAny(['isAdmin']);
+      // Admins may change only role flags on other profiles; ordinary users cannot
+      // grant themselves admin or alter protected account data.
+      allow update: if (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isAdmin']))
+        || (isOwner(userId)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['wallet', 'metadata', 'social', 'isAdmin']));
 
       match /likedBooks/{bookId} { allow read, write: if isOwner(userId); }
       match /library/{bookId} { allow read, write: if isOwner(userId); }
@@ -80,6 +86,32 @@ service cloud.firestore {
       }
     }
 
+    // Article drafts are private to the author until they are submitted.
+    match /drafts/{draftId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read, delete: if isOwner(resource.data.userId);
+      allow update: if isOwner(resource.data.userId)
+        && request.resource.data.userId == resource.data.userId;
+    }
+
+    // User-owned reading progress.
+    match /readingHistory/{userId} {
+      allow read: if isOwner(userId);
+      match /books/{bookId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Gatekeeper submissions may be created by their author and reviewed by admins.
+    match /submissions/{submissionId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
     // ===============================
     // 2. BOOKS & PUBLICATIONS
     // ===============================
@@ -110,21 +142,26 @@ service cloud.firestore {
 
       match /comments/{commentId} {
         allow read: if true;
-        allow create: if isSignedIn();
-        allow update, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update: if isSignedIn()
+          && (resource.data.userId == request.auth.uid || isAdmin())
+          && request.resource.data.userId == resource.data.userId;
+        allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
 
         match /replies/{replyId} {
           allow read: if true;
-          allow create: if isSignedIn();
+          allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
         }
       }
     }
 
     match /publications/{pubId} {
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.authorId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn()
+        && resource.data.authorId == request.auth.uid
+        && request.resource.data.authorId == resource.data.authorId);
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid);
     }
 
     // ===============================
@@ -132,15 +169,23 @@ service cloud.firestore {
     // ===============================
     match /weaves/{weaveId} {
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId)
+        // Non-owners can update engagement counters only, never rewrite a weave.
+        || (isSignedIn() && request.resource.data.userId == resource.data.userId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['likesCount', 'likeCount', 'commentsCount', 'commentCount', 'viewCount']));
       allow delete: if isOwner(resource.data.userId) || isAdmin();
     }
 
     match /weaves/{weaveId}/comments/{commentId} {
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId;
       allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
     }
 
@@ -153,18 +198,27 @@ service cloud.firestore {
 
     match /feed/{feedId} {
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId)
+        // Preserve feed interactions while preventing edits to another author's content.
+        || (isSignedIn() && request.resource.data.userId == resource.data.userId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['likedBy', 'likes', 'likesCount', 'reactions', 'commentsCount', 'commentCount', 'sharesCount', 'shareCount', 'repostsCount', 'repostCount', 'viewCount']));
       allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
 
       match /comments/{commentId} {
         allow read: if true;
-        allow create: if isSignedIn();
-        allow update, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update: if isSignedIn()
+          && (resource.data.userId == request.auth.uid || isAdmin())
+          && request.resource.data.userId == resource.data.userId;
+        allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
 
         match /replies/{replyId} {
           allow read: if true;
-          allow create: if isSignedIn();
+          allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
         }
       }
     }
@@ -182,8 +236,10 @@ service cloud.firestore {
     // ===============================
     match /bookAnnotations/{annotationId} {
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if (isOwner(resource.data.userId) || isAdmin())
+        && request.resource.data.userId == resource.data.userId;
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
     }
 
     // ===============================
@@ -331,10 +387,33 @@ service cloud.firestore {
     // 7. DIRECT MESSAGES (CHATS)
     // ===============================
     match /chats/{chatId} {
-      allow read, update: if isSignedIn() && request.auth.uid in resource.data.participants;
-      allow create: if isSignedIn() && request.auth.uid in request.resource.data.participants;
+      allow read: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.participants
+        // Preserve the exact membership set; allow the same two ids in reversed order
+        // because chat initialization currently writes participant ids in opener order.
+        && request.resource.data.participants.size() == resource.data.participants.size()
+        && request.resource.data.participants.hasAll(resource.data.participants)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'participants',
+          'lastMessage', 'lastMessageAt', 'lastMessageSenderId', 'firstMessageSenderId',
+          'unreadCount', 'notificationIdsByUser', 'messageRequestStatusByUser', 'typingStatus', 'pinnedMessage',
+          'disappearingMode', 'updatedAt'
+        ]);
+      allow create: if isSignedIn()
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() == 2
+        && request.auth.uid in request.resource.data.participants;
       match /messages/{messageId} {
-        allow read, create, update: if isChatParticipant(chatId);
+        allow read: if isChatParticipant(chatId);
+        allow create: if isChatParticipant(chatId)
+          && request.resource.data.senderId == request.auth.uid;
+        allow update: if isChatParticipant(chatId)
+          && ((resource.data.senderId == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt', 'deletedFor']))
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'isStarred'])
+              && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
+              && request.resource.data.get('isStarred', {}).diff(resource.data.get('isStarred', {})).affectedKeys().hasOnly([request.auth.uid])));
         allow delete: if isChatParticipant(chatId)
           && resource.data.senderId == request.auth.uid;
       }
@@ -354,7 +433,10 @@ service cloud.firestore {
     // ===============================
     match /usernames/{username} {
       allow read: if true;
-      allow create: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == username;
       allow update, delete: if false;
     }
 
@@ -363,8 +445,10 @@ service cloud.firestore {
     // ===============================
     match /discussions/{docId} {
       allow read, list: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin() || (isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId);
       allow delete: if isOwner(resource.data.userId) || isAdmin();
     }
 
@@ -379,6 +463,7 @@ service cloud.firestore {
         && request.resource.data.status in ['draft', 'pending'];
       allow update: if isAdmin()
         || (isOwner(resource.data.userId)
+          && request.resource.data.userId == resource.data.userId
           && resource.data.status != 'approved'
           && request.resource.data.status == resource.data.status);
       allow delete: if isAdmin() || isOwner(resource.data.userId);
@@ -458,8 +543,11 @@ service cloud.firestore {
     // ===============================
     match /comments/{commentId} {
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isSignedIn()
+        && (resource.data.authorId == request.auth.uid || isAdmin())
+        && request.resource.data.authorId == resource.data.authorId;
+      allow delete: if isSignedIn() && (resource.data.authorId == request.auth.uid || isAdmin());
     }
 
     // ===============================
@@ -467,7 +555,9 @@ service cloud.firestore {
     // ===============================
     match /adminQueue/{id} {
       allow read: if isAdmin();
-      allow create: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending';
       allow update, delete: if isAdmin();
     }
 
@@ -476,8 +566,14 @@ service cloud.firestore {
     // ===============================
     match /articles/{id} {
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() || (isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending');
+      allow update: if isAdmin() || (isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.status == resource.data.status);
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
   }
 }

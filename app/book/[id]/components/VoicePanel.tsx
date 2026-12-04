@@ -54,6 +54,7 @@ export default function VoicePanel({
 
   const [activeTab, setActiveTab] = useState<"playback" | "voice">("playback");
   const T = theme;
+  const accentText = T.isDark ? "#0B1220" : "#FFFFFF";
 
   // Progress percentage while speaking
   const speakProgress = totalPages > 1
@@ -122,9 +123,9 @@ export default function VoicePanel({
             <FontAwesome5
               name={isSpeaking ? "stop" : "play"}
               size={20}
-              color="#000"
+              color={isSpeaking ? "#FFFFFF" : accentText}
             />
-            <Text style={s.playBtnTxt}>
+            <Text style={[s.playBtnTxt, { color: isSpeaking ? "#FFFFFF" : accentText }]}>
               {isSpeaking
                 ? "STOP READING"
                 : currentPage === 0
@@ -141,7 +142,7 @@ export default function VoicePanel({
                 style={[s.tab, activeTab === tab && { backgroundColor: T.accent }]}
                 onPress={() => setActiveTab(tab)}
               >
-                <Text style={[s.tabTxt, { color: activeTab === tab ? "#000" : T.uiText }]}>
+                <Text style={[s.tabTxt, { color: activeTab === tab ? accentText : T.uiText }]}>
                   {tab === "playback" ? "⚙️  Playback" : "🎙️  Voice"}
                 </Text>
               </TouchableOpacity>
@@ -167,10 +168,10 @@ export default function VoicePanel({
                         }]}
                         onPress={() => setSpeechRate(sp.val)}
                       >
-                        <Text style={[s.optionPillMain, { color: active ? "#000" : T.text }]}>
+                        <Text style={[s.optionPillMain, { color: active ? accentText : T.text }]}>
                           {sp.label}
                         </Text>
-                        <Text style={[s.optionPillSub, { color: active ? "#00000080" : T.uiText }]}>
+                        <Text style={[s.optionPillSub, { color: active ? accentText + "CC" : T.uiText }]}>
                           {sp.desc}
                         </Text>
                       </TouchableOpacity>
@@ -193,7 +194,7 @@ export default function VoicePanel({
                         }]}
                         onPress={() => setSpeechPitch(p.val)}
                       >
-                        <Text style={[s.pillTxt, { color: active ? "#000" : T.text }]}>
+                        <Text style={[s.pillTxt, { color: active ? accentText : T.text }]}>
                           {p.label}
                         </Text>
                       </TouchableOpacity>
@@ -235,7 +236,7 @@ export default function VoicePanel({
                             borderColor:     T.accent,
                             backgroundColor: active ? T.accent : "transparent",
                           }]}>
-                            {active && <View style={s.radioDot} />}
+                            {active && <View style={[s.radioDot, { backgroundColor: accentText }]} />}
                           </View>
 
                           {/* Voice info */}
@@ -276,7 +277,7 @@ export default function VoicePanel({
             style={[s.doneBtn, { backgroundColor: T.accent }]}
             onPress={onClose}
           >
-            <Text style={s.doneBtnTxt}>DONE</Text>
+            <Text style={[s.doneBtnTxt, { color: accentText }]}>DONE</Text>
           </TouchableOpacity>
         </Pressable>
       </Pressable>

@@ -307,7 +307,7 @@ export default function CheckoutScreen() {
 
         {/* ITEM PREVIEW CARD */}
         <LinearGradient
-          colors={["#E2E8F0", "#FFFFFF", "#F8FAFC"]}
+          colors={[THEME.ui2, THEME.ui, THEME.bg]}
           style={styles.previewCard}
         >
           {/* Cover */}

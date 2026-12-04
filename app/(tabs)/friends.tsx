@@ -1144,7 +1144,7 @@ export default function SocialScreen() {
                 onPress={() => setModalVisible(true)}
               >
                 <LinearGradient
-                  colors={["#FFFFFF", "#F1F5F9"]}
+                  colors={[THEME.ui, THEME.ui2]}
                   style={s.createGroupCTAGradient}
                 >
                   <Ionicons

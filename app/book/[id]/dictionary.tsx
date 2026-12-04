@@ -68,7 +68,7 @@ export default function VanguardDictionary() {
     <View style={styles.container}>
       {/* HEADER */}
       <LinearGradient
-        colors={["#F1F5F9", THEME.bg]}
+        colors={[THEME.ui, THEME.bg]}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>

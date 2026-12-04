@@ -331,7 +331,6 @@ export default function ChatScreen() {
             read: false,
             createdAt: serverTimestamp(),
           });
-          await updateDoc(doc(db, "users", authorId), { hasUnread: true });
         } catch (notificationError) {
           console.warn("Chat message sent, but the post author was not notified", notificationError);
         }

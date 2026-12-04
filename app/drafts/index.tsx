@@ -345,7 +345,7 @@ export default function DraftsScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#F8FAFC", "#F1F5F9"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[THEME.bg, THEME.ui2]} style={StyleSheet.absoluteFill} />
 
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>

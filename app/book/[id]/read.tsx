@@ -25,7 +25,7 @@ import BookmarksPanel         from "./components/BookmarksPanel";
 const { width, height } = Dimensions.get("window");
 
 export default function ReaderScreen() {
-  const { id, mode }  = useLocalSearchParams();
+  const { id, mode, sectionIndex, sectionTitle } = useLocalSearchParams();
   const router        = useRouter();
   const flatListRef   = useRef<FlatList>(null);
   const scrollRef     = useRef<ScrollViewInstance | null>(null);
@@ -45,6 +45,9 @@ export default function ReaderScreen() {
   const jumpToPage = prog.jumpToPage;
   const speech = useReaderSpeech(pages, prog.currentPage);
   const bm    = useBookmarks(bookId, prog.currentPage, pages);
+  const initialSectionApplied = useRef(false);
+  const requestedSectionTitle = Array.isArray(sectionTitle) ? sectionTitle[0] : sectionTitle;
+  const requestedSectionIndex = Number(Array.isArray(sectionIndex) ? sectionIndex[0] : sectionIndex);
 
   // ── LOCAL STATE ───────────────────────────────────────────────────
   const [readingMode,    setReadingMode]    = useState<"scroll" | "swipe">("scroll");
@@ -138,6 +141,16 @@ export default function ReaderScreen() {
     navigateToPage(pageIndex);
     setShowChapters(false);
   }, [navigateToPage]);
+
+  useEffect(() => {
+    if (!requestedSectionTitle || loading || !chapterMap.length || initialSectionApplied.current) return;
+    const normalizedTitle = requestedSectionTitle.trim().toLocaleLowerCase();
+    const target = chapterMap.find((chapter) => chapter.title.trim().toLocaleLowerCase() === normalizedTitle)
+      || chapterMap[requestedSectionIndex];
+    if (!target) return;
+    initialSectionApplied.current = true;
+    navigateToChapter(target.pageIndex);
+  }, [requestedSectionTitle, requestedSectionIndex, loading, chapterMap, navigateToChapter]);
 
   // ── RENDER PARAGRAPH ──────────────────────────────────────────────
   const renderParagraph = useCallback((p: Paragraph, key: string, pageIndex?: number) => {

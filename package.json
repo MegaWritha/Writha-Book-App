@@ -88,5 +88,10 @@
     "patch-package": "^8.0.0",
     "typescript": "~6.0.3"
   },
+  "overrides": {
+    "eslint-plugin-react-hooks": {
+      "zod-validation-error": "4.0.2"
+    }
+  },
   "private": true
 }
