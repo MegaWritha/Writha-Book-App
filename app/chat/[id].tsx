@@ -91,7 +91,7 @@ export default function ChatScreen() {
   const { isDark } = useTheme();
   const THEME = getTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
-  const { id, shareTitle, shareUrl } = useLocalSearchParams<{ id: string | string[]; shareTitle?: string | string[]; shareUrl?: string | string[] }>();
+  const { id, shareTitle, shareUrl, shareAuthorId } = useLocalSearchParams<{ id: string | string[]; shareTitle?: string | string[]; shareUrl?: string | string[]; shareAuthorId?: string | string[] }>();
   const router = useRouter();
   const currentUser = auth.currentUser?.uid;
   const otherId = Array.isArray(id) ? id[0] : id;
@@ -132,6 +132,7 @@ export default function ChatScreen() {
   const recordingRef = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const voicePlayer = useAudioPlayer(null);
   const recordingTimer = useRef<any>(null);
+  const notifiedShareUrls = useRef(new Set<string>());
   const recordPulse = useRef(new Animated.Value(1)).current;
 
   // ── INIT ──────────────────────────────────────────────────────────────────
@@ -315,6 +316,26 @@ export default function ChatScreen() {
         isForwarded: false,
         replyTo: replyData ? { text: replyData.text, senderId: replyData.senderId } : null,
       }, msgContent);
+      const sharedUrl = Array.isArray(shareUrl) ? shareUrl[0] : shareUrl;
+      const authorId = Array.isArray(shareAuthorId) ? shareAuthorId[0] : shareAuthorId;
+      if (sharedUrl && authorId && authorId !== currentUser && msgContent.includes(sharedUrl) && !notifiedShareUrls.current.has(sharedUrl)) {
+        notifiedShareUrls.current.add(sharedUrl);
+        try {
+          await addDoc(collection(db, "users", authorId, "notifications"), {
+            type: "share",
+            message: `${auth.currentUser?.displayName || "Someone"} shared your post in chat`,
+            postId: sharedUrl,
+            fromUserId: currentUser,
+            fromUserName: auth.currentUser?.displayName || "Reader",
+            fromUserPhoto: auth.currentUser?.photoURL || "",
+            read: false,
+            createdAt: serverTimestamp(),
+          });
+          await updateDoc(doc(db, "users", authorId), { hasUnread: true });
+        } catch (notificationError) {
+          console.warn("Chat message sent, but the post author was not notified", notificationError);
+        }
+      }
     } catch (e) {
       console.error(e);
       Alert.alert("Error", "Failed to send message.");

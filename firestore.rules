@@ -76,7 +76,7 @@ service cloud.firestore {
         allow create: if isAdmin() || isOwner(userId)
           || (isSignedIn()
             && request.resource.data.fromUserId == request.auth.uid
-            && request.resource.data.type in ['follow', 'follow_request', 'follow_request_accepted', 'message', 'event_rsvp']);
+            && request.resource.data.type in ['follow', 'follow_request', 'follow_request_accepted', 'message', 'event_rsvp', 'like', 'comment', 'share', 'repost']);
       }
     }
 

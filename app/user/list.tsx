@@ -36,6 +36,7 @@ export default function UserListScreen() {
 
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [privateRestricted, setPrivateRestricted] = useState(false);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [requestedIds, setRequestedIds] = useState<string[]>([]);
   const [followingLoading, setFollowingLoading] = useState<string[]>([]);
@@ -63,30 +64,49 @@ export default function UserListScreen() {
 
   // Get followers or following list
   useEffect(() => {
-    if (!uid) {
+    if (!uid || !currentUser) {
       setUsers([]);
-      setLoading(false);
       return;
     }
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    setLoading(true);
+    setPrivateRestricted(false);
     const subCol = isFollowers ? "followers" : "following";
-    const unsub = onSnapshot(collection(db, "users", uid, subCol), async (snap) => {
-      const ids = snap.docs.map(d => d.id);
-      const userDetails = await Promise.all(
-        ids.map(async (id) => {
-          const userSnap = await getDoc(doc(db, "users", id));
-          if (userSnap.exists()) return { id, ...userSnap.data() } as UserItem;
-          return null;
-        })
-      );
-      setUsers(userDetails.filter(u => u !== null) as UserItem[]);
-      setLoading(false);
-    }, (error) => {
-      console.error("Could not load people list:", error);
-      setUsers([]);
-      setLoading(false);
-    });
-    return () => unsub();
-  }, [uid, type]);
+    const load = async () => {
+      try {
+        if (uid !== currentUser.uid) {
+          const profileSnap = await getDoc(doc(db, "users", uid));
+          if (profileSnap.data()?.privateAccount === true) {
+            const follows = await getDoc(doc(db, "users", uid, "followers", currentUser.uid));
+            if (!follows.exists()) {
+              if (active) { setPrivateRestricted(true); setUsers([]); setLoading(false); }
+              return;
+            }
+          }
+        }
+        if (!active) return;
+        unsubscribe = onSnapshot(collection(db, "users", uid, subCol), async (snap) => {
+          const ids = snap.docs.map(d => d.id);
+          const userDetails = await Promise.all(ids.map(async (userId) => {
+            const userSnap = await getDoc(doc(db, "users", userId));
+            return userSnap.exists() ? { id: userId, ...userSnap.data() } as UserItem : null;
+          }));
+          if (!active) return;
+          setUsers(userDetails.filter((item) => item !== null) as UserItem[]);
+          setLoading(false);
+        }, (error) => {
+          console.error("Could not load people list:", error);
+          if (active) { setUsers([]); setLoading(false); }
+        });
+      } catch (error) {
+        console.error("Could not check profile privacy:", error);
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => { active = false; unsubscribe?.(); };
+  }, [uid, type, currentUser?.uid]);
 
   const handleFollow = async (targetId: string) => {
     if (!currentUser || targetId === currentUser.uid) return;
@@ -171,6 +191,12 @@ export default function UserListScreen() {
       {loading ? (
         <View style={styles.loader}>
         <ActivityIndicator size="large" color={THEME.accent} />
+        </View>
+      ) : privateRestricted ? (
+        <View style={styles.empty}>
+          <Ionicons name="lock-closed-outline" size={58} color={THEME.textMuted} />
+          <Text style={styles.emptyTitle}>This account is private</Text>
+          <Text style={styles.emptySubtext}>Follow this person to view their connections.</Text>
         </View>
       ) : users.length === 0 ? (
         <View style={styles.empty}>

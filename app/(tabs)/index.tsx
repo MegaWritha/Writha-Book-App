@@ -8,7 +8,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { auth, db } from "../../lib/firebase";
 import {
-  collection, query, onSnapshot, doc, limit, getDocs,
+  collection, query, onSnapshot, doc, limit, getDocs, addDoc, serverTimestamp,
   orderBy, updateDoc, increment,
   arrayUnion, arrayRemove, where,
 } from "firebase/firestore";
@@ -361,7 +361,7 @@ export default function HomeScreen() {
     outputRange: ["0deg", "45deg"],
   });
 
-  const toggleLike = async (col: string, id: string, likedBy: string[] = []) => {
+  const toggleLike = async (col: string, id: string, likedBy: string[] = [], item?: any) => {
     if (!user) return;
     const isLiked = likedBy.includes(user.uid);
     try {
@@ -369,6 +369,14 @@ export default function HomeScreen() {
         likesCount: increment(isLiked ? -1 : 1),
         likedBy: isLiked ? arrayRemove(user.uid) : arrayUnion(user.uid),
       });
+      const authorId = item?.authorId || item?.userId;
+      if (!isLiked && authorId && authorId !== user.uid) {
+        await addDoc(collection(db, "users", authorId, "notifications"), {
+          type: "like", message: `${displayName || "Someone"} liked your book`,
+          postId: id, fromUserId: user.uid, fromUserName: displayName || "Reader",
+          fromUserPhoto: userPhoto || "", read: false, createdAt: serverTimestamp(),
+        });
+      }
     } catch (e) { console.error(e); }
   };
 
@@ -481,7 +489,7 @@ export default function HomeScreen() {
         <View style={styles.bookActions}>
           <TouchableOpacity
             style={styles.bookActionBtn}
-            onPress={() => toggleLike("books", item.id, item.likedBy)}
+            onPress={() => toggleLike("books", item.id, item.likedBy, item)}
           >
             <Ionicons
               name={isLiked ? "heart" : "heart-outline"}
@@ -499,6 +507,8 @@ export default function HomeScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.bookActionBtn, styles.weaveActionBtn]}
+            accessibilityRole="button"
+            accessibilityLabel="Create a weave about this book"
             onPress={() =>
               router.push({
                 pathname: "/weave/create",
@@ -511,7 +521,6 @@ export default function HomeScreen() {
             }
           >
             <MaterialCommunityIcons name="feather" size={13} color="#000" />
-            <Text style={styles.weaveActionTxt}>Weave</Text>
           </TouchableOpacity>
         </View>
 

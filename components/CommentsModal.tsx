@@ -125,7 +125,6 @@ export default function CommentsModal({
             createdAt:     serverTimestamp(),
           }
         );
-        await updateDoc(doc(db, "users", postAuthorId), { hasUnread: true });
       }
       setText("");
     } catch (e) {

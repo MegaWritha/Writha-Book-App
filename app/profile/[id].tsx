@@ -8,14 +8,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { auth, db } from "@/lib/firebase";
-import { collection, query, onSnapshot, doc, where, getDoc } from "firebase/firestore";
+import { addDoc, collection, query, onSnapshot, doc, where, getDoc, serverTimestamp } from "firebase/firestore";
 import FollowButton from "../user/FollowButton";
 import { WeaveCard } from "@/components/WeaveCard";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 
 const { width } = Dimensions.get("window");
-const TABS = ["Posts", "Discussions", "Books Read"];
+const TABS = ["Posts", "Discussions", "Books"];
 
 
 interface BookItem {
@@ -88,6 +88,8 @@ export default function ScholarProfileScreen() {
 
   const [profile, setProfile] = useState<any>(null);
   const [allWeaves, setAllWeaves] = useState<any[]>([]);
+  const [allDiscussions, setAllDiscussions] = useState<any[]>([]);
+  const [authoredBooks, setAuthoredBooks] = useState<any[]>([]);
   const [libraryBooks, setLibraryBooks] = useState<BookItem[]>([]);
   const [bookStats, setBookStats] = useState<BookStats>({});
   const [likedIds, setLikedIds] = useState<string[]>([]);
@@ -95,9 +97,27 @@ export default function ScholarProfileScreen() {
   const [activeTab, setActiveTab] = useState("Posts");
   const [profileError, setProfileError] = useState(false);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
+  const [profileAccess, setProfileAccess] = useState<"loading" | "allowed" | "restricted">("loading");
 
   useEffect(() => {
-    if (!id) {
+    if (!profile || !authReady) return;
+    if (!profile.privateAccount || isMe) {
+      setProfileAccess("allowed");
+      return;
+    }
+    if (!currentUser?.uid) {
+      setProfileAccess("restricted");
+      return;
+    }
+    let active = true;
+    getDoc(doc(db, "users", id, "followers", currentUser.uid))
+      .then((snap) => { if (active) setProfileAccess(snap.exists() ? "allowed" : "restricted"); })
+      .catch(() => { if (active) setProfileAccess("restricted"); });
+    return () => { active = false; };
+  }, [profile?.privateAccount, authReady, isMe, currentUser?.uid, id]);
+
+  useEffect(() => {
+    if (!id || profileAccess !== "allowed") {
       setFollowCounts({ followers: 0, following: 0 });
       return;
     }
@@ -110,7 +130,7 @@ export default function ScholarProfileScreen() {
       (snap) => setFollowCounts((counts) => ({ ...counts, following: snap.size }))
     );
     return () => { unsubFollowers(); unsubFollowing(); };
-  }, [id]);
+  }, [id, profileAccess]);
 
   // FIX #5: prevent setState on unmounted component
   const isMounted = useRef(true);
@@ -146,8 +166,11 @@ export default function ScholarProfileScreen() {
       setLoading(false);
       return;
     }
+    if (!authReady) {
+      return;
+    }
 
-    let unsubProfile: any, unsubWeaves: any, unsubLikes: any;
+    let unsubProfile: any, unsubWeaves: any, unsubDiscussions: any, unsubBooks: any, unsubLikes: any;
     let unsubBookStats: (() => void) | undefined;
 
     const init = async () => {
@@ -158,11 +181,22 @@ export default function ScholarProfileScreen() {
           return;
         }
 
-        if (isMounted.current) setProfile(profileSnap.data());
+        const profileData = profileSnap.data();
+        if (isMounted.current) setProfile(profileData);
+
+        const isPrivate = profileData.privateAccount === true;
+        const viewerFollows = isMe || (!!currentUser?.uid && (await getDoc(doc(db, "users", id, "followers", currentUser.uid))).exists());
+        const restricted = isPrivate && !viewerFollows;
+        if (isMounted.current) setProfileAccess(restricted ? "restricted" : "allowed");
 
         unsubProfile = onSnapshot(doc(db, "users", id), (snap) => {
           if (snap.exists() && isMounted.current) setProfile(snap.data());
         });
+
+        if (restricted) {
+          if (isMounted.current) setLoading(false);
+          return;
+        }
 
         const qW = query(collection(db, "weaves"), where("userId", "==", id));
         unsubWeaves = onSnapshot(
@@ -175,7 +209,20 @@ export default function ScholarProfileScreen() {
           () => { if (isMounted.current) setLoading(false); }
         );
 
-        unsubLikes = onSnapshot(
+        unsubDiscussions = onSnapshot(
+          query(collection(db, "discussions"), where("userId", "==", id)),
+          (snap) => { if (isMounted.current) setAllDiscussions(snap.docs.map((d) => ({ id: d.id, ...d.data(), type: "discussion" }))); },
+          (error) => console.warn("Could not load profile discussions:", error)
+        );
+
+        const booksQuery = isMe
+          ? query(collection(db, "books"), where("authorId", "==", id))
+          : query(collection(db, "books"), where("authorId", "==", id), where("status", "==", "published"));
+        unsubBooks = onSnapshot(booksQuery, (snap) => {
+          if (isMounted.current) setAuthoredBooks(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        }, (error) => console.warn("Could not load profile books:", error));
+
+        if (isMe) unsubLikes = onSnapshot(
           collection(db, "users", id, "likedBooks"),
           async (snap) => {
             const ids = snap.docs.map((d) => d.id);
@@ -221,14 +268,37 @@ export default function ScholarProfileScreen() {
     return () => {
       unsubProfile?.();
       unsubWeaves?.();
+      unsubDiscussions?.();
+      unsubBooks?.();
       unsubLikes?.();
       unsubBookStats?.();
     };
-  }, [id, subscribeToBookStats]);
+  }, [id, subscribeToBookStats, authReady, isMe, currentUser?.uid]);
+
+  const handleSharePost = async (item: any) => {
+    try {
+      const result = await Share.share({ message: item.content || item.findings || item.title || "A post on Writha" });
+      const authorId = item.originalAuthorId || item.userId || item.authorId;
+      if (result.action === Share.sharedAction && authorId && authorId !== currentUser?.uid) {
+        await addDoc(collection(db, "users", authorId, "notifications"), {
+          type: "share",
+          message: `${currentUser?.displayName || "Someone"} shared your post`,
+          postId: item.originalId || item.id,
+          fromUserId: currentUser?.uid,
+          fromUserName: currentUser?.displayName || "Reader",
+          fromUserPhoto: currentUser?.photoURL || "",
+          read: false,
+          createdAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      console.error("Could not share profile post", error);
+    }
+  };
 
   const handleMoreOptions = (item: any) => {
     Alert.alert("SCHOLAR WEAVE", "Actions", [
-      { text: "Share", onPress: () => Share.share({ message: item.content || item.findings || item.title }) },
+      { text: "Share", onPress: () => handleSharePost(item) },
       { text: "Cancel", style: "cancel" },
     ]);
   };
@@ -272,7 +342,7 @@ export default function ScholarProfileScreen() {
   }
 
   const posts = allWeaves.filter((w) => w.type !== "discussion");
-  const discussions = allWeaves.filter((w) => w.type === "discussion");
+  const discussions = [...allDiscussions, ...allWeaves.filter((w) => w.type === "discussion")];
   // FIX #9: prefer stored count on profile doc to avoid flicker
   const weavesCount = profile?.weavesCount ?? allWeaves.length;
 
@@ -315,6 +385,10 @@ export default function ScholarProfileScreen() {
         <View style={styles.actionRow}>
           {isMe ? (
             <View style={styles.ownerActions}>
+              <TouchableOpacity style={[styles.ownerShortcut, { backgroundColor: colors.surface }]} onPress={() => router.push("/settings" as any)} accessibilityRole="button" accessibilityLabel="Open settings">
+                <Ionicons name="settings-outline" size={17} color={colors.primary} />
+                <Text style={[styles.ownerShortcutText, { color: colors.text }]}>Settings</Text>
+              </TouchableOpacity>
               <TouchableOpacity style={styles.editBtn} onPress={() => router.push("/edit-profile" as any)}>
                 <Ionicons name="pencil" size={16} color={THEME.accent} />
                 <Text style={styles.editBtnTxt}>Edit Profile</Text>
@@ -355,17 +429,28 @@ export default function ScholarProfileScreen() {
 
       </View>
 
+      {profileAccess === "restricted" ? (
+        <View style={[styles.privateNotice, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Ionicons name="lock-closed" size={23} color={colors.primary} />
+          <Text style={[styles.privateTitle, { color: colors.text }]}>This account is private</Text>
+          <Text style={[styles.privateSub, { color: colors.textMuted }]}>Follow this person to see their posts, discussions, and books.</Text>
+        </View>
+      ) : <>
       <View style={[styles.statsRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {[
           { label: "Followers", value: followCounts.followers },
           { label: "Following", value: followCounts.following },
           { label: "Weaves", value: weavesCount },
-          { label: "Books", value: libraryBooks.length },
+          { label: "Books", value: authoredBooks.length },
         ].map((s, i) => (
-          <View key={s.label} style={[styles.statBox, i < 3 && styles.statBorder]}>
+          <TouchableOpacity key={s.label} style={[styles.statBox, i < 3 && styles.statBorder]} onPress={() => {
+            if (s.label === "Followers" || s.label === "Following") router.push({ pathname: "/user/list", params: { type: s.label.toLowerCase(), uid: id } } as any);
+            else if (s.label === "Books") setActiveTab("Books");
+            else setActiveTab("Posts");
+          }} accessibilityRole="button" accessibilityLabel={`Open ${s.label}`}>
             <Text style={[styles.statValue, { color: colors.text }]}>{s.value}</Text>
             <Text style={[styles.statLabel, { color: colors.textMuted }]}>{s.label.toUpperCase()}</Text>
-          </View>
+          </TouchableOpacity>
         ))}
       </View>
 
@@ -402,9 +487,22 @@ export default function ScholarProfileScreen() {
         )}
 
         {/* FIX #1: horizontal ScrollView instead of FlatList nested inside ScrollView */}
-        {activeTab === "Books Read" && (
-          libraryBooks.length > 0
-            ? (
+        {activeTab === "Books" && (
+          authoredBooks.length > 0 || (isMe && libraryBooks.length > 0)
+            ? <>
+              {authoredBooks.length > 0 && <Text style={[styles.booksSectionTitle, { color: colors.textMuted }]}>PUBLISHED BOOKS</Text>}
+              {authoredBooks.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 20 }}>
+                {authoredBooks.map((item) => (
+                  <TouchableOpacity key={item.id} style={styles.bookWrap} onPress={() => router.push(`/book/${item.id}` as any)} activeOpacity={0.85}>
+                    <View style={styles.bookCoverFrame}>
+                      <Image source={{ uri: item.coverUrl || item.cover || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.title || "Book")}` }} style={styles.bookCover} />
+                    </View>
+                    <Text style={[styles.bookTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>}
+              {isMe && libraryBooks.length > 0 && <Text style={[styles.booksSectionTitle, { color: colors.textMuted, marginTop: 20 }]}>BOOKS YOU’VE READ</Text>}
+              {isMe && libraryBooks.length > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 20 }}>
                 {libraryBooks.map((item) => (
                   <View key={item.id} style={styles.bookWrap}>
@@ -422,7 +520,8 @@ export default function ScholarProfileScreen() {
                   </View>
                 ))}
               </ScrollView>
-            )
+              )}
+              </>
             : <View style={styles.emptyState}>
                 <Text style={{ fontSize: 40 }}>📚</Text>
                 <Text style={[styles.emptyTitle, { color: colors.text }]}>No Books Yet</Text>
@@ -430,6 +529,7 @@ export default function ScholarProfileScreen() {
               </View>
         )}
       </View>
+      </>}
 
       <View style={{ height: 100 }} />
     </ScrollView>
@@ -466,6 +566,10 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   ownerActions: { width: "100%", gap: 8, alignItems: "center" },
   ownerShortcut: { width: "100%", minHeight: 44, borderRadius: 14, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1, borderColor: THEME.border },
   ownerShortcutText: { fontSize: 13, fontWeight: "800" },
+  privateNotice: { marginHorizontal: 20, marginTop: 24, padding: 22, alignItems: "center", borderRadius: 18, borderWidth: 1, gap: 8 },
+  privateTitle: { fontSize: 16, fontWeight: "900" },
+  privateSub: { fontSize: 13, textAlign: "center", lineHeight: 19 },
+  booksSectionTitle: { fontSize: 10, fontWeight: "900", letterSpacing: 1, marginBottom: 10 },
   otherActions: { width: "100%", flexDirection: "row", alignItems: "center", gap: 10 },
   msgBtn: { flex: 1, minHeight: 48, borderRadius: 16, justifyContent: "center", alignItems: "center", flexDirection: "row", gap: 8 },
   msgBtnText: { fontSize: 14, fontWeight: "900" },

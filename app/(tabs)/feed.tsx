@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo, memo } from "react";
 import {
   View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity,
-  Image, StatusBar, RefreshControl, Alert, Share, Animated,
+  Image, StatusBar, RefreshControl, Alert, Animated,
   Dimensions, TextInput, Modal, ScrollView, Platform, TouchableWithoutFeedback, Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -324,6 +324,8 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
     review:        { icon: "shield-checkmark", color: THEME.accent      },
     mention:       { icon: "at-circle",        color: THEME.purpleLight },
     weave:         { icon: "feather",          color: "#F59E0B"         },
+    repost:        { icon: "repeat",           color: THEME.accent      },
+    share:         { icon: "share-social",     color: THEME.blue        },
     book_approved: { icon: "checkmark-circle", color: THEME.green       },
     book_rejected: { icon: "close-circle",     color: THEME.red         },
     default:       { icon: "notifications",    color: THEME.textMuted   },
@@ -456,42 +458,6 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
     } catch (e) { console.error(e); }
   };
 
-  const onShare = async () => {
-    const title = item.title || item.content?.slice(0, 80) || "Check this out";
-    const baseUrl = "https://writha-book-app.vercel.app";
-
-    const url =
-      item.type === "article"  ? `${baseUrl}/article/${item.id}`  :
-      item.type === "research" ? `${baseUrl}/research/${item.id}` :
-      item.type === "book"     ? `${baseUrl}/book/${item.bookId || item.id}` :
-      item.type === "weave" || (item.type === "re-weave" && item.sourceType === "weave") ? `${baseUrl}/weave/${item.originalId || item.id}` :
-      item.type === "re-weave" ? `${baseUrl}/discussion/${item.originalId || item.id}` :
-      item.type === "group_output" ? `${baseUrl}/group/${item.groupId}` :
-                                 `${baseUrl}/discussion/${item.id}`;
-
-    if (Platform.OS === "web") {
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: `${title} — Writha`, text: title, url });
-        } catch {
-          await navigator.clipboard.writeText(url);
-          window.alert("Link copied to clipboard!");
-        }
-      } else {
-        await navigator.clipboard.writeText(url);
-        window.alert("Link copied to clipboard!\n\n" + url);
-      }
-      return;
-    }
-    try {
-      await Share.share({
-        title: `${title} — Writha`,
-        message: Platform.OS === "android" ? `${title} — Writha\n${url}` : title,
-        url,
-      });
-    } catch (e) { console.error(e); }
-  };
-
   // FIX 2 & 6: Proper navigation for all post types including discussion
   const navigateToPost = () => {
     const postType = item.type === "re-weave" ? item.sourceType : item.type;
@@ -515,7 +481,7 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
 
   const handleSettings = () => {
     const baseOptions: any[] = [
-      { text: "📤 Share", onPress: onShare },
+      { text: "📤 Share", onPress: () => setShowPostShareModal(true) },
       { text: bookmarked ? "🔖 Saved" : "🔖 Bookmark", onPress: handleBookmark },
       { text: "🚫 Hide Post", onPress: () => showAlert("Hidden", "You won't see this post again.", [{ text: "OK" }]) },
       { text: "⚠️ Report", onPress: () => showAlert("Reported", "Thank you for keeping Writha safe.", [{ text: "OK" }]) },
@@ -833,9 +799,8 @@ const PostCard = memo(({ item, uid, userPhoto, userData, toggleLike, onProfilePr
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionBtn} onPress={() => setShowRepostModal(true)} activeOpacity={0.7}>
+        <TouchableOpacity style={styles.actionBtn} onPress={() => setShowRepostModal(true)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Repost">
           <Ionicons name="repeat-outline" size={19} color={THEME.textMuted} />
-          <Text style={styles.actionTxt}>Repost</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionBtn} onPress={() => setShowPostShareModal(true)}>
@@ -882,6 +847,7 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
   const [refreshing, setRefreshing] = useState(false);
   const [lastDoc, setLastDoc] = useState<any>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
   const [filterTab, setFilterTab] = useState("all");
   const [showNotifs, setShowNotifs] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -950,7 +916,8 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
             setPosts(items);
           })
           .finally(() => {
-            setLastDoc(snap.docs[snap.docs.length - 1]);
+            setLastDoc(snap.docs.at(-1) || null);
+            setHasMore(snap.docs.length === PAGE_SIZE);
             setLoading(false);
             setRefreshing(false);
           });
@@ -973,6 +940,7 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     setLastDoc(null);
+    setHasMore(true);
     fetchFeed();
   }, [fetchFeed]);
 
@@ -994,7 +962,7 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
   };
 
   const loadMore = async () => {
-    if (!lastDoc || loadingMore) return;
+    if (!lastDoc || loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
       const q = query(
@@ -1023,7 +991,8 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
         const pageKey = "page_" + (Math.floor(organicCount / PAGE_SIZE) + 1);
         return [...prev, ...injectAds(newItems, activeAds, pageKey)];
       });
-      setLastDoc(snap.docs[snap.docs.length - 1]);
+      setLastDoc(snap.docs.at(-1) || null);
+      setHasMore(snap.docs.length === PAGE_SIZE);
     } catch (e) { console.error(e); } 
     finally { setLoadingMore(false); }
   };
@@ -1050,7 +1019,6 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
           read: false,
           createdAt: serverTimestamp(),
         });
-        await updateDoc(doc(db, "users", post.userId), { hasUnread: true });
       }
     } catch (e) { console.error(e); }
   }, [uid, userData]);
@@ -1221,6 +1189,14 @@ export default function GlobalFeedTab({ embedded = false }: { embedded?: boolean
           loadingMore ? (
             <View style={styles.loadMoreIndicator}>
               <ActivityIndicator color={THEME.accent} size="small" />
+            </View>
+          ) : !hasMore && posts.length > 0 ? (
+            <View style={styles.endOfFeed}>
+              <Text style={styles.endOfFeedText}>Nothing else to see here.</Text>
+              <TouchableOpacity onPress={onRefresh} style={styles.endRefreshBtn} accessibilityRole="button">
+                <Ionicons name="refresh" size={14} color="#000" />
+                <Text style={styles.endRefreshText}>Refresh feed</Text>
+              </TouchableOpacity>
             </View>
           ) : undefined
         }
@@ -1413,6 +1389,10 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   
   // Loading & empty states
   loadMoreIndicator: { paddingVertical: 20, alignItems: "center" },
+  endOfFeed: { alignItems: "center", paddingVertical: 22, gap: 10 },
+  endOfFeedText: { color: THEME.textMuted, fontSize: 13, fontWeight: "700" },
+  endRefreshBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, backgroundColor: THEME.accent },
+  endRefreshText: { color: "#000", fontSize: 12, fontWeight: "900" },
   emptyState: { paddingVertical: 80, alignItems: "center" },
   emptyTitle: { color: THEME.text, fontSize: 18, fontWeight: "800", marginTop: 16 },
   emptySub: { color: THEME.textMuted, fontSize: 13, marginTop: 8, textAlign: "center", lineHeight: 20 },

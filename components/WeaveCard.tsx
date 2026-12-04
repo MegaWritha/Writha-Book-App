@@ -7,7 +7,7 @@ import { getScreenTheme } from '@/constants/colors';
 import CommentsModal from '@/components/CommentsModal';
 import {
   doc, onSnapshot, updateDoc, increment,
-  setDoc, deleteDoc, collection
+  setDoc, deleteDoc, collection, addDoc, serverTimestamp
 } from 'firebase/firestore';
 
 interface WeaveCardProps {
@@ -62,6 +62,19 @@ export const WeaveCard = ({ item, onMenuPress }: WeaveCardProps) => {
     } else {
       await setDoc(likeRef, { createdAt: new Date() });
       await updateDoc(weaveRef, { likesCount: increment(1) });
+      const authorId = item.userId || item.authorId;
+      if (authorId && authorId !== user.uid) {
+        await addDoc(collection(db, "users", authorId, "notifications"), {
+          type: "like",
+          message: `${user.displayName || "Someone"} liked your post`,
+          postId: item.id,
+          fromUserId: user.uid,
+          fromUserName: user.displayName || "Reader",
+          fromUserPhoto: user.photoURL || "",
+          read: false,
+          createdAt: serverTimestamp(),
+        });
+      }
     }
   };
 

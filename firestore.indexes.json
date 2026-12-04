@@ -39,6 +39,14 @@
         { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "authorName", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "books",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "authorId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

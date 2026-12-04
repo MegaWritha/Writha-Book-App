@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Image, Modal, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, FlatList, Image, Modal, Platform, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { collection, getDoc, getDocs, limit, query, where, doc } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, getDocs, limit, query, serverTimestamp, where } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
@@ -55,7 +55,27 @@ export default function PostShareModal({ visible, onClose, post }: Props) {
 
   const shareOutsideWritha = async () => {
     try {
-      await Share.share({ title: `${title} — Writha`, message: `${title}\n${url}`, url });
+      let didShare = false;
+      if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ title: `${title} — Writha`, text: title, url });
+        didShare = true;
+      } else {
+        const result = await Share.share({ title: `${title} — Writha`, message: `${title}\n${url}`, url });
+        didShare = result.action === Share.sharedAction;
+      }
+      const authorId = post?.originalAuthorId || post?.userId || post?.authorId;
+      if (didShare && uid && authorId && authorId !== uid) {
+        await addDoc(collection(db, "users", authorId, "notifications"), {
+          type: "share",
+          message: `${auth.currentUser?.displayName || "Someone"} shared your post`,
+          postId: post?.originalId || post?.id,
+          fromUserId: uid,
+          fromUserName: auth.currentUser?.displayName || "Reader",
+          fromUserPhoto: auth.currentUser?.photoURL || "",
+          read: false,
+          createdAt: serverTimestamp(),
+        });
+      }
     } catch (error) {
       console.error("Could not share post", error);
     }
@@ -63,7 +83,8 @@ export default function PostShareModal({ visible, onClose, post }: Props) {
 
   const sendToChat = (person: any) => {
     onClose();
-    router.push({ pathname: `/chat/${person.id}` as any, params: { shareTitle: title, shareUrl: url } });
+    const authorId = post?.originalAuthorId || post?.userId || post?.authorId || "";
+    router.push({ pathname: `/chat/${person.id}` as any, params: { shareTitle: title, shareUrl: url, shareAuthorId: authorId } });
   };
 
   return (

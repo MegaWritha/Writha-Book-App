@@ -16,6 +16,7 @@ export default function ShareModal({ visible, onClose, postData }: any) {
   const handleReWeave = async () => {
     if (!auth.currentUser) return;
     try {
+      const authorId = postData.originalAuthorId || postData.userId || postData.authorId;
       await addDoc(collection(db, "feed"), {
         ...postData,
         userId: auth.currentUser.uid,
@@ -26,9 +27,22 @@ export default function ShareModal({ visible, onClose, postData }: any) {
         authorPhoto: auth.currentUser.photoURL || null,
         sharedAt: serverTimestamp(),
         type: "re-weave",
-        originalId: postData.originalId || postData.id, // Keeps a reference to the source
-        sourceType: postData.type,
+        originalId: postData.originalId || postData.id,
+        originalAuthorId: authorId || null,
+        sourceType: postData.type === "re-weave" ? postData.sourceType : postData.type,
       });
+      if (authorId && authorId !== auth.currentUser.uid) {
+        await addDoc(collection(db, "users", authorId, "notifications"), {
+          type: "repost",
+          message: `${auth.currentUser.displayName || "Someone"} reposted your post`,
+          postId: postData.originalId || postData.id,
+          fromUserId: auth.currentUser.uid,
+          fromUserName: auth.currentUser.displayName || "Reader",
+          fromUserPhoto: auth.currentUser.photoURL || "",
+          read: false,
+          createdAt: serverTimestamp(),
+        }).catch((error) => console.warn("Repost saved; author notification failed", error));
+      }
       onClose();
     } catch (error) {
       console.error("Re-weave failed:", error);

@@ -5,7 +5,8 @@ export type TabType = "Chats" | "Friends" | "Groups";
 export type NotificationType = 
   | "like" | "comment" | "follow" | "purchase" | "review" 
   | "mention" | "weave" | "book_approved" | "book_rejected"
-  | "follow_request" | "follow_request_accepted" | "message" | "event_rsvp";
+  | "follow_request" | "follow_request_accepted" | "message" | "event_rsvp"
+  | "share" | "repost";
 
 export interface UserProfile {
   id: string;
