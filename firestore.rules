@@ -222,12 +222,16 @@ service cloud.firestore {
 
       allow create: if isAdmin() || (isSignedIn()
         && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.status == 'draft');
+        && request.resource.data.status == 'draft'
+        && !request.resource.data.keys().hasAny(['featuredSlot', 'featuredAt', 'isFeatured']));
 
       allow update: if isAdmin() || (
         isSignedIn()
         && resource.data.authorId == request.auth.uid
         && request.resource.data.authorId == resource.data.authorId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'featuredSlot', 'featuredAt', 'isFeatured'
+        ])
         && (
           (resource.data.status == 'draft' && request.resource.data.status in ['draft', 'submitted'])
           || (resource.data.status in ['rejected', 'ready', 'processing', 'processing_error']

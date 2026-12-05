@@ -12,6 +12,14 @@
       "collectionGroup": "books",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "featuredSlot", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "books",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "titleLower", "order": "ASCENDING" }
       ]

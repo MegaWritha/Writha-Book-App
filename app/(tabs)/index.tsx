@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useMemo } from "react";
 import {
   View, Text, StyleSheet, ScrollView, Image, TouchableOpacity,
-  TextInput, Dimensions, StatusBar, ActivityIndicator, FlatList,
-  Keyboard, Share, Animated,
+  TextInput, StatusBar, ActivityIndicator, FlatList,
+  Keyboard, Share, Animated, useWindowDimensions,
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -15,8 +15,6 @@ import {
 
 import CommentsModal from "@/components/CommentsModal";
 import { useTheme } from "@/contexts/ThemeContext";
-
-const { width } = Dimensions.get("window");
 
 const getTheme = (isDark: boolean) => isDark ? {
   bg: "#0F071A", ui: "#1E1135", ui2: "#2D1B4D",
@@ -37,7 +35,7 @@ const SectionHeader = ({
 }) => {
   const { isDark } = useTheme();
   const THEME = getTheme(isDark);
-  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const styles = useMemo(() => createStyles(getTheme(isDark)), [isDark]);
   return <View style={styles.sectionHeader}>
     <View style={styles.sectionHeaderLeft}>
       {icon && (
@@ -79,7 +77,7 @@ function FeedCard({
 }) {
   const { isDark } = useTheme();
   const THEME = getTheme(isDark);
-  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const styles = useMemo(() => createStyles(getTheme(isDark)), [isDark]);
   const router = useRouter();
   const user = auth.currentUser;
   const isLiked = item.likedBy?.includes(user?.uid);
@@ -265,13 +263,17 @@ function FeedFilterTabs({
 export default function HomeScreen() {
   const { isDark } = useTheme();
   const THEME = getTheme(isDark);
-  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const styles = useMemo(() => createStyles(getTheme(isDark)), [isDark]);
   const router = useRouter();
+  const { height: windowHeight } = useWindowDimensions();
+  const fabMenuHeight = Math.min(286, Math.max(200, windowHeight * 0.42));
   const user = auth.currentUser;
 
   const [displayName, setDisplayName] = useState("");
   const [userPhoto, setUserPhoto] = useState<string | null>(null);
   const [books, setBooks] = useState<any[]>([]);
+  const [featuredBook, setFeaturedBook] = useState<any | null>(null);
+  const [featuredBookError, setFeaturedBookError] = useState(false);
   const [weaves, setWeaves] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
   const [feedItems, setFeedItems] = useState<any[]>([]);
@@ -282,6 +284,7 @@ export default function HomeScreen() {
 
   const [fabOpen, setFabOpen] = useState(false);
   const fabAnim = useState(new Animated.Value(0))[0];
+  const [fabMenuAnim] = useState(() => new Animated.Value(0));
 
   const discussions = useMemo(
     () => feedItems.filter((f) => f.type === "discussion" || !f.type),
@@ -318,6 +321,25 @@ export default function HomeScreen() {
       (snap) => setBooks(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
     );
 
+    const unsubFeaturedBook = onSnapshot(
+      query(
+        collection(db, "books"),
+        where("status", "==", "published"),
+        where("featuredSlot", "==", "hero"),
+        limit(1)
+      ),
+      (snap) => {
+        const selected = snap.docs[0];
+        setFeaturedBook(selected ? { id: selected.id, ...selected.data() } : null);
+        setFeaturedBookError(false);
+      },
+      (error) => {
+        console.error("Featured book could not be loaded:", error);
+        setFeaturedBook(null);
+        setFeaturedBookError(true);
+      }
+    );
+
     const unsubWeaves = onSnapshot(
       query(collection(db, "weaves"), orderBy("createdAt", "desc"), limit(10)),
       (snap) => setWeaves(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
@@ -340,6 +362,7 @@ export default function HomeScreen() {
     return () => {
       unsubProfile();
       unsubBooks();
+      unsubFeaturedBook();
       unsubWeaves();
       unsubGroups();
       unsubFeed();
@@ -349,11 +372,24 @@ export default function HomeScreen() {
   const toggleFab = () => {
     const toVal = fabOpen ? 0 : 1;
     setFabOpen(!fabOpen);
-    Animated.spring(fabAnim, {
-      toValue: toVal,
-      useNativeDriver: true,
-      friction: 6,
-    }).start();
+    Animated.parallel([
+      Animated.spring(fabAnim, { toValue: toVal, useNativeDriver: true, friction: 7 }),
+      Animated.timing(fabMenuAnim, { toValue: toVal, duration: 230, useNativeDriver: false }),
+    ]).start();
+  };
+
+  const closeFab = () => {
+    if (!fabOpen) return;
+    setFabOpen(false);
+    Animated.parallel([
+      Animated.spring(fabAnim, { toValue: 0, useNativeDriver: true, friction: 7 }),
+      Animated.timing(fabMenuAnim, { toValue: 0, duration: 190, useNativeDriver: false }),
+    ]).start();
+  };
+
+  const openPublisher = (route: string) => {
+    closeFab();
+    router.push(route as any);
   };
 
   const fabRotate = fabAnim.interpolate({
@@ -467,10 +503,16 @@ export default function HomeScreen() {
           activeOpacity={0.85}
         >
           <View style={styles.bookCoverFrame}>
-            <Image
-              source={{ uri: item.coverUrl || item.cover || "https://picsum.photos/200/300" }}
-              style={styles.bookCover}
-            />
+            {item.coverUrl || item.cover ? (
+              <Image
+                source={{ uri: item.coverUrl || item.cover }}
+                style={styles.bookCover}
+              />
+            ) : (
+              <View style={[styles.bookCover, styles.bookCoverFallback]}>
+                <MaterialCommunityIcons name="book-open-page-variant" size={34} color={THEME.purpleLight} />
+              </View>
+            )}
             <View style={[styles.pricePill, isPaid && styles.pricePillPaid]}>
               <Text style={styles.priceText}>{isPaid ? `₦${item.price}` : "FREE"}</Text>
             </View>
@@ -615,6 +657,8 @@ export default function HomeScreen() {
         <TouchableOpacity
           onPress={() => router.push("/(tabs)/profile" as any)}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Open your profile"
         >
           {userPhoto ? (
             <Image source={{ uri: userPhoto }} style={styles.avatar} />
@@ -625,7 +669,6 @@ export default function HomeScreen() {
               </Text>
             </View>
           )}
-          <View style={styles.onlineDot} />
         </TouchableOpacity>
       </View>
 
@@ -648,6 +691,69 @@ export default function HomeScreen() {
           </TouchableOpacity>
         )}
       </View>
+
+      <Animated.View
+        pointerEvents={fabOpen ? "auto" : "none"}
+        accessibilityElementsHidden={!fabOpen}
+        importantForAccessibility={fabOpen ? "auto" : "no-hide-descendants"}
+        style={[
+          styles.fabMenuWrap,
+          {
+            height: fabMenuAnim.interpolate({ inputRange: [0, 1], outputRange: [0, fabMenuHeight] }),
+            opacity: fabMenuAnim,
+            transform: [{ translateY: fabMenuAnim.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }],
+          },
+        ]}
+      >
+        <View style={styles.fabMenu}>
+          <View style={styles.fabMenuHeader}>
+            <View>
+              <Text style={styles.fabMenuTitle}>Create on Writha</Text>
+              <Text style={styles.fabMenuHint}>Choose what you want to publish</Text>
+            </View>
+            <TouchableOpacity
+              onPress={closeFab}
+              style={styles.fabCloseButton}
+              accessibilityRole="button"
+              accessibilityLabel="Close publishing menu"
+            >
+              <Ionicons name="close" size={19} color={THEME.text} />
+            </TouchableOpacity>
+          </View>
+          <ScrollView style={styles.fabMenuScroll} showsVerticalScrollIndicator={false}>
+            <TouchableOpacity style={styles.fabMenuItem} onPress={() => openPublisher("/createArticle")} accessibilityRole="button">
+              <View style={[styles.fabMenuIcon, { backgroundColor: "#38BDF8" }]}>
+                <Ionicons name="newspaper-outline" size={19} color="#082F49" />
+              </View>
+              <View style={styles.fabMenuLabel}>
+                <Text style={styles.fabMenuLabelTxt}>Publish an Article</Text>
+                <Text style={styles.fabMenuLabelSub}>Share your knowledge, stories and opinions.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={17} color={THEME.textMuted} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.fabMenuItem} onPress={() => openPublisher("/createResearch")} accessibilityRole="button">
+              <View style={[styles.fabMenuIcon, { backgroundColor: THEME.purpleLight }]}>
+                <Ionicons name="flask-outline" size={19} color="#FFFFFF" />
+              </View>
+              <View style={styles.fabMenuLabel}>
+                <Text style={styles.fabMenuLabelTxt}>Create Research</Text>
+                <Text style={styles.fabMenuLabelSub}>Publish detailed studies and scholarly work.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={17} color={THEME.textMuted} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.fabMenuItem} onPress={() => openPublisher("/createDiscussion")} accessibilityRole="button">
+              <View style={[styles.fabMenuIcon, { backgroundColor: THEME.accent }]}>
+                <Ionicons name="chatbubbles-outline" size={19} color={THEME.bg} />
+              </View>
+              <View style={styles.fabMenuLabel}>
+                <Text style={styles.fabMenuLabelTxt}>Start a Discussion</Text>
+                <Text style={styles.fabMenuLabelSub}>Ask questions, share ideas and hear other perspectives.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={17} color={THEME.textMuted} />
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+      </Animated.View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -708,50 +814,73 @@ export default function HomeScreen() {
           </View>
         ) : (
           <>
-            {books.length > 0 && (
-              <View style={styles.section}>
-                <SectionHeader title="Featured Today" icon="star-four-points" />
+            <View style={styles.section}>
+                <SectionHeader
+                  title="Featured Today"
+                  subtitle={featuredBook ? "A selected book worth discovering." : undefined}
+                  icon="star-four-points"
+                />
+                {featuredBook ? (
                 <TouchableOpacity
                   style={styles.featuredBanner}
-                  onPress={() => {
-                    const f = books[0];
-                    router.push(
-                      f.price > 0
-                        ? (`/book/${f.id}/checkout` as any)
-                        : (`/book/${f.id}` as any)
-                    );
-                  }}
+                  onPress={() => router.push(`/book/${featuredBook.id}` as any)}
                   activeOpacity={0.9}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open featured book ${featuredBook.title || "book"} by ${featuredBook.authorName || "Writha Author"}`}
                 >
-                  <Image
-                    source={{
-                      uri: books[0].coverUrl || books[0].cover || "https://picsum.photos/400/200",
-                    }}
-                    style={styles.featuredImg}
-                    resizeMode="cover"
-                  />
+                  {featuredBook.coverUrl || featuredBook.cover ? (
+                    <Image
+                      source={{ uri: featuredBook.coverUrl || featuredBook.cover }}
+                      style={styles.featuredImg}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.featuredCoverFallback}>
+                      <MaterialCommunityIcons name="book-open-page-variant" size={46} color={THEME.purpleLight} />
+                    </View>
+                  )}
                   <View style={styles.featuredOverlay}>
                     <View style={styles.featuredBadge}>
-                      <Text style={styles.featuredBadgeTxt}>⭐ FEATURED</Text>
+                      <Text style={styles.featuredBadgeTxt}>FEATURED TODAY</Text>
                     </View>
                     <Text style={styles.featuredTitle} numberOfLines={2}>
-                      {books[0].title}
+                      {featuredBook.title}
                     </Text>
                     <Text style={styles.featuredAuthor}>
-                      {books[0].authorName || "Writha Author"}
+                      {featuredBook.authorName || "Writha Author"}
                     </Text>
-                    {books[0].price > 0 && (
+                    {featuredBook.price > 0 && (
                       <View style={styles.featuredPricePill}>
                         <Ionicons name="cart-outline" size={12} color="#000" />
                         <Text style={styles.featuredPriceTxt}>
-                          ₦{books[0].price} — Tap to Preview
+                          ₦{featuredBook.price} — Tap to Preview
                         </Text>
                       </View>
                     )}
                   </View>
                 </TouchableOpacity>
-              </View>
-            )}
+                ) : (
+                  <TouchableOpacity
+                    style={styles.featuredEmpty}
+                    onPress={() => router.push("/(tabs)/library" as any)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Browse published books"
+                  >
+                    <View style={styles.featuredEmptyIcon}>
+                      <MaterialCommunityIcons name="book-open-page-variant" size={25} color={THEME.purpleLight} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.featuredEmptyTitle}>
+                        {featuredBookError ? "Featured book is unavailable" : "No featured book today"}
+                      </Text>
+                      <Text style={styles.featuredEmptyText}>
+                        {featuredBookError ? "Tap to explore published books." : "Explore published books while our editors choose the next pick."}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={17} color={THEME.purpleLight} />
+                  </TouchableOpacity>
+                )}
+            </View>
 
             <View style={styles.section}>
               <SectionHeader title="Trending Books" icon="fire" onSeeAll={() => router.push("/(tabs)/library" as any)} />
@@ -840,52 +969,16 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      {fabOpen && (
-        <View style={styles.fabMenu}>
-          <TouchableOpacity
-            style={styles.fabMenuItem}
-            onPress={() => { setFabOpen(false); router.push("/createArticle" as any); }}
-          >
-            <View style={styles.fabMenuLabel}>
-              <Text style={styles.fabMenuLabelTxt}>Write Article</Text>
-              <Text style={styles.fabMenuLabelSub}>Long-form publishing</Text>
-            </View>
-            <View style={[styles.fabMenuIcon, { backgroundColor: "#38BDF8" }]}>
-              <Ionicons name="newspaper-outline" size={20} color="#000" />
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.fabMenuItem}
-            onPress={() => { setFabOpen(false); router.push("/createResearch" as any); }}
-          >
-            <View style={styles.fabMenuLabel}>
-              <Text style={styles.fabMenuLabelTxt}>Full Research</Text>
-              <Text style={styles.fabMenuLabelSub}>Thesis & scholarly work</Text>
-            </View>
-            <View style={[styles.fabMenuIcon, { backgroundColor: THEME.purpleLight }]}>
-              <Ionicons name="book-outline" size={20} color="#000" />
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.fabMenuItem}
-            onPress={() => { setFabOpen(false); router.push("/createDiscussion" as any); }}
-          >
-            <View style={styles.fabMenuLabel}>
-              <Text style={styles.fabMenuLabelTxt}>Discussion</Text>
-              <Text style={styles.fabMenuLabelSub}>Share a thought or idea</Text>
-            </View>
-            <View style={[styles.fabMenuIcon, { backgroundColor: THEME.accent }]}>
-              <Ionicons name="chatbubbles-outline" size={20} color="#000" />
-            </View>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      <TouchableOpacity style={styles.fab} onPress={toggleFab} activeOpacity={0.85}>
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={toggleFab}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={fabOpen ? "Close publishing menu" : "Open publishing menu"}
+        accessibilityState={{ expanded: fabOpen }}
+      >
         <Animated.View style={{ transform: [{ rotate: fabRotate }] }}>
-          <MaterialCommunityIcons name="pencil-plus" size={28} color="#000" />
+          <MaterialCommunityIcons name="pencil-plus" size={23} color="#FFFFFF" />
         </Animated.View>
       </TouchableOpacity>
 
@@ -903,31 +996,36 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   avatar: { width: 48, height: 48, borderRadius: 15, borderWidth: 2, borderColor: THEME.accent },
   avatarFallback: { backgroundColor: THEME.purple, justifyContent: "center", alignItems: "center" },
   avatarInitial: { color: THEME.accent, fontSize: 20, fontWeight: "900" },
-  onlineDot: { position: "absolute", bottom: -2, right: -2, width: 12, height: 12, borderRadius: 6, backgroundColor: THEME.green, borderWidth: 2, borderColor: THEME.bg },
   searchBar: { flexDirection: "row", alignItems: "center", backgroundColor: THEME.ui, marginHorizontal: 16, marginBottom: 8, borderRadius: 16, paddingHorizontal: 14, height: 48, borderWidth: 1, borderColor: THEME.ui2, gap: 10 },
   searchInput: { flex: 1, color: THEME.text, fontSize: 14 },
   section: { marginTop: 24 },
-  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, marginBottom: 14 },
-  sectionHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
+  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, marginBottom: 14, gap: 8 },
+  sectionHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 },
   sectionIconCircle: { width: 30, height: 30, borderRadius: 9, backgroundColor: THEME.accentDim, justifyContent: "center", alignItems: "center" },
-  sectionTitle: { color: THEME.text, fontSize: 16, fontWeight: "900" },
+  sectionTitle: { color: THEME.text, fontSize: 16, fontWeight: "900", flexShrink: 1 },
   sectionSubtitle: { color: THEME.textMuted, fontSize: 11, marginTop: 1 },
   seeAllBtn: { flexDirection: "row", alignItems: "center", gap: 3 },
   seeAllTxt: { color: THEME.purpleLight, fontSize: 12, fontWeight: "700" },
   emptyCard: { marginHorizontal: 16, backgroundColor: THEME.ui, borderRadius: 18, padding: 24, alignItems: "center", borderWidth: 1, borderColor: THEME.ui2 },
   emptyCardTxt: { color: THEME.textMuted, fontSize: 13, marginTop: 8, textAlign: "center" },
-  featuredBanner: { marginHorizontal: 16, height: 200, borderRadius: 22, overflow: "hidden", borderWidth: 1.5, borderColor: THEME.accent },
+  featuredBanner: { marginHorizontal: 16, height: 220, borderRadius: 20, overflow: "hidden", borderWidth: 1.5, borderColor: THEME.accent, backgroundColor: THEME.ui2 },
   featuredImg: { ...StyleSheet.absoluteFill },
-  featuredOverlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15,7,26,0.65)", padding: 20, justifyContent: "flex-end" },
+  featuredCoverFallback: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, justifyContent: "center", alignItems: "center", backgroundColor: THEME.ui2 },
+  featuredOverlay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(15,7,26,0.42)", padding: 20, justifyContent: "flex-end" },
   featuredBadge: { backgroundColor: THEME.accent, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, alignSelf: "flex-start", marginBottom: 8 },
   featuredBadgeTxt: { color: "#000", fontSize: 9, fontWeight: "900" },
-  featuredTitle: { color: THEME.text, fontSize: 20, fontWeight: "900", lineHeight: 26 },
-  featuredAuthor: { color: THEME.purpleLight, fontSize: 12, marginTop: 4 },
+  featuredTitle: { color: "#FFFFFF", fontSize: 20, fontWeight: "900", lineHeight: 26 },
+  featuredAuthor: { color: "#E0E7FF", fontSize: 12, marginTop: 4 },
   featuredPricePill: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: THEME.accent, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, alignSelf: "flex-start", marginTop: 10 },
   featuredPriceTxt: { color: "#000", fontSize: 11, fontWeight: "900" },
+  featuredEmpty: { marginHorizontal: 16, minHeight: 118, borderRadius: 18, padding: 16, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.ui2 },
+  featuredEmptyIcon: { width: 48, height: 54, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: THEME.accentDim },
+  featuredEmptyTitle: { color: THEME.text, fontSize: 14, fontWeight: "800" },
+  featuredEmptyText: { color: THEME.textMuted, fontSize: 12, lineHeight: 17, marginTop: 4 },
   bookCard: { width: 140 },
   bookCoverFrame: { borderRadius: 14, borderWidth: 2, borderColor: THEME.accent, overflow: "hidden", position: "relative" },
   bookCover: { width: 140, height: 196 },
+  bookCoverFallback: { alignItems: "center", justifyContent: "center", backgroundColor: THEME.ui2 },
   pricePill: { position: "absolute", top: 8, right: 8, backgroundColor: "rgba(0,0,0,0.75)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, borderWidth: 1, borderColor: THEME.accent },
   pricePillPaid: { borderColor: THEME.green },
   previewBadge: { position: "absolute", bottom: 8, left: 8, flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 },
@@ -978,11 +1076,17 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   searchResultTypeBadge: { backgroundColor: THEME.accentDim, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, alignSelf: "flex-start", marginBottom: 8 },
   searchResultTypeTxt: { color: THEME.accent, fontSize: 8, fontWeight: "900" },
   searchResultText: { color: THEME.text, fontSize: 13, fontWeight: "700", lineHeight: 19 },
-  fab: { position: "absolute", bottom: 32, right: 22, backgroundColor: THEME.accent, width: 60, height: 60, borderRadius: 20, justifyContent: "center", alignItems: "center", elevation: 8, shadowColor: THEME.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 8, zIndex: 100 },
-  fabMenu: { position: "absolute", bottom: 104, right: 22, zIndex: 99, alignItems: "flex-end", gap: 12 },
-  fabMenuItem: { flexDirection: "row", alignItems: "center", gap: 10 },
-  fabMenuLabel: { backgroundColor: THEME.ui, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: THEME.ui2 },
+  fab: { position: "absolute", bottom: 18, right: 18, backgroundColor: THEME.accent, width: 52, height: 52, borderRadius: 18, justifyContent: "center", alignItems: "center", elevation: 5, shadowColor: "#000000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, zIndex: 100 },
+  fabMenuWrap: { overflow: "hidden", marginHorizontal: 16, marginBottom: 10 },
+  fabMenu: { height: "100%", maxWidth: 560, alignSelf: "center", width: "100%", paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8, borderRadius: 18, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.ui2 },
+  fabMenuScroll: { flex: 1 },
+  fabMenuHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 4, paddingBottom: 6 },
+  fabMenuTitle: { color: THEME.text, fontWeight: "900", fontSize: 14 },
+  fabMenuHint: { color: THEME.textMuted, fontSize: 10, marginTop: 2 },
+  fabCloseButton: { width: 34, height: 34, borderRadius: 11, backgroundColor: THEME.ui2, alignItems: "center", justifyContent: "center" },
+  fabMenuItem: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 68, paddingHorizontal: 5, borderTopWidth: 1, borderTopColor: THEME.ui2 },
+  fabMenuLabel: { flex: 1, minWidth: 0 },
   fabMenuLabelTxt: { color: THEME.text, fontWeight: "800", fontSize: 13 },
-  fabMenuLabelSub: { color: THEME.textMuted, fontSize: 10, marginTop: 1 },
-  fabMenuIcon: { width: 44, height: 44, borderRadius: 14, justifyContent: "center", alignItems: "center" },
+  fabMenuLabelSub: { color: THEME.textMuted, fontSize: 10, lineHeight: 15, marginTop: 3, flexShrink: 1 },
+  fabMenuIcon: { width: 38, height: 38, borderRadius: 12, justifyContent: "center", alignItems: "center" },
 });

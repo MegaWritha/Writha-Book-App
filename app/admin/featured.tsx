@@ -1,19 +1,20 @@
 import { safeBack } from "@/lib/navigation";
 import React, { useEffect, useState, useMemo } from "react";
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
+  View, Text, StyleSheet, FlatList, ScrollView, TouchableOpacity,
   TextInput, Image, StatusBar, ActivityIndicator,
-  Platform, Alert,
+  Platform, Alert, Modal, Pressable,
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import {
   collection, query, where, onSnapshot,
-  updateDoc, doc, serverTimestamp, orderBy,
+  doc, serverTimestamp, getDoc, writeBatch,
 } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
 
 
 const showAlert = (
@@ -37,7 +38,7 @@ const showAlert = (
 type FeaturedSlot = "hero" | "trending" | "editors_pick" | "new_arrival" | null;
 
 const getFeaturedSlots = (THEME: ReturnType<typeof getScreenTheme>): { key: FeaturedSlot; label: string; icon: string; color: string; desc: string }[] => [
-  { key: "hero",         label: "Hero Banner",    icon: "star",           color: THEME.accent,  desc: "Top of home screen" },
+  { key: "hero",         label: "Featured Today", icon: "star",           color: THEME.accent,  desc: "Homepage feature banner" },
   { key: "trending",     label: "Trending",       icon: "trending-up",    color: THEME.red,     desc: "Trending section"   },
   { key: "editors_pick", label: "Editor's Pick",  icon: "ribbon",         color: THEME.purple,  desc: "Curated selection"  },
   { key: "new_arrival",  label: "New Arrival",    icon: "sparkles",       color: THEME.blue,    desc: "New books section"  },
@@ -46,72 +47,112 @@ const getFeaturedSlots = (THEME: ReturnType<typeof getScreenTheme>): { key: Feat
 export default function FeaturedScreen() {
   const { isDark } = useTheme();
   const THEME = getScreenTheme(isDark);
-  const styles = useMemo(() => createStyles(THEME), [isDark]);
-  const FEATURED_SLOTS = useMemo(() => getFeaturedSlots(THEME), [isDark]);
+  const styles = useMemo(() => createStyles(getScreenTheme(isDark)), [isDark]);
+  const FEATURED_SLOTS = useMemo(() => getFeaturedSlots(getScreenTheme(isDark)), [isDark]);
   const router = useRouter();
 
   const [loading,        setLoading]        = useState(true);
+  const [authChecking,   setAuthChecking]   = useState(true);
+  const [isAdmin,        setIsAdmin]        = useState(false);
+  const [error,          setError]          = useState("");
+  const [saving,         setSaving]         = useState(false);
   const [search,         setSearch]         = useState("");
   const [allBooks,       setAllBooks]       = useState<any[]>([]);
   const [featuredBooks,  setFeaturedBooks]  = useState<any[]>([]);
   const [selectedSlot,   setSelectedSlot]   = useState<FeaturedSlot>("hero");
   const [activeTab,      setActiveTab]      = useState<"featured" | "browse">("featured");
+  const [previewBook,    setPreviewBook]    = useState<any | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
+      if (!user) {
+        setAuthChecking(false);
+        setLoading(false);
+        router.replace("/login" as any);
+        return;
+      }
+      try {
+        const profile = await getDoc(doc(db, "users", user.uid));
+        if (!active) return;
+        const authorized = profile.exists() && profile.data().isAdmin === true;
+        setIsAdmin(authorized);
+        setAuthChecking(false);
+        if (!authorized) {
+          setLoading(false);
+          router.replace("/(tabs)" as any);
+        }
+      } catch (authError) {
+        console.error("Could not verify featured-content access:", authError);
+        if (active) {
+          setError("We couldn't verify administrator access. Try again when connected.");
+          setAuthChecking(false);
+          setLoading(false);
+        }
+      }
+    });
+    return () => { active = false; unsubscribe(); };
+  }, [router]);
 
   // ── LOAD PUBLISHED BOOKS ─────────────────────────────────────────
   useEffect(() => {
+    if (!isAdmin) return;
     const unsub = onSnapshot(
       query(collection(db, "books"), where("status", "==", "published")),
       (snap) => {
         const books = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         setAllBooks(books);
         setFeaturedBooks(books.filter((b: any) => b.featuredSlot));
+        setError("");
+        setLoading(false);
+      },
+      (loadError) => {
+        console.error("Could not load published books for featuring:", loadError);
+        setError("Published books could not be loaded. Check your connection and try again.");
         setLoading(false);
       }
     );
     return () => unsub();
-  }, []);
+  }, [isAdmin]);
 
   // ── FEATURE A BOOK ───────────────────────────────────────────────
   const featureBook = (book: any) => {
-    if (!selectedSlot) return;
-    const slotLabel = FEATURED_SLOTS.find((s) => s.key === selectedSlot)?.label;
+    if (isAdmin && selectedSlot) {
+      setError("");
+      setPreviewBook(book);
+    }
+  };
 
-    // Check if slot already taken
-    const existing = featuredBooks.find((b) => b.featuredSlot === selectedSlot);
-
-    showAlert(
-      "Feature This Book",
-      existing
-        ? `"${existing.title}" is currently in ${slotLabel}. Replace it with "${book.title}"?`
-        : `Add "${book.title}" to ${slotLabel}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: existing ? "Replace" : "Feature",
-          onPress: async () => {
-            try {
-              // Remove slot from existing book if any
-              if (existing && existing.id !== book.id) {
-                await updateDoc(doc(db, "books", existing.id), {
-                  featuredSlot: null,
-                  featuredAt:   null,
-                });
-              }
-              // Set new featured book
-              await updateDoc(doc(db, "books", book.id), {
-                featuredSlot: selectedSlot,
-                featuredAt:   serverTimestamp(),
-                isFeatured:   true,
-              });
-              showAlert("Featured ✅", `"${book.title}" is now in ${slotLabel}.`, [{ text: "OK" }]);
-              setActiveTab("featured");
-            } catch (e: any) {
-              showAlert("Error", e.message, [{ text: "OK" }]);
-            }
-          },
-        },
-      ]
-    );
+  const saveFeaturedBook = async () => {
+    if (!isAdmin || !selectedSlot || !previewBook || saving) return;
+    const slotLabel = FEATURED_SLOTS.find((slot) => slot.key === selectedSlot)?.label;
+    setSaving(true);
+    setError("");
+    try {
+      const batch = writeBatch(db);
+      featuredBooks
+        .filter((book) => book.featuredSlot === selectedSlot && book.id !== previewBook.id)
+        .forEach((book) => batch.update(doc(db, "books", book.id), {
+          featuredSlot: null,
+          featuredAt: null,
+          isFeatured: false,
+        }));
+      batch.update(doc(db, "books", previewBook.id), {
+        featuredSlot: selectedSlot,
+        featuredAt: serverTimestamp(),
+        isFeatured: true,
+      });
+      await batch.commit();
+      setPreviewBook(null);
+      setActiveTab("featured");
+      showAlert("Featured book updated", `“${previewBook.title}” is now in ${slotLabel}.`, [{ text: "OK" }]);
+    } catch (saveError: any) {
+      console.error("Could not update featured book:", saveError);
+      setError("The featured book could not be saved. Check your connection and administrator access, then try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   // ── UNFEATURE A BOOK ─────────────────────────────────────────────
@@ -125,14 +166,22 @@ export default function FeaturedScreen() {
           text: "Remove",
           style: "destructive",
           onPress: async () => {
+              setSaving(true);
             try {
-              await updateDoc(doc(db, "books", book.id), {
-                featuredSlot: null,
-                featuredAt:   null,
-                isFeatured:   false,
-              });
+              const batch = writeBatch(db);
+              const slotBooks = featuredBooks.filter((item) => item.featuredSlot === book.featuredSlot);
+              (slotBooks.length ? slotBooks : [book]).forEach((item) => batch.update(doc(db, "books", item.id), {
+                  featuredSlot: null,
+                  featuredAt: null,
+                  isFeatured: false,
+                }));
+              await batch.commit();
+              showAlert("Removed from Featured", `“${book.title}” is no longer featured.`, [{ text: "OK" }]);
             } catch (e: any) {
+              setError("The featured book could not be removed. Check your connection and administrator access, then try again.");
               showAlert("Error", e.message, [{ text: "OK" }]);
+            } finally {
+              setSaving(false);
             }
           },
         },
@@ -145,7 +194,7 @@ export default function FeaturedScreen() {
     b.authorName?.toLowerCase().includes(search.toLowerCase())
   );
 
-  if (loading) return (
+  if (loading || authChecking) return (
     <View style={styles.loader}>
       <ActivityIndicator size="large" color={THEME.accent} />
     </View>
@@ -179,6 +228,13 @@ export default function FeaturedScreen() {
         ))}
       </View>
 
+      {!!error && (
+        <View style={styles.errorBanner}>
+          <Ionicons name="alert-circle-outline" size={18} color={THEME.red} />
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      )}
+
       {/* ── FEATURED TAB ── */}
       {activeTab === "featured" && (
         <FlatList
@@ -208,10 +264,13 @@ export default function FeaturedScreen() {
                 {/* Featured book or empty */}
                 {featured ? (
                   <View style={styles.featuredBookRow}>
-                    <Image
-                      source={{ uri: featured.coverUrl || featured.cover || "https://picsum.photos/60/90" }}
-                      style={styles.featuredCover}
-                    />
+                    {featured.coverUrl || featured.cover ? (
+                      <Image source={{ uri: featured.coverUrl || featured.cover }} style={styles.featuredCover} />
+                    ) : (
+                      <View style={[styles.featuredCover, styles.coverPlaceholder]}>
+                        <MaterialCommunityIcons name="book-open-page-variant" size={22} color={THEME.purple} />
+                      </View>
+                    )}
                     <View style={{ flex: 1 }}>
                       <Text style={styles.featuredTitle} numberOfLines={2}>{featured.title}</Text>
                       <Text style={styles.featuredAuthor}>{featured.authorName}</Text>
@@ -287,10 +346,13 @@ export default function FeaturedScreen() {
               const isInSelectedSlot  = item.featuredSlot === selectedSlot;
               return (
                 <View style={[styles.bookRow, isInSelectedSlot && { borderColor: THEME.accent + "50" }]}>
-                  <Image
-                    source={{ uri: item.coverUrl || item.cover || "https://picsum.photos/50/75" }}
-                    style={styles.bookCover}
-                  />
+                  {item.coverUrl || item.cover ? (
+                    <Image source={{ uri: item.coverUrl || item.cover }} style={styles.bookCover} />
+                  ) : (
+                    <View style={[styles.bookCover, styles.coverPlaceholder]}>
+                      <MaterialCommunityIcons name="book-open-page-variant" size={20} color={THEME.purple} />
+                    </View>
+                  )}
                   <View style={{ flex: 1 }}>
                     <Text style={styles.bookTitle} numberOfLines={1}>{item.title}</Text>
                     <Text style={styles.bookAuthor}>{item.authorName}</Text>
@@ -307,7 +369,7 @@ export default function FeaturedScreen() {
                     onPress={() => featureBook(item)}
                   >
                     <Text style={styles.featureBtnTxt}>
-                      {isInSelectedSlot ? "Current" : "Feature"}
+                      {isInSelectedSlot ? "Current" : "Preview"}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -319,12 +381,85 @@ export default function FeaturedScreen() {
           />
         </View>
       )}
+
+      <Modal
+        visible={!!previewBook}
+        transparent
+        animationType="fade"
+        onRequestClose={() => { if (!saving) setPreviewBook(null); }}
+      >
+        <View style={styles.previewOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => { if (!saving) setPreviewBook(null); }}
+            accessibilityRole="button"
+            accessibilityLabel="Close book preview"
+          />
+          {previewBook && (
+            <View style={styles.previewCard}>
+              <View style={styles.previewHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.previewEyebrow}>HOMEPAGE PREVIEW</Text>
+                  <Text style={styles.previewTitle}>Featured Today</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => !saving && setPreviewBook(null)}
+                  style={styles.previewClose}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close preview"
+                >
+                  <Ionicons name="close" size={20} color={THEME.text} />
+                </TouchableOpacity>
+              </View>
+              <View style={styles.previewBookRow}>
+                {previewBook.coverUrl || previewBook.cover ? (
+                  <Image source={{ uri: previewBook.coverUrl || previewBook.cover }} style={styles.previewCover} />
+                ) : (
+                  <View style={[styles.previewCover, styles.coverPlaceholder]}>
+                    <MaterialCommunityIcons name="book-open-page-variant" size={26} color={THEME.purple} />
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.previewBookTitle}>{previewBook.title}</Text>
+                  <Text style={styles.previewBookAuthor}>{previewBook.authorName || "Writha Author"}</Text>
+                  <Text style={styles.previewBookStatus}>Published book · {slotLabelText(FEATURED_SLOTS, selectedSlot)}</Text>
+                </View>
+              </View>
+              <Text style={styles.previewDescription}>
+                This selection will appear on the homepage as soon as it is saved.
+              </Text>
+              {!!error && <Text style={styles.previewError}>{error}</Text>}
+              <View style={styles.previewActions}>
+                <TouchableOpacity
+                  style={styles.previewCancel}
+                  onPress={() => setPreviewBook(null)}
+                  disabled={saving}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.previewCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.previewSave}
+                  onPress={saveFeaturedBook}
+                  disabled={saving}
+                  accessibilityRole="button"
+                >
+                  {saving
+                    ? <ActivityIndicator size="small" color={THEME.accentText} />
+                    : <Text style={styles.previewSaveText}>Set as Featured</Text>}
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
 
-// Missing import for ScrollView in browse tab
-import { ScrollView } from "react-native";
+function slotLabelText(slots: ReturnType<typeof getFeaturedSlots>, selected: FeaturedSlot) {
+  return slots.find((slot) => slot.key === selected)?.label || "Featured slot";
+}
 
 const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
   container:        { flex: 1, backgroundColor: THEME.bg },
@@ -366,4 +501,25 @@ const createStyles = (THEME: ReturnType<typeof getScreenTheme>) => StyleSheet.cr
   featureBtn:       { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
   featureBtnTxt:    { color: THEME.accentText, fontWeight: "900", fontSize: 11 },
   emptyTxt:         { color: THEME.textMuted, fontSize: 13, textAlign: "center", marginTop: 40 },
+  errorBanner:      { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: THEME.red + "12", borderWidth: 1, borderColor: THEME.red + "40" },
+  errorText:        { color: THEME.red, fontSize: 12, lineHeight: 17, flex: 1 },
+  coverPlaceholder:{ backgroundColor: THEME.ui2, alignItems: "center", justifyContent: "center" },
+  previewOverlay:  { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(8, 12, 24, 0.62)", padding: 18 },
+  previewCard:     { width: "100%", maxWidth: 480, borderRadius: 22, padding: 20, backgroundColor: THEME.bg, borderWidth: 1, borderColor: THEME.ui2 },
+  previewHeader:   { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 },
+  previewEyebrow:  { color: THEME.purple, fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
+  previewTitle:    { color: THEME.text, fontSize: 19, fontWeight: "900", marginTop: 3 },
+  previewClose:    { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: THEME.ui },
+  previewBookRow:  { flexDirection: "row", alignItems: "center", gap: 14, padding: 12, borderRadius: 16, backgroundColor: THEME.ui },
+  previewCover:    { width: 72, height: 100, borderRadius: 10, borderWidth: 1, borderColor: THEME.ui2 },
+  previewBookTitle:{ color: THEME.text, fontSize: 16, lineHeight: 21, fontWeight: "900" },
+  previewBookAuthor:{ color: THEME.textMuted, fontSize: 13, marginTop: 5 },
+  previewBookStatus:{ color: THEME.purple, fontSize: 10, fontWeight: "700", marginTop: 10 },
+  previewDescription:{ color: THEME.textMuted, fontSize: 12, lineHeight: 18, marginTop: 14 },
+  previewError:    { color: THEME.red, fontSize: 12, lineHeight: 17, marginTop: 10 },
+  previewActions:  { flexDirection: "row", justifyContent: "flex-end", gap: 10, marginTop: 18 },
+  previewCancel:   { minHeight: 44, paddingHorizontal: 18, borderRadius: 12, justifyContent: "center", backgroundColor: THEME.ui },
+  previewCancelText:{ color: THEME.text, fontWeight: "800", fontSize: 12 },
+  previewSave:     { minHeight: 44, minWidth: 145, paddingHorizontal: 18, borderRadius: 12, justifyContent: "center", alignItems: "center", backgroundColor: THEME.accent },
+  previewSaveText: { color: THEME.accentText, fontWeight: "900", fontSize: 12 },
 });

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useMemo } from "react";
+import React, { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import {
   View,
   Text,
@@ -184,23 +184,33 @@ export default function SocialScreen() {
   const [requestLoading, setRequestLoading] = useState<Record<string, boolean>>({});
   const [joiningLoading, setJoiningLoading] = useState<Record<string, boolean>>({});
 
-  const tabAnim = useRef(new Animated.Value(0)).current;
+  const [tabAnim] = useState(() => new Animated.Value(0));
   const tabWidth = (width - 48) / 3;
   const searchDebounceRef = useRef<NodeJS.Timeout | undefined>(undefined);
+  const searchSequenceRef = useRef(0);
+
+  useEffect(() => () => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+  }, []);
 
   // ── SEARCH ──────────────────────────────────────────────────────
   const handleSearch = useCallback(
     (query: string) => {
       setSearchQuery(query);
+      const requestId = ++searchSequenceRef.current;
       if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
       if (query.trim().length < 2) {
         setSearching(false);
+        void searchUsers("");
         return;
       }
       setSearching(true);
       searchDebounceRef.current = setTimeout(async () => {
-        await searchUsers(query);
-        setSearching(false);
+        try {
+          await searchUsers(query);
+        } finally {
+          if (requestId === searchSequenceRef.current) setSearching(false);
+        }
       }, 400);
     },
     [searchUsers]
@@ -209,7 +219,6 @@ export default function SocialScreen() {
   // ── TAB SWITCH ───────────────────────────────────────────────────
   const switchTab = (tab: TabType, index: number) => {
     setActiveTab(tab);
-    setSearchQuery("");
     Animated.spring(tabAnim, {
       toValue: index * tabWidth,
       useNativeDriver: true,
@@ -320,7 +329,10 @@ export default function SocialScreen() {
     const otherId = c.participants?.find((p: string) => p !== userId);
     if (!otherId) return false;
     const user = chatUserData[otherId];
-    return user?.displayName?.toLowerCase().includes(searchQuery.toLowerCase()) || false;
+    const query = searchQuery.trim().replace(/^@/, "").toLowerCase();
+    return user?.displayName?.toLowerCase().includes(query)
+      || user?.username?.toLowerCase().includes(query)
+      || false;
   });
   const isMessageRequest = (chat: any) => {
     const otherId = chat.participants?.find((id: string) => id !== userId);
@@ -360,21 +372,11 @@ export default function SocialScreen() {
     }
   };
 
-  const filteredFriends = friends.filter(
-    (f) =>
-      !searchQuery ||
-      f.displayName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      f.username?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
   const publicGroupIds = new Set(publicGroups.map((g) => g.id));
   const searchableGroups = [...new Map([...groups, ...publicGroups].map((g) => [g.id, g])).values()];
   const filteredGroups = (searchQuery ? searchableGroups : groups).filter(
     (g) => !searchQuery || `${g.name || ""} ${g.topic || ""} ${g.type || ""}`.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
-  const displayFriends =
-    searchQuery.length >= 2 && activeTab === "Friends" ? searchResults : filteredFriends;
 
   // ── FOLLOW CATEGORIES ────────────────────────────────────────────
   const notMutual = followingIds.filter((id) => !followerIds.includes(id));
@@ -771,7 +773,7 @@ export default function SocialScreen() {
           <TextInput
             placeholder={
               activeTab === "Chats"
-                ? "Search chats..."
+                ? "Search chats or people..."
                 : activeTab === "Friends"
                 ? "Search any user by name or handle..."
                 : "Search groups..."
@@ -916,7 +918,7 @@ export default function SocialScreen() {
                 <View style={s.emptyState}>
                   <Text style={{ fontSize: 36 }}>🔍</Text>
                   <Text style={s.emptySubtitle}>
-                    No chats match "{searchQuery}"
+                    No chats match “{searchQuery}”
                   </Text>
                 </View>
               ) : (
@@ -926,6 +928,26 @@ export default function SocialScreen() {
                   renderItem={({ item }) => chatFolder === "requests" ? renderChatRequest(item) : renderChatCard({ item })}
                   scrollEnabled={false}
                 />
+              )}
+
+              {searchQuery.trim().length >= 2 && (
+                <View style={s.sectionBlock}>
+                  <View style={s.sectionHeaderRow}>
+                    <Text style={s.sectionTitle}>PEOPLE</Text>
+                    <Text style={s.sectionSub}>Search by name or @username</Text>
+                  </View>
+                  {searching ? (
+                    <ActivityIndicator color={THEME.accent} style={{ marginTop: 16 }} />
+                  ) : searchResults.length > 0 ? (
+                    <View style={[s.friendsGrid, { marginTop: 12 }]}>
+                      {searchResults.map((person) => renderPersonCard(person))}
+                    </View>
+                  ) : (
+                    <Text style={[s.emptySubtitle, { marginTop: 12 }]}>
+                      No people found for “{searchQuery}”. Try a username or a different name.
+                    </Text>
+                  )}
+                </View>
               )}
 
               {chatFolder === "inbox" && suggestions.filter((s) => !followingIds.includes(s.id)).length >
@@ -1040,7 +1062,7 @@ export default function SocialScreen() {
                     <View style={s.emptyState}>
                       <Text style={{ fontSize: 36 }}>🔍</Text>
                       <Text style={s.emptySubtitle}>
-                        No users found for "{searchQuery}"
+                        No users found for “{searchQuery}”
                       </Text>
                     </View>
                   ) : (
