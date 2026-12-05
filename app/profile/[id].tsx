@@ -118,11 +118,11 @@ export default function ScholarProfileScreen() {
       setProfileAccess("restricted");
       return;
     }
-    let active = true;
-    getDoc(doc(db, "users", id, "followers", currentUser.uid))
-      .then((snap) => { if (active) setProfileAccess(snap.exists() ? "allowed" : "restricted"); })
-      .catch(() => { if (active) setProfileAccess("restricted"); });
-    return () => { active = false; };
+    return onSnapshot(
+      doc(db, "users", id, "followers", currentUser.uid),
+      (snap) => setProfileAccess(snap.exists() ? "allowed" : "restricted"),
+      () => setProfileAccess("restricted")
+    );
   }, [profile?.privateAccount, authReady, isMe, currentUser?.uid, id]);
 
   useEffect(() => {
@@ -295,7 +295,7 @@ export default function ScholarProfileScreen() {
       unsubLikes?.();
       unsubBookStats?.();
     };
-  }, [id, subscribeToBookStats, authReady, isMe, currentUser?.uid]);
+  }, [id, subscribeToBookStats, authReady, isMe, currentUser?.uid, profileAccess]);
 
   const handleSharePost = async (item: any) => {
     try {

@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
-  Dimensions,
 } from "react-native";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -16,21 +15,15 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 import { db, auth } from "@/lib/firebase";
 import { setFollowStatus } from "@/lib/follow";
+import { friendsService } from "@/app/_social/services/firebaseService";
 import {
   collection,
   collectionGroup,
-  doc,
   query,
   where,
-  getDocs,
-  getDoc,
-  limit,
   onSnapshot,
 } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
-
-const { width } = Dimensions.get("window");
-
 
 export default function UserList() {
   const router = useRouter();
@@ -44,71 +37,55 @@ export default function UserList() {
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [requestedIds, setRequestedIds] = useState<string[]>([]);
 
-  useEffect(() => onAuthStateChanged(auth, (user) => setCurrentUserId(user?.uid)), []);
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    setCurrentUserId(user?.uid);
+    setFollowingIds([]);
+    setRequestedIds([]);
+    setResults([]);
+    setLoading(false);
+  }), []);
   useEffect(() => {
-    if (!currentUserId) {
-      setFollowingIds([]);
-      return;
-    }
+    if (!currentUserId) return;
     return onSnapshot(collection(db, "users", currentUserId, "following"), (snap) => {
       setFollowingIds(snap.docs.map((entry) => entry.id));
     });
   }, [currentUserId]);
   useEffect(() => {
-    if (!currentUserId) {
-      setRequestedIds([]);
-      return;
-    }
+    if (!currentUserId) return;
     const requests = query(collectionGroup(db, "followRequests"), where("fromUserId", "==", currentUserId));
     return onSnapshot(requests, (snap) => setRequestedIds(snap.docs.map((entry) => entry.ref.parent.parent?.id).filter((id): id is string => !!id)));
   }, [currentUserId]);
 
-  const handleSearch = async (text: string) => {
-    setSearchQuery(text);
-    const normalized = text.trim().replace(/^@/, "").toLowerCase();
-    if (normalized.length < 2) {
-      setResults([]);
-      return;
-    }
+  useEffect(() => {
+    const normalized = searchQuery.trim();
+    if (normalized.length < 2 || !currentUserId) return;
 
-    setLoading(true);
-    try {
-      const matches = new Map<string, any>();
-      const usernameIndex = await getDoc(doc(db, "usernames", normalized));
-      const indexedUserId = usernameIndex.exists() ? usernameIndex.data().uid : undefined;
-      if (indexedUserId && indexedUserId !== currentUserId) {
-        const exactUser = await getDoc(doc(db, "publicProfiles", indexedUserId));
-        if (exactUser.exists()) matches.set(exactUser.id, { id: exactUser.id, ...exactUser.data() });
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const matches = await friendsService.searchUsers(normalized, currentUserId, 20);
+        if (active) setResults(matches);
+      } catch (error) {
+        console.error("User search failed:", error);
+        if (active) setResults([]);
+      } finally {
+        if (active) setLoading(false);
       }
-      const addMatches = (docs: any[]) => {
-        docs.forEach((d) => {
-          const data = d.data();
-          const username = String(data.username || data.handle || "").replace(/^@/, "").toLowerCase();
-          const displayName = String(data.displayName || [data.firstName, data.lastName].filter(Boolean).join(" ") || "").toLowerCase();
-          if (d.id !== currentUserId && (username.startsWith(normalized) || displayName.startsWith(normalized))) {
-            matches.set(d.id, { id: d.id, ...data });
-          }
-        });
-      };
-      const indexedSearches = await Promise.allSettled([
-        getDocs(query(collection(db, "publicProfiles"), where("usernameLower", ">=", normalized), where("usernameLower", "<", normalized + "\uf8ff"), limit(20))),
-        getDocs(query(collection(db, "publicProfiles"), where("username", ">=", normalized), where("username", "<", normalized + "\uf8ff"), limit(20))),
-        getDocs(query(collection(db, "publicProfiles"), where("displayNameLower", ">=", normalized), where("displayNameLower", "<", normalized + "\uf8ff"), limit(20))),
-      ]);
-      indexedSearches.forEach((result) => {
-        if (result.status === "fulfilled") addMatches(result.value.docs);
-        else console.warn("Username search query failed:", result.reason);
-      });
-      if (matches.size < 20) {
-        const legacy = await getDocs(query(collection(db, "publicProfiles"), limit(500)));
-        addMatches(legacy.docs);
-      }
-      setResults([...matches.values()].slice(0, 20));
-    } catch (e) {
-      console.error("Search Error: ", e);
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, currentUserId]);
+
+  const handleSearch = (text: string) => {
+    setSearchQuery(text);
+    if (text.trim().length < 2) {
       setResults([]);
-    } finally {
       setLoading(false);
+    } else {
+      setLoading(true);
     }
   };
 

@@ -146,6 +146,7 @@ export default function SocialScreen() {
     followingIds,
     followerIds,
     followRequestIds,
+    receivedFollowRequests,
     suggestions,
     searchResults,
     groups,
@@ -980,6 +981,50 @@ export default function SocialScreen() {
                 </View>
               </View>
 
+              {receivedFollowRequests.length > 0 && (
+                <View style={s.followRequestsPanel}>
+                  <Text style={s.sectionTitle}>FOLLOW REQUESTS · {receivedFollowRequests.length}</Text>
+                  {receivedFollowRequests.map((request) => (
+                    <View key={request.id} style={s.followRequestRow}>
+                      <TouchableOpacity
+                        style={s.followRequestPerson}
+                        onPress={() => router.push(`/profile/${request.id}` as any)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${request.fromUsername || "user"}'s profile`}
+                      >
+                        <Avatar uri={request.fromImage} name={request.fromUsername} size={42} radius={14} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.followRequestName} numberOfLines={1}>{request.fromUsername || "Writha reader"}</Text>
+                          <Text style={s.followRequestSub}>Wants to follow you</Text>
+                        </View>
+                      </TouchableOpacity>
+                      <View style={s.receivedFollowRequestActions}>
+                        <TouchableOpacity
+                          style={s.acceptFollowRequestBtn}
+                          onPress={() => void handleFollowRequest(request.id, true)}
+                          disabled={!!requestLoading[request.id]}
+                          accessibilityRole="button"
+                          accessibilityLabel="Approve follow request"
+                        >
+                          {requestLoading[request.id]
+                            ? <ActivityIndicator size="small" color="#fff" />
+                            : <Text style={s.acceptFollowRequestTxt}>Approve</Text>}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={s.declineFollowRequestBtn}
+                          onPress={() => void handleFollowRequest(request.id, false)}
+                          disabled={!!requestLoading[request.id]}
+                          accessibilityRole="button"
+                          accessibilityLabel="Decline follow request"
+                        >
+                          <Text style={s.declineFollowRequestTxt}>Decline</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+
               {searchQuery.length >= 2 && (
                 <>
                   <Text style={s.sectionTitle}>
@@ -1573,6 +1618,12 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   tabCountTxt: { color: "#000", fontSize: 9, fontWeight: "900" },
   section: { paddingHorizontal: 16, paddingTop: 12 },
   sectionBlock: {},
+  followRequestsPanel: { marginTop: 18, marginBottom: 14, padding: 14, borderRadius: 16, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.border, gap: 10 },
+  followRequestRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 5 },
+  followRequestPerson: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
+  followRequestName: { color: THEME.text, fontSize: 12, fontWeight: "800" },
+  followRequestSub: { color: THEME.textMuted, fontSize: 10, marginTop: 3 },
+  receivedFollowRequestActions: { flexDirection: "row", alignItems: "center", gap: 6 },
   sectionHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",

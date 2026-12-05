@@ -155,12 +155,14 @@ export default function ChatScreen() {
     await runTransaction(db, async (transaction) => {
       const chatSnapshot = await transaction.get(chatRef);
       const chat = chatSnapshot.data() || {};
-      const receiverFollowing = await transaction.get(doc(db, "users", otherId, "following", currentUser));
+      // Read the receiver's exact follower edge for this sender. This lets the
+      // rules protect private social graphs while still checking message requests.
+      const receiverFollowsSender = await transaction.get(doc(db, "users", otherId, "followers", currentUser));
       const unreadCount = Number(chat.unreadCount?.[otherId] || 0);
       shouldNotifyReceiver = unreadCount === 0;
       const requestStatuses = chat.messageRequestStatusByUser || {};
       const requestStatusUpdates: Record<string, string> = {};
-      if (!receiverFollowing.exists() && requestStatuses[otherId] !== "accepted") {
+      if (!receiverFollowsSender.exists() && requestStatuses[otherId] !== "accepted") {
         requestStatusUpdates[`messageRequestStatusByUser.${otherId}`] = "pending";
       }
       if (requestStatuses[currentUser] === "pending") {

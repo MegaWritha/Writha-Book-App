@@ -165,6 +165,21 @@ export const friendsService = {
     );
   },
 
+  listenToFollowRequestsReceived(
+    userId: string,
+    onUpdate: (requests: Array<Record<string, any> & { id: string }>) => void,
+    onError?: (error: Error) => void
+  ) {
+    return onSnapshot(
+      collection(db, "users", userId, "followRequests"),
+      (snap) => onUpdate(snap.docs.map((entry) => ({ id: entry.id, ...entry.data() }))),
+      (error: any) => {
+        console.error("Received follow requests listener error:", error);
+        onError?.(error as Error);
+      }
+    );
+  },
+
   async fetchMutualFriends(
     followingIds: string[],
     followerIds: string[],
@@ -215,7 +230,12 @@ export const friendsService = {
       const indexedUserId = usernameIndex.exists() ? usernameIndex.data().uid : undefined;
       if (indexedUserId && indexedUserId !== userId) {
         const userDoc = await getDoc(doc(db, "publicProfiles", indexedUserId));
-        if (userDoc.exists()) results.set(userDoc.id, { id: userDoc.id, ...userDoc.data() } as UserProfile);
+        if (userDoc.exists()) {
+          const data = userDoc.data();
+          const indexedUsername = String(data.username || data.handle || "").replace(/^@/, "").toLowerCase();
+          // Ignore stale username-registry entries left by older profile edits.
+          if (indexedUsername === q) results.set(userDoc.id, { id: userDoc.id, ...data } as UserProfile);
+        }
       }
     } catch (error) {
       console.warn("Exact username lookup failed:", error);
@@ -254,15 +274,6 @@ export const friendsService = {
       else console.warn("A social search index could not be queried:", search.reason);
     }
 
-    // Some existing accounts lack normalized fields. Search a bounded set locally as a fallback.
-    if (results.size < limit_) {
-      try {
-        const legacy = await getDocs(firestoreQuery(collection(db, "publicProfiles"), limit(500)));
-        addMatches(legacy.docs);
-      } catch (error) {
-        console.error("Legacy user search failed:", error);
-      }
-    }
     return [...results.values()].slice(0, limit_);
   },
 

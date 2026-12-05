@@ -10,11 +10,12 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 // Using @ alias for absolute path safety
 import { db, auth } from "@/lib/firebase";
+import { setFollowStatus } from "@/lib/follow";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 import {
   collection, addDoc, query, orderBy,
-  onSnapshot, serverTimestamp, getDocs, doc, updateDoc, arrayUnion,
+  onSnapshot, serverTimestamp, getDocs, doc, updateDoc,
   increment,
   deleteDoc,
   getDoc
@@ -140,7 +141,7 @@ export default function DiscussionComments() {
     const user = auth.currentUser;
     if (!user) return;
     try {
-      await updateDoc(doc(db, "users", user.uid), { following: arrayUnion(targetUserId) });
+      await setFollowStatus(user.uid, targetUserId, true);
       Alert.alert("Success", "Following author");
     } catch (e) {
       console.error(e);

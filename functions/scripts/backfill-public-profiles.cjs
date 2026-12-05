@@ -16,17 +16,46 @@ const db = getFirestore();
 
 const allowedFields = [
   "username", "usernameLower", "handle", "displayName", "displayNameLower",
-  "bio", "website", "profilePic", "photoURL", "photo", "coverPic",
+  "searchKeywords", "bio", "website", "profilePic", "photoURL", "photo", "coverPic",
   "privateAccount", "showActivity", "isOnline", "isAuthor", "isVerified",
-  "weaveCount", "booksPublished", "researchPublished", "createdAt",
+  "weaveCount", "booksPublished", "articlesPublished", "researchPublished",
+  "publishedWorksCount", "authorTier", "authorBadgeLabel", "createdAt",
 ];
+const preserveCurrentFields = new Set([
+  "isOnline", "isAuthor", "isVerified", "weaveCount", "booksPublished",
+  "articlesPublished", "researchPublished", "publishedWorksCount",
+  "authorTier", "authorBadgeLabel", "createdAt",
+]);
 
-function toPublicProfile(uid, source) {
+function buildSearchKeywords(source) {
+  const identity = [
+    source.usernameLower, source.username, source.handle,
+    source.displayNameLower, source.displayName, source.fullName,
+    source.firstName, source.lastName,
+  ].filter((value) => typeof value === "string").join(" ");
+  const words = identity.toLowerCase().replace(/^@/gm, "").split(/[^a-z0-9_]+/).filter(Boolean);
+  return [...new Set(words.flatMap((word) =>
+    Array.from({ length: Math.min(word.length, 32) - 1 }, (_, index) => word.slice(0, index + 2))
+  ))];
+}
+
+function toPublicProfile(uid, source, existing = {}) {
   const publicProfile = { uid };
   for (const field of allowedFields) {
-    if (source[field] !== undefined) publicProfile[field] = source[field];
+    if (preserveCurrentFields.has(field) && existing[field] !== undefined) {
+      publicProfile[field] = existing[field];
+    } else if (source[field] !== undefined) {
+      publicProfile[field] = source[field];
+    }
   }
-  if (!publicProfile.displayName) publicProfile.displayName = publicProfile.username || "Writha reader";
+  if (!publicProfile.displayName) {
+    publicProfile.displayName = [source.firstName, source.lastName].filter((value) => typeof value === "string" && value.trim()).join(" ")
+      || source.fullName
+      || publicProfile.username
+      || "Writha reader";
+  }
+  if (!publicProfile.displayNameLower) publicProfile.displayNameLower = publicProfile.displayName.toLowerCase();
+  publicProfile.searchKeywords = buildSearchKeywords(source);
   return publicProfile;
 }
 
@@ -43,8 +72,11 @@ async function main() {
 
     if (apply) {
       const batch = db.batch();
-      for (const userDoc of snapshot.docs) {
-        batch.set(db.collection("publicProfiles").doc(userDoc.id), toPublicProfile(userDoc.id, userDoc.data()));
+      const profileRefs = snapshot.docs.map((userDoc) => db.collection("publicProfiles").doc(userDoc.id));
+      const existingProfiles = await db.getAll(...profileRefs);
+      for (let index = 0; index < snapshot.docs.length; index++) {
+        const userDoc = snapshot.docs[index];
+        batch.set(profileRefs[index], toPublicProfile(userDoc.id, userDoc.data(), existingProfiles[index].data() || {}), { merge: true });
       }
       await batch.commit();
     }

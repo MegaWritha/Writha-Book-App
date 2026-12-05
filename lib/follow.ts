@@ -4,6 +4,8 @@ import {
   doc,
   runTransaction,
   serverTimestamp,
+  setDoc,
+  updateDoc,
 } from "firebase/firestore";
 
 /** Keep both sides of a follow relationship in sync as one Firestore write. */
@@ -23,8 +25,12 @@ export async function setFollowStatus(
   const profileRef = doc(db, "users", currentUserId);
   const targetProfileRef = doc(db, "publicProfiles", targetUserId);
   const requestRef = doc(db, "users", targetUserId, "followRequests", currentUserId);
+  let notificationToSend: { ref: any; data: Record<string, any> } | null = null;
+  let notificationToCancel: string | null = null;
 
   await runTransaction(db, async (transaction) => {
+    notificationToSend = null;
+    notificationToCancel = null;
     const following = await transaction.get(followingRef);
     const follower = await transaction.get(followerRef);
     const request = await transaction.get(requestRef);
@@ -35,6 +41,9 @@ export async function setFollowStatus(
     if (!shouldFollow && !relationshipExists && !request.exists()) return;
 
     if (shouldFollow) {
+      if (!targetProfile?.exists()) {
+        throw new Error("This account is no longer available to follow.");
+      }
       const isNewFollow = !following.exists();
       const profile = profileSnapshot?.data() || {};
       const fromUsername = profile.username || profile.displayName || profile.fullName || auth.currentUser?.displayName || "A reader";
@@ -45,39 +54,34 @@ export async function setFollowStatus(
         transaction.set(requestRef, {
           fromUserId: currentUserId,
           fromUsername,
-          fromImage: profile.photoURL || profile.avatar || auth.currentUser?.photoURL || "",
+          fromImage: profile.profilePic || profile.photoURL || profile.avatar || auth.currentUser?.photoURL || "",
           createdAt: requestedAt,
           notificationId: requestNotificationRef.id,
         });
-        transaction.set(requestNotificationRef, {
+        notificationToSend = { ref: requestNotificationRef, data: {
           type: "follow_request",
           requestStatus: "pending",
           fromId: currentUserId,
           fromUserId: currentUserId,
           fromUsername,
-          fromImage: profile.photoURL || profile.avatar || auth.currentUser?.photoURL || "",
+          fromImage: profile.profilePic || profile.photoURL || profile.avatar || auth.currentUser?.photoURL || "",
           message: `${fromUsername} requested to follow you.`,
           read: false,
           createdAt: requestedAt,
           timestamp: requestedAt,
-        });
+        } };
         return;
       }
       if (request.exists()) {
         transaction.delete(requestRef);
         const oldNotificationId = request.data()?.notificationId;
-        if (oldNotificationId) {
-          transaction.update(doc(db, "users", targetUserId, "notifications", oldNotificationId), {
-            read: true,
-            requestStatus: "cancelled",
-          });
-        }
+        if (oldNotificationId) notificationToCancel = oldNotificationId;
       }
       const followedAt = serverTimestamp();
       transaction.set(followingRef, { uid: targetUserId, followedAt });
       transaction.set(followerRef, { uid: currentUserId, followedAt });
       if (isNewFollow) {
-        transaction.set(notificationRef, {
+        notificationToSend = { ref: notificationRef, data: {
           type: "follow",
           fromId: currentUserId,
           fromUserId: currentUserId,
@@ -87,7 +91,7 @@ export async function setFollowStatus(
           read: false,
           createdAt: followedAt,
           timestamp: followedAt,
-        });
+        } };
       }
     } else {
       if (following.exists()) transaction.delete(followingRef);
@@ -95,15 +99,31 @@ export async function setFollowStatus(
       if (request.exists()) {
         transaction.delete(requestRef);
         const oldNotificationId = request.data()?.notificationId;
-        if (oldNotificationId) {
-          transaction.update(doc(db, "users", targetUserId, "notifications", oldNotificationId), {
-            read: true,
-            requestStatus: "cancelled",
-          });
-        }
+        if (oldNotificationId) notificationToCancel = oldNotificationId;
       }
     }
   });
+
+  // Follow state is the source of truth; optional notification preferences must
+  // not roll back or block a relationship change.
+  if (notificationToCancel) {
+    try {
+      await updateDoc(doc(db, "users", targetUserId, "notifications", notificationToCancel), {
+        read: true,
+        requestStatus: "cancelled",
+      });
+    } catch (error) {
+      console.warn("Follow request changed, but its notification could not be updated:", error);
+    }
+  }
+  const pendingNotification = notificationToSend as { ref: any; data: Record<string, any> } | null;
+  if (pendingNotification) {
+    try {
+      await setDoc(pendingNotification.ref, pendingNotification.data);
+    } catch (error) {
+      console.warn("Follow changed, but its notification could not be delivered:", error);
+    }
+  }
 }
 
 export async function acceptFollowRequest(recipientId: string, requesterId: string): Promise<void> {
@@ -115,24 +135,23 @@ export async function acceptFollowRequest(recipientId: string, requesterId: stri
   const followerRef = doc(db, "users", recipientId, "followers", requesterId);
   const profileRef = doc(db, "users", recipientId);
   const acceptedNotificationRef = doc(collection(db, "users", requesterId, "notifications"));
+  let requestNotificationId: string | undefined;
+  let acceptedNotification: Record<string, any> | null = null;
 
   await runTransaction(db, async (transaction) => {
+    requestNotificationId = undefined;
+    acceptedNotification = null;
     const request = await transaction.get(requestRef);
     if (!request.exists()) return;
     const profileSnapshot = await transaction.get(profileRef);
     const profile = profileSnapshot.data() || {};
     const name = profile.fullName || profile.displayName || profile.username || auth.currentUser?.displayName || "A reader";
-    const requestNotificationId = request.data().notificationId;
-    transaction.set(requesterFollowingRef, { uid: recipientId, followedAt: serverTimestamp() });
-    transaction.set(followerRef, { uid: requesterId, followedAt: serverTimestamp() });
+    requestNotificationId = request.data().notificationId;
+    const followedAt = serverTimestamp();
+    transaction.set(requesterFollowingRef, { uid: recipientId, followedAt });
+    transaction.set(followerRef, { uid: requesterId, followedAt });
     transaction.delete(requestRef);
-    if (requestNotificationId) {
-      transaction.update(doc(db, "users", recipientId, "notifications", requestNotificationId), {
-        read: true,
-        requestStatus: "accepted",
-      });
-    }
-    transaction.set(acceptedNotificationRef, {
+    acceptedNotification = {
       type: "follow_request_accepted",
       fromId: recipientId,
       fromUserId: recipientId,
@@ -140,8 +159,26 @@ export async function acceptFollowRequest(recipientId: string, requesterId: stri
       message: `${name} accepted your follow request.`,
       read: false,
       createdAt: serverTimestamp(),
-    });
+    };
   });
+
+  if (requestNotificationId) {
+    try {
+      await updateDoc(doc(db, "users", recipientId, "notifications", requestNotificationId), {
+        read: true,
+        requestStatus: "accepted",
+      });
+    } catch (error) {
+      console.warn("Follow was accepted, but its request notification could not be updated:", error);
+    }
+  }
+  if (acceptedNotification) {
+    try {
+      await setDoc(acceptedNotificationRef, acceptedNotification);
+    } catch (error) {
+      console.warn("Follow request was accepted, but its notification could not be delivered:", error);
+    }
+  }
 }
 
 export async function declineFollowRequest(recipientId: string, requesterId: string): Promise<void> {
@@ -149,18 +186,23 @@ export async function declineFollowRequest(recipientId: string, requesterId: str
     throw new Error("Sign in to manage this follow request.");
   }
   const requestRef = doc(db, "users", recipientId, "followRequests", requesterId);
+  let requestNotificationId: string | undefined;
   await runTransaction(db, async (transaction) => {
     const request = await transaction.get(requestRef);
     if (!request.exists()) return;
-    const requestNotificationId = request.data().notificationId;
+    requestNotificationId = request.data().notificationId;
     transaction.delete(requestRef);
-    if (requestNotificationId) {
-      transaction.update(doc(db, "users", recipientId, "notifications", requestNotificationId), {
+  });
+  if (requestNotificationId) {
+    try {
+      await updateDoc(doc(db, "users", recipientId, "notifications", requestNotificationId), {
         read: true,
         requestStatus: "declined",
       });
+    } catch (error) {
+      console.warn("Follow request was declined, but its notification could not be updated:", error);
     }
-  });
+  }
 }
 
 export async function toggleFollow(

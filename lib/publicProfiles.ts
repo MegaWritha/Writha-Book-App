@@ -35,8 +35,11 @@ export function buildPublicProfile(uid: string, source: Record<string, any>) {
   for (const field of PUBLIC_PROFILE_FIELDS) {
     if (source[field] !== undefined) profile[field] = source[field];
   }
-  if (!profile.displayName && source.username !== undefined) {
-    profile.displayName = profile.username || "Writha reader";
+  if (!profile.displayName) {
+    profile.displayName = getDisplayName(source);
+  }
+  if (!profile.displayNameLower && profile.displayName) {
+    profile.displayNameLower = String(profile.displayName).toLowerCase();
   }
   if (hasPublicSearchIdentity(source)) {
     profile.searchKeywords = buildSearchKeywords({ ...source, ...profile });
@@ -47,6 +50,14 @@ export function buildPublicProfile(uid: string, source: Record<string, any>) {
 function hasPublicSearchIdentity(source: Record<string, any>) {
   return ["username", "usernameLower", "handle", "displayName", "displayNameLower", "firstName", "lastName", "fullName"]
     .some((field) => source[field] !== undefined);
+}
+
+function getDisplayName(source: Record<string, any>) {
+  return source.displayName
+    || [source.firstName, source.lastName].filter((value) => typeof value === "string" && value.trim()).join(" ")
+    || source.fullName
+    || source.username
+    || (hasPublicSearchIdentity(source) ? "Writha reader" : undefined);
 }
 
 function buildSearchKeywords(source: Record<string, any>): string[] {
@@ -76,8 +87,11 @@ function buildEditablePublicProfile(uid: string, source: Record<string, any>) {
   for (const field of editableFields) {
     if (source[field] !== undefined) profile[field] = source[field];
   }
-  if (!profile.displayName && source.username !== undefined) {
-    profile.displayName = profile.username || "Writha reader";
+  if (!profile.displayName) {
+    profile.displayName = getDisplayName(source);
+  }
+  if (!profile.displayNameLower && profile.displayName) {
+    profile.displayNameLower = String(profile.displayName).toLowerCase();
   }
   if (hasPublicSearchIdentity(source)) {
     profile.searchKeywords = buildSearchKeywords({ ...source, ...profile });

@@ -9,7 +9,7 @@ import { useRouter } from "expo-router";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 import { auth, db } from "@/lib/firebase";
-import { doc, onSnapshot, writeBatch } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, serverTimestamp, writeBatch } from "firebase/firestore";
 import * as ImagePicker from "expo-image-picker";
 import { buildPublicProfile } from "@/lib/publicProfiles";
 
@@ -25,6 +25,7 @@ export default function EditProfileScreen() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
+  const [originalUsername, setOriginalUsername] = useState("");
   const [bio, setBio] = useState("");
   const [website, setWebsite] = useState("");
   const [profilePic, setProfilePic] = useState("");
@@ -38,6 +39,7 @@ export default function EditProfileScreen() {
         setFirstName(data.firstName || "");
         setLastName(data.lastName || "");
         setUsername(data.username || "");
+        setOriginalUsername(String(data.username || "").replace(/^@/, "").toLowerCase());
         setBio(data.bio || "");
         setWebsite(data.website || "");
         setProfilePic(data.profilePic || "");
@@ -68,20 +70,27 @@ export default function EditProfileScreen() {
       Alert.alert("Error", "First name cannot be empty.");
       return;
     }
-    if (!username.trim()) {
-      Alert.alert("Error", "Username cannot be empty.");
+    const cleanUsername = username.trim().replace(/^@/, "").toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
+      Alert.alert("Error", "Username must be 3–20 letters, numbers, or underscores.");
       return;
     }
     setSaving(true);
     try {
+      const usernameRef = doc(db, "usernames", cleanUsername);
+      const usernameSnap = await getDoc(usernameRef);
+      if (usernameSnap.exists() && usernameSnap.data().uid !== user.uid) {
+        throw new Error("That username is already in use. Choose another one.");
+      }
+
       const changes = {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
         displayName: `${firstName.trim()} ${lastName.trim()}`.trim(),
         displayNameLower: `${firstName.trim()} ${lastName.trim()}`.trim().toLowerCase(),
-        username: username.trim().toLowerCase(),
-        usernameLower: username.trim().toLowerCase(),
+        username: cleanUsername,
+        usernameLower: cleanUsername,
         bio: bio.trim(),
         website: website.trim(),
         profilePic,
@@ -91,12 +100,23 @@ export default function EditProfileScreen() {
       const batch = writeBatch(db);
       batch.update(doc(db, "users", user.uid), changes);
       batch.set(doc(db, "publicProfiles", user.uid), buildPublicProfile(user.uid, changes), { merge: true });
+      if (!usernameSnap.exists()) {
+        batch.set(usernameRef, { uid: user.uid, createdAt: serverTimestamp() });
+      }
+      if (originalUsername && originalUsername !== cleanUsername) {
+        const oldUsernameRef = doc(db, "usernames", originalUsername);
+        const oldUsernameSnap = await getDoc(oldUsernameRef);
+        if (oldUsernameSnap.exists() && oldUsernameSnap.data().uid === user.uid) {
+          batch.delete(oldUsernameRef);
+        }
+      }
       await batch.commit();
+      setOriginalUsername(cleanUsername);
       Alert.alert("Success", "Profile updated successfully!", [
         { text: "OK", onPress: () => safeBack(router) }
       ]);
-    } catch (error) {
-      Alert.alert("Error", "Failed to update profile. Please try again.");
+    } catch (error: any) {
+      Alert.alert("Error", error?.message || "Failed to update profile. Please try again.");
     } finally {
       setSaving(false);
     }

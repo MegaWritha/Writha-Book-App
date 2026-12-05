@@ -20,6 +20,16 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
+    function canReadSocialGraph(userId) {
+      return isSignedIn() && (
+        isAdmin()
+        || request.auth.uid == userId
+        || (exists(/databases/$(database)/documents/publicProfiles/$(userId))
+          && get(/databases/$(database)/documents/publicProfiles/$(userId)).data.get('privateAccount', false) != true)
+        || exists(/databases/$(database)/documents/users/$(userId)/followers/$(request.auth.uid))
+      );
+    }
+
     function isChatParticipant(chatId) {
       return isSignedIn()
         && request.auth.uid in get(
@@ -60,19 +70,35 @@ service cloud.firestore {
       match /bookmarks/{docId} { allow read, write: if isOwner(userId); }
 
       match /following/{otherId} {
-        allow read: if isSignedIn();
-        allow create: if isOwner(userId)
+        allow get: if isSignedIn() && (request.auth.uid == otherId || canReadSocialGraph(userId));
+        allow list: if canReadSocialGraph(userId);
+        allow create: if (isOwner(userId)
+          && exists(/databases/$(database)/documents/publicProfiles/$(otherId))
+          && get(/databases/$(database)/documents/publicProfiles/$(otherId)).data.get('privateAccount', false) != true
+          && request.resource.data.keys().hasOnly(['uid', 'followedAt'])
+          && request.resource.data.uid == otherId)
           || (isSignedIn() && request.auth.uid == otherId
-            && exists(/databases/$(database)/documents/users/$(otherId)/followRequests/$(userId)));
+            && exists(/databases/$(database)/documents/users/$(otherId)/followRequests/$(userId))
+            && exists(/databases/$(database)/documents/publicProfiles/$(userId))
+            && request.resource.data.keys().hasOnly(['uid', 'followedAt'])
+            && request.resource.data.uid == userId);
         allow update: if isOwner(userId);
         allow delete: if isOwner(userId) || (isSignedIn() && request.auth.uid == otherId);
       }
       match /followers/{otherId} {
-        allow read: if isSignedIn();
+        allow get: if isSignedIn() && (request.auth.uid == otherId || canReadSocialGraph(userId));
+        allow list: if canReadSocialGraph(userId);
         allow create: if isSignedIn() && (
-          request.auth.uid == otherId
+          (request.auth.uid == otherId
+            && exists(/databases/$(database)/documents/publicProfiles/$(userId))
+            && get(/databases/$(database)/documents/publicProfiles/$(userId)).data.get('privateAccount', false) != true
+            && request.resource.data.keys().hasOnly(['uid', 'followedAt'])
+            && request.resource.data.uid == otherId)
           || (request.auth.uid == userId
-            && exists(/databases/$(database)/documents/users/$(userId)/followRequests/$(otherId))));
+            && exists(/databases/$(database)/documents/users/$(userId)/followRequests/$(otherId))
+            && exists(/databases/$(database)/documents/publicProfiles/$(otherId))
+            && request.resource.data.keys().hasOnly(['uid', 'followedAt'])
+            && request.resource.data.uid == otherId));
         allow update: if false;
         allow delete: if isOwner(userId) || (isSignedIn() && request.auth.uid == otherId);
       }
@@ -127,7 +153,10 @@ service cloud.firestore {
           'isAuthor', 'isVerified', 'weaveCount', 'booksPublished', 'articlesPublished',
           'researchPublished', 'publishedWorksCount', 'authorTier', 'authorBadgeLabel',
           'createdAt', 'updatedAt'
-        ]) && request.resource.data.uid == userId;
+        ]) && request.resource.data.uid == userId
+          && (!request.resource.data.keys().hasAny(['searchKeywords'])
+            || (request.resource.data.searchKeywords is list
+              && request.resource.data.searchKeywords.size() <= 400));
       }
 
       allow read: if isSignedIn();
@@ -522,7 +551,12 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
-        && request.auth.uid in request.resource.data.participants;
+        && request.resource.data.participants[0] != request.resource.data.participants[1]
+        && request.auth.uid in request.resource.data.participants
+        && ((request.resource.data.participants[0] == request.auth.uid
+            && exists(/databases/$(database)/documents/publicProfiles/$(request.resource.data.participants[1])))
+          || (request.resource.data.participants[1] == request.auth.uid
+            && exists(/databases/$(database)/documents/publicProfiles/$(request.resource.data.participants[0]))));
       match /messages/{messageId} {
         allow read: if isChatParticipant(chatId);
         allow create: if isChatParticipant(chatId)
@@ -530,6 +564,10 @@ service cloud.firestore {
         allow update: if isChatParticipant(chatId)
           && ((resource.data.senderId == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt', 'deletedFor']))
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+              && request.resource.data.read == true
+              && resource.data.get('read', false) == false
+              && resource.data.senderId != request.auth.uid)
             || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'isStarred'])
               && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
               && request.resource.data.get('isStarred', {}).diff(resource.data.get('isStarred', {})).affectedKeys().hasOnly([request.auth.uid])));
@@ -556,7 +594,10 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == username;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username != username;
     }
 
     // ===============================
