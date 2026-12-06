@@ -90,6 +90,7 @@ export default function WriteStudio() {
   const [fullContent, setFullContent] = useState("");
   const [chapters, setChapters] = useState([{ title: "Chapter 1", content: "" }]);
   const [imageLink, setImageLink] = useState("");
+  const [activeChapterIndex, setActiveChapterIndex] = useState(0);
   const [isFree, setIsFree] = useState(true);
   const [price, setPrice] = useState("");
   const [isMature, setIsMature] = useState(false);
@@ -764,6 +765,18 @@ export default function WriteStudio() {
     setImageLink("");
   };
 
+  const handleAddImageLink = () => {
+    if (manuscriptMode === "full") {
+      appendImageLink(fullContent, setFullContent);
+      return;
+    }
+
+    const targetChapter = chapters[activeChapterIndex] || chapters[chapters.length - 1];
+    if (!targetChapter) return;
+    const targetIndex = chapters.indexOf(targetChapter);
+    appendImageLink(targetChapter.content, (value) => updateChapter(targetIndex, "content", value));
+  };
+
   // COVER IMAGE PICKER
   const handlePickCover = async () => {
     try {
@@ -1198,6 +1211,36 @@ export default function WriteStudio() {
               Choose how you want to organise your manuscript.
             </Text>
 
+            <View style={[styles.imageLinkCard, { backgroundColor: T.ui, borderColor: T.ui3 }]}>
+              <Text style={[styles.imageLinkCardTitle, { color: T.text }]}>Add an image using a link</Text>
+              <View style={styles.imageLinkRow}>
+                <TextInput
+                  value={imageLink}
+                  onChangeText={setImageLink}
+                  placeholder="Paste a direct image URL (https://...)"
+                  placeholderTextColor={T.textMuted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  style={[styles.imageLinkInput, { backgroundColor: T.bg, color: T.text, borderColor: T.ui3 }]}
+                />
+                <TouchableOpacity
+                  onPress={handleAddImageLink}
+                  style={[styles.imageLinkButton, { backgroundColor: T.accent }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Insert image link into story"
+                >
+                  <Ionicons name="image-outline" size={17} color={T.bg} />
+                  <Text style={[styles.imageLinkButtonText, { color: T.bg }]}>Insert</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={[styles.imageLinkHint, { color: T.textMuted }]}>
+                {manuscriptMode === "full"
+                  ? "Adds the image at the end of your manuscript. Use a direct, publicly viewable HTTPS image URL."
+                  : `Adds it to Chapter ${activeChapterIndex + 1}. Tap that chapter's text first to select it.`}
+              </Text>
+            </View>
+
         <TouchableOpacity
           onPress={() => router.push({ pathname: "/publish/upload", params: { draftId: Array.isArray(id) ? id[0] : id } } as any)}
           style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, marginBottom: 14, borderRadius: 12, backgroundColor: T.ui, borderWidth: 1, borderColor: T.ui3 }}
@@ -1308,28 +1351,6 @@ export default function WriteStudio() {
                   </Text>
                 </View>
 
-                <Text style={[styles.label, { color: T.text }]}>Add an image to your story</Text>
-                <View style={styles.imageLinkRow}>
-                  <TextInput
-                    value={imageLink}
-                    onChangeText={setImageLink}
-                    placeholder="Paste a public image URL (https://...)"
-                    placeholderTextColor={T.textMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="url"
-                    style={[styles.imageLinkInput, { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 }]}
-                  />
-                  <TouchableOpacity
-                    onPress={() => appendImageLink(fullContent, setFullContent)}
-                    style={[styles.imageLinkButton, { backgroundColor: T.accent }]}
-                  >
-                    <Ionicons name="image-outline" size={17} color={T.bg} />
-                    <Text style={[styles.imageLinkButtonText, { color: T.bg }]}>Add Image</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text style={[styles.imageLinkHint, { color: T.textMuted }]}>Use a direct, publicly viewable HTTPS image link. It will be added to the end of your manuscript.</Text>
-
                 <TextInput
                   value={fullContent}
                   onChangeText={setFullContent}
@@ -1405,33 +1426,12 @@ export default function WriteStudio() {
                       ]}
                     />
 
-                    <Text style={[styles.label, { color: T.text }]}>Add an image to this chapter</Text>
-                    <View style={styles.imageLinkRow}>
-                      <TextInput
-                        value={imageLink}
-                        onChangeText={setImageLink}
-                        placeholder="Paste a public image URL (https://...)"
-                        placeholderTextColor={T.textMuted}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        keyboardType="url"
-                        style={[styles.imageLinkInput, { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 }]}
-                      />
-                      <TouchableOpacity
-                        onPress={() => appendImageLink(chapter.content, (value) => updateChapter(index, "content", value))}
-                        style={[styles.imageLinkButton, { backgroundColor: T.accent }]}
-                      >
-                        <Ionicons name="image-outline" size={17} color={T.bg} />
-                        <Text style={[styles.imageLinkButtonText, { color: T.bg }]}>Add Image</Text>
-                      </TouchableOpacity>
-                    </View>
-                    <Text style={[styles.imageLinkHint, { color: T.textMuted }]}>It will be added to the end of this chapter.</Text>
-
                     <TextInput
                       value={chapter.content}
                       onChangeText={(value) =>
                         updateChapter(index, "content", value)
                       }
+                      onFocus={() => setActiveChapterIndex(index)}
                       placeholder="Write this chapter..."
                       placeholderTextColor={T.textMuted}
                       multiline
@@ -2037,6 +2037,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 25,
     textAlignVertical: "top",
+  },
+  imageLinkCard: {
+    borderWidth: 1,
+    borderRadius: 13,
+    padding: 12,
+    marginBottom: 14,
+  },
+  imageLinkCardTitle: {
+    fontSize: 13,
+    fontWeight: "800",
   },
   imageLinkRow: {
     flexDirection: "row",
