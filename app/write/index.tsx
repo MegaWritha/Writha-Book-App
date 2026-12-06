@@ -80,6 +80,7 @@ export default function WriteStudio() {
   const [subtitle, setSubtitle] = useState("");
   const [authorName, setAuthorName] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
+  const [coverImageLink, setCoverImageLink] = useState("");
   const [coverLocalUri, setCoverLocalUri] = useState<string | null>(null);
   const [genre, setGenre] = useState("");
   const [customGenre, setCustomGenre] = useState("");
@@ -89,8 +90,6 @@ export default function WriteStudio() {
   const [manuscriptMode, setManuscriptMode] = useState<"chapters" | "full">("full");
   const [fullContent, setFullContent] = useState("");
   const [chapters, setChapters] = useState([{ title: "Chapter 1", content: "" }]);
-  const [imageLink, setImageLink] = useState("");
-  const [activeChapterIndex, setActiveChapterIndex] = useState(0);
   const [isFree, setIsFree] = useState(true);
   const [price, setPrice] = useState("");
   const [isMature, setIsMature] = useState(false);
@@ -106,6 +105,7 @@ export default function WriteStudio() {
     setFullContent(data.content || "");
     setDescription(data.description || "");
     setCoverUrl(data.coverUrl || data.cover || "");
+    setCoverImageLink(data.coverUrl || data.cover || "");
     setCoverLocalUri(data.coverLocalUri || null);
 
     const savedGenre = data.genre || "";
@@ -745,36 +745,23 @@ export default function WriteStudio() {
     );
   };
 
-  const appendImageLink = (content: string, update: (value: string) => void) => {
-    const candidate = imageLink.trim();
+  const applyCoverImageLink = () => {
+    const candidate = coverImageLink.trim();
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(candidate);
     } catch {
-      showAlert("Check image link", "Enter a complete image URL beginning with https://", [{ text: "OK" }]);
+      showAlert("Check cover image link", "Enter a complete, publicly viewable image URL beginning with https://", [{ text: "OK" }]);
       return;
     }
     if (parsedUrl.protocol !== "https:") {
-      showAlert("Check image link", "For safety, image links must begin with https://", [{ text: "OK" }]);
+      showAlert("Check cover image link", "For safety, cover image links must begin with https://", [{ text: "OK" }]);
       return;
     }
 
-    const imageBlock = `![Image](${parsedUrl.href})`;
-    const separator = content.length === 0 || content.endsWith("\n\n") ? "" : content.endsWith("\n") ? "\n" : "\n\n";
-    update(`${content}${separator}${imageBlock}\n\n`);
-    setImageLink("");
-  };
-
-  const handleAddImageLink = () => {
-    if (manuscriptMode === "full") {
-      appendImageLink(fullContent, setFullContent);
-      return;
-    }
-
-    const targetChapter = chapters[activeChapterIndex] || chapters[chapters.length - 1];
-    if (!targetChapter) return;
-    const targetIndex = chapters.indexOf(targetChapter);
-    appendImageLink(targetChapter.content, (value) => updateChapter(targetIndex, "content", value));
+    setCoverUrl(parsedUrl.href);
+    setCoverLocalUri(null);
+    setCoverImageLink(parsedUrl.href);
   };
 
   // COVER IMAGE PICKER
@@ -800,6 +787,7 @@ export default function WriteStudio() {
       });
 
       if (!result.canceled && result.assets?.length) {
+        setCoverImageLink("");
         setCoverLocalUri(result.assets[0].uri);
       }
     } catch (error) {
@@ -1021,11 +1009,36 @@ export default function WriteStudio() {
               )}
             </TouchableOpacity>
 
+            <Text style={[styles.label, { color: T.text }]}>Or use a cover image link</Text>
+            <View style={styles.coverLinkRow}>
+              <TextInput
+                value={coverImageLink}
+                onChangeText={setCoverImageLink}
+                placeholder="Paste a direct image URL (https://...)"
+                placeholderTextColor={T.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                style={[styles.coverLinkInput, { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 }]}
+                accessibilityLabel="Book cover image URL"
+              />
+              <TouchableOpacity
+                onPress={applyCoverImageLink}
+                style={[styles.coverLinkButton, { backgroundColor: T.accent }]}
+                accessibilityRole="button"
+                accessibilityLabel="Use link as book cover"
+              >
+                <Text style={[styles.coverLinkButtonText, { color: T.bg }]}>Use Link</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.coverLinkHint, { color: T.textMuted }]}>Use a public HTTPS link that points directly to the image. The preview updates when you tap Use Link.</Text>
+
             {finalCover ? (
               <TouchableOpacity
                 onPress={() => {
                   setCoverLocalUri(null);
                   setCoverUrl("");
+                  setCoverImageLink("");
                 }}
                 style={styles.removeCoverButton}
               >
@@ -1210,36 +1223,6 @@ export default function WriteStudio() {
             <Text style={[styles.sectionDescription, { color: T.textMuted }]}>
               Choose how you want to organise your manuscript.
             </Text>
-
-            <View style={[styles.imageLinkCard, { backgroundColor: T.ui, borderColor: T.ui3 }]}>
-              <Text style={[styles.imageLinkCardTitle, { color: T.text }]}>Add an image using a link</Text>
-              <View style={styles.imageLinkRow}>
-                <TextInput
-                  value={imageLink}
-                  onChangeText={setImageLink}
-                  placeholder="Paste a direct image URL (https://...)"
-                  placeholderTextColor={T.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  style={[styles.imageLinkInput, { backgroundColor: T.bg, color: T.text, borderColor: T.ui3 }]}
-                />
-                <TouchableOpacity
-                  onPress={handleAddImageLink}
-                  style={[styles.imageLinkButton, { backgroundColor: T.accent }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Insert image link into story"
-                >
-                  <Ionicons name="image-outline" size={17} color={T.bg} />
-                  <Text style={[styles.imageLinkButtonText, { color: T.bg }]}>Insert</Text>
-                </TouchableOpacity>
-              </View>
-              <Text style={[styles.imageLinkHint, { color: T.textMuted }]}>
-                {manuscriptMode === "full"
-                  ? "Adds the image at the end of your manuscript. Use a direct, publicly viewable HTTPS image URL."
-                  : `Adds it to Chapter ${activeChapterIndex + 1}. Tap that chapter's text first to select it.`}
-              </Text>
-            </View>
 
         <TouchableOpacity
           onPress={() => router.push({ pathname: "/publish/upload", params: { draftId: Array.isArray(id) ? id[0] : id } } as any)}
@@ -1431,7 +1414,6 @@ export default function WriteStudio() {
                       onChangeText={(value) =>
                         updateChapter(index, "content", value)
                       }
-                      onFocus={() => setActiveChapterIndex(index)}
                       placeholder="Write this chapter..."
                       placeholderTextColor={T.textMuted}
                       multiline
@@ -2038,24 +2020,13 @@ const styles = StyleSheet.create({
     lineHeight: 25,
     textAlignVertical: "top",
   },
-  imageLinkCard: {
-    borderWidth: 1,
-    borderRadius: 13,
-    padding: 12,
-    marginBottom: 14,
-  },
-  imageLinkCardTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  imageLinkRow: {
+  coverLinkRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginTop: 2,
     marginBottom: 4,
   },
-  imageLinkInput: {
+  coverLinkInput: {
     flex: 1,
     minWidth: 0,
     minHeight: 46,
@@ -2064,20 +2035,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 12,
   },
-  imageLinkButton: {
+  coverLinkButton: {
     minHeight: 46,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     borderRadius: 11,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 5,
   },
-  imageLinkButtonText: {
+  coverLinkButtonText: {
     fontSize: 12,
     fontWeight: "800",
   },
-  imageLinkHint: {
+  coverLinkHint: {
     fontSize: 11,
     lineHeight: 16,
     marginBottom: 7,
