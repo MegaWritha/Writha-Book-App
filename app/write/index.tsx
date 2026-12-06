@@ -45,6 +45,13 @@ const TABS = ["Cover & Info", "Write Story", "Publish"] as const;
 type Tab = typeof TABS[number];
 const localDraftKey = (uid: string, bookId: string) => `writha:draft:v1:${uid}:${bookId}`;
 
+const countManuscriptWords = (text: string) => text
+  .replace(/!\[[^\]]*\]\(https:\/\/[^)\s]+\)/gi, " ")
+  .trim()
+  .split(/\s+/)
+  .filter(Boolean)
+  .length;
+
 export default function WriteStudio() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
@@ -82,6 +89,7 @@ export default function WriteStudio() {
   const [manuscriptMode, setManuscriptMode] = useState<"chapters" | "full">("full");
   const [fullContent, setFullContent] = useState("");
   const [chapters, setChapters] = useState([{ title: "Chapter 1", content: "" }]);
+  const [imageLink, setImageLink] = useState("");
   const [isFree, setIsFree] = useState(true);
   const [price, setPrice] = useState("");
   const [isMature, setIsMature] = useState(false);
@@ -341,9 +349,9 @@ export default function WriteStudio() {
   const finalCover = coverLocalUri || coverUrl;
 
   const wordCount = manuscriptMode === "full"
-    ? fullContent.trim().split(/\s+/).filter(Boolean).length
+    ? countManuscriptWords(fullContent)
     : chapters.reduce(
-        (a, c) => a + c.content.trim().split(/\s+/).filter(Boolean).length,
+        (a, c) => a + countManuscriptWords(c.content),
         0
       );
 
@@ -553,7 +561,7 @@ export default function WriteStudio() {
         {
           text: "OK",
           onPress: () => {
-            if (returnAfterSave) safeBack(router, "/drafts");
+            if (returnAfterSave) router.replace("/(tabs)/library" as any);
           },
         },
       ]);
@@ -644,7 +652,7 @@ export default function WriteStudio() {
             if (autoSaveTimer.current) {
               clearTimeout(autoSaveTimer.current);
             }
-            safeBack(router, "/drafts");
+            router.replace("/(tabs)/library" as any);
           },
         },
         {
@@ -734,6 +742,26 @@ export default function WriteStudio() {
           : chapter
       )
     );
+  };
+
+  const appendImageLink = (content: string, update: (value: string) => void) => {
+    const candidate = imageLink.trim();
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(candidate);
+    } catch {
+      showAlert("Check image link", "Enter a complete image URL beginning with https://", [{ text: "OK" }]);
+      return;
+    }
+    if (parsedUrl.protocol !== "https:") {
+      showAlert("Check image link", "For safety, image links must begin with https://", [{ text: "OK" }]);
+      return;
+    }
+
+    const imageBlock = `![Image](${parsedUrl.href})`;
+    const separator = content.length === 0 || content.endsWith("\n\n") ? "" : content.endsWith("\n") ? "\n" : "\n\n";
+    update(`${content}${separator}${imageBlock}\n\n`);
+    setImageLink("");
   };
 
   // COVER IMAGE PICKER
@@ -1280,6 +1308,28 @@ export default function WriteStudio() {
                   </Text>
                 </View>
 
+                <Text style={[styles.label, { color: T.text }]}>Add an image to your story</Text>
+                <View style={styles.imageLinkRow}>
+                  <TextInput
+                    value={imageLink}
+                    onChangeText={setImageLink}
+                    placeholder="Paste a public image URL (https://...)"
+                    placeholderTextColor={T.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    style={[styles.imageLinkInput, { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 }]}
+                  />
+                  <TouchableOpacity
+                    onPress={() => appendImageLink(fullContent, setFullContent)}
+                    style={[styles.imageLinkButton, { backgroundColor: T.accent }]}
+                  >
+                    <Ionicons name="image-outline" size={17} color={T.bg} />
+                    <Text style={[styles.imageLinkButtonText, { color: T.bg }]}>Add Image</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={[styles.imageLinkHint, { color: T.textMuted }]}>Use a direct, publicly viewable HTTPS image link. It will be added to the end of your manuscript.</Text>
+
                 <TextInput
                   value={fullContent}
                   onChangeText={setFullContent}
@@ -1355,6 +1405,28 @@ export default function WriteStudio() {
                       ]}
                     />
 
+                    <Text style={[styles.label, { color: T.text }]}>Add an image to this chapter</Text>
+                    <View style={styles.imageLinkRow}>
+                      <TextInput
+                        value={imageLink}
+                        onChangeText={setImageLink}
+                        placeholder="Paste a public image URL (https://...)"
+                        placeholderTextColor={T.textMuted}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        keyboardType="url"
+                        style={[styles.imageLinkInput, { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 }]}
+                      />
+                      <TouchableOpacity
+                        onPress={() => appendImageLink(chapter.content, (value) => updateChapter(index, "content", value))}
+                        style={[styles.imageLinkButton, { backgroundColor: T.accent }]}
+                      >
+                        <Ionicons name="image-outline" size={17} color={T.bg} />
+                        <Text style={[styles.imageLinkButtonText, { color: T.bg }]}>Add Image</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={[styles.imageLinkHint, { color: T.textMuted }]}>It will be added to the end of this chapter.</Text>
+
                     <TextInput
                       value={chapter.content}
                       onChangeText={(value) =>
@@ -1373,7 +1445,7 @@ export default function WriteStudio() {
                     />
 
                     <Text style={[styles.chapterWordCount, { color: T.textMuted }]}>
-                      {chapter.content.trim().split(/\s+/).filter(Boolean).length} words
+                      {countManuscriptWords(chapter.content)} words
                     </Text>
                   </View>
                 ))}
@@ -1965,6 +2037,40 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 25,
     textAlignVertical: "top",
+  },
+  imageLinkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  imageLinkInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 46,
+    borderWidth: 1,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    fontSize: 12,
+  },
+  imageLinkButton: {
+    minHeight: 46,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+  },
+  imageLinkButtonText: {
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  imageLinkHint: {
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 7,
   },
   chapterCard: {
     borderWidth: 1,

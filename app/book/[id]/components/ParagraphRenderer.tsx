@@ -1,5 +1,5 @@
 import React, { memo } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Image } from "react-native";
 import { Paragraph, ReaderTheme } from "../types";
 
 interface Props {
@@ -95,6 +95,24 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
           ))}
         </View>
         <View style={[s.sectionBreakLine, { backgroundColor: theme.accent + "20" }]} />
+      </View>
+    );
+  }
+
+  // Inline images inserted from the writing studio use Markdown image syntax.
+  // Only HTTPS URLs are rendered.
+  const imageMatch = p.type === "body"
+    ? p.text.match(/^!\[([^\]]*)\]\((https:\/\/[^\s)]+)\)$/i)
+    : null;
+  if (imageMatch) {
+    return (
+      <View key={uniqueKey} style={[s.imageWrapper, { marginBottom: paragraphGap }]}>
+        <Image
+          source={{ uri: imageMatch[2] }}
+          style={s.inlineImage}
+          resizeMode="contain"
+          accessibilityLabel={imageMatch[1] || "Book illustration"}
+        />
       </View>
     );
   }
@@ -208,4 +226,6 @@ const s = StyleSheet.create({
 
   // Body
   body:               {},
+  imageWrapper:       { width: "100%", alignItems: "center", overflow: "hidden" },
+  inlineImage:        { width: "100%", height: 260, borderRadius: 10 },
 });

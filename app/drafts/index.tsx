@@ -1,4 +1,3 @@
-import { safeBack } from "@/lib/navigation";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
@@ -361,7 +360,7 @@ export default function DraftsScreen() {
       <LinearGradient colors={[THEME.bg, THEME.ui2]} style={StyleSheet.absoluteFill} />
 
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => safeBack(router)}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.replace("/(tabs)/library" as any)}>
           <Ionicons name="chevron-back" size={22} color={THEME.text} />
         </TouchableOpacity>
 
