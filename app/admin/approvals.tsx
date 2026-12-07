@@ -15,6 +15,7 @@ import {
   updateDoc, doc, serverTimestamp, addDoc, getDoc, getDocs, writeBatch,
 } from "firebase/firestore";
 import { getAuthorBadgeForCount } from "@/lib/authorBadge";
+import { BOOK_STATUS } from "@/lib/bookWorkflow";
 
 
 const showAlert = (title: string, message: string, buttons: any[]) => {
@@ -138,7 +139,7 @@ export default function ApprovalsScreen() {
 
   useEffect(() => {
     const unsubs: (() => void)[] = [];
-    unsubs.push(onSnapshot(query(collection(db, "books"), where("status", "==", "pending")), (snap) => setCounts((c) => ({ ...c, books: snap.size }))));
+    unsubs.push(onSnapshot(query(collection(db, "books"), where("status", "==", BOOK_STATUS.submitted)), (snap) => setCounts((c) => ({ ...c, books: snap.size }))));
     unsubs.push(onSnapshot(query(collection(db, "adminQueue"), where("type", "==", "article"), where("status", "==", "pending")), (snap) => setCounts((c) => ({ ...c, articles: snap.size }))));
     unsubs.push(onSnapshot(query(collection(db, "adminQueue"), where("type", "==", "research"), where("status", "==", "pending")), (snap) => setCounts((c) => ({ ...c, research: snap.size }))));
     unsubs.push(onSnapshot(query(collection(db, "advertising_inquiries"), where("status", "==", "pending")), (snap) => setCounts((c) => ({ ...c, inquiries: snap.size }))));
@@ -151,7 +152,10 @@ export default function ApprovalsScreen() {
     setItems([]);
     let q: any;
     if (contentType === "books") {
-      q = query(collection(db, "books"), where("status", "==", statusFilter));
+      // Books are saved with status="submitted" when sent for review. The
+      // admin UI calls this filter "pending" for consistency with other queues.
+      const bookStatus = statusFilter === "pending" ? BOOK_STATUS.submitted : statusFilter;
+      q = query(collection(db, "books"), where("status", "==", bookStatus));
     } else {
       q = query(collection(db, "adminQueue"), where("type", "==", contentType === "articles" ? "article" : "research"), where("status", "==", statusFilter));
     }
