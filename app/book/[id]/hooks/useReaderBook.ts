@@ -9,8 +9,7 @@ import {
 import * as Speech from "expo-speech";
 import {
   classifyParagraphs, stripLeadingBlanks,
-  buildPages, extractContent, buildChapterMap,
-  ChapterEntry,
+  extractContent,
 } from "../parser";
 import { Paragraph, estimateReadingTime, offlineBookKey } from "../types";
 
@@ -30,8 +29,6 @@ export interface BookData {
 export interface UseReaderBookReturn {
   book:             BookData | null;
   paragraphs:       Paragraph[];
-  pages:            Paragraph[][];
-  chapterMap:       ChapterEntry[];
   loading:          boolean;
   error:            string | null;
   estimatedMinutes: number;
@@ -41,15 +38,11 @@ export interface UseReaderBookReturn {
 export function useReaderBook(
   bookId:        string,
   isOfflineMode: boolean,
-  fontSize:      number = 18,
-  margins:       number = 26,
 ): UseReaderBookReturn {
   const user   = auth.currentUser;
 
   const [book,       setBook]       = useState<BookData | null>(null);
   const [paragraphs, setParagraphs] = useState<Paragraph[]>([]);
-  const [pages,      setPages]      = useState<Paragraph[][]>([]);
-  const [chapterMap, setChapterMap] = useState<ChapterEntry[]>([]);
   const [loading,    setLoading]    = useState(true);
   const [error,      setError]      = useState<string | null>(null);
   const [estimatedMinutes, setEstimatedMinutes] = useState(0);
@@ -70,13 +63,9 @@ export function useReaderBook(
       const joinWrappedLines = Boolean(data.fileName) || data.manuscriptProcessingStatus === "ready";
       const classified = classifyParagraphs(content, joinWrappedLines);
       const stripped   = stripLeadingBlanks(classified);
-      const builtPages = buildPages(stripped, fontSize, margins);
-      const chapters   = buildChapterMap(builtPages);
       const minutes    = estimateReadingTime(stripped);
 
       setParagraphs(stripped);
-      setPages(builtPages);
-      setChapterMap(chapters);
       setEstimatedMinutes(minutes);
       setError(null);
 
@@ -98,7 +87,7 @@ export function useReaderBook(
       setError("Failed to process book content.");
       setLoading(false);
     }
-  }, [bookId, fontSize, margins]);
+  }, [bookId]);
 
   // ── LOAD BOOK ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -164,17 +153,8 @@ export function useReaderBook(
     } catch {}
   }, [user, bookId, isOfflineMode]);
 
-  // ── REBUILD PAGES IF FONT SIZE CHANGES ───────────────────────────
-  useEffect(() => {
-    if (paragraphs.length === 0) return;
-    const rebuilt   = buildPages(paragraphs, fontSize, margins);
-    const chapters  = buildChapterMap(rebuilt);
-    setPages(rebuilt);
-    setChapterMap(chapters);
-  }, [fontSize, margins]);
-
   return {
-    book, paragraphs, pages, chapterMap,
+    book, paragraphs,
     loading, error, estimatedMinutes, recordView,
   };
 }

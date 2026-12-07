@@ -11,6 +11,7 @@ interface Props {
   alignment:   "left" | "center" | "justify";
   fontFamily:  string | undefined;
   paragraphGap: number;
+  onTextLayout?: (event: any) => void;
   isHighlighted?: boolean;
   highlightColor?: string;
   isSpeaking?: boolean;
@@ -25,6 +26,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
   alignment,
   fontFamily,
   paragraphGap,
+  onTextLayout,
   isHighlighted,
   highlightColor,
   isSpeaking,
@@ -47,6 +49,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
           fontFamily:  fontFamily as any,
           letterSpacing: 0.5,
           fontSize:    fontSize + 1,
+          lineHeight:  Math.max(28, (fontSize + 1) * 1.35),
         }]}>
           {p.text}
         </Text>
@@ -71,6 +74,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
           color:      theme.accent,
           fontFamily: fontFamily as any,
           fontSize:   fontSize + 1,
+          lineHeight: (fontSize + 1) * 1.35,
         }]}>
           {p.text}
         </Text>
@@ -145,7 +149,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
           lineHeight: fontSize * lineSpacing,
           fontFamily: fontFamily as any,
           textAlign:  "left", // dialogue always left aligned
-        }]}>
+        }]} onTextLayout={onTextLayout}>
           {p.text}
         </Text>
       </View>
@@ -175,6 +179,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
         },
       ]}
       selectable
+      onTextLayout={onTextLayout}
     >
       {p.text}
     </Text>
@@ -190,6 +195,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
     prev.alignment         === next.alignment          &&
     prev.fontFamily        === next.fontFamily         &&
     prev.paragraphGap      === next.paragraphGap       &&
+    prev.onTextLayout      === next.onTextLayout       &&
     prev.isHighlighted     === next.isHighlighted      &&
     prev.highlightColor    === next.highlightColor     &&
     prev.isSpeaking        === next.isSpeaking

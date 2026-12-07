@@ -93,6 +93,7 @@ export interface Paragraph {
 // ── BOOKMARK ─────────────────────────────────────────────────────────────
 export interface Bookmark {
   page:      number;
+  paragraphIndex?: number;
   label:     string;
   timestamp: number;
   color:     string;

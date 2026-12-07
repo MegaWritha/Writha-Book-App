@@ -2,7 +2,7 @@ import { safeBack } from "@/lib/navigation";
 import React, { useRef, useMemo, useCallback, useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, ScrollView, type ScrollViewInstance, TouchableOpacity,
-  Dimensions, StatusBar, ActivityIndicator, Animated,
+  Dimensions, StatusBar, ActivityIndicator, Animated, useWindowDimensions,
   Platform, Image, Easing, FlatList, Pressable,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -12,6 +12,7 @@ import {
 } from "@expo/vector-icons";
 
 import { THEMES, Paragraph, formatReadingTime } from "./types";
+import { buildMeasuredPages, buildChapterMap } from "./parser";
 import { useReaderSettings }  from "./hooks/useReaderSettings";
 import { useReaderBook }      from "./hooks/useReaderBook";
 import { useReaderProgress }  from "./hooks/useReaderProgress";
@@ -22,15 +23,18 @@ import FontPanel              from "./components/FontPanel";
 import VoicePanel             from "./components/VoicePanel";
 import BookmarksPanel         from "./components/BookmarksPanel";
 
-const { width, height } = Dimensions.get("window");
+const { height } = Dimensions.get("window");
 
 export default function ReaderScreen() {
+  const { width: windowWidth } = useWindowDimensions();
   const { id, mode, sectionIndex, sectionTitle } = useLocalSearchParams();
   const router        = useRouter();
   const flatListRef   = useRef<FlatList>(null);
   const scrollRef     = useRef<ScrollViewInstance | null>(null);
   const scrollPageOffsets = useRef<Record<number, number>>({});
   const previousReadingMode = useRef<"scroll" | "swipe">("scroll");
+  const currentParagraphAnchorRef = useRef<number | null>(null);
+  const previousLayoutKeyRef = useRef<string>("");
 
   const bookId        = useMemo(() => (Array.isArray(id) ? id[0] : id) as string, [id]);
   const isOfflineMode = mode === "offline";
@@ -38,10 +42,83 @@ export default function ReaderScreen() {
   // ── HOOKS ─────────────────────────────────────────────────────────
   const settings = useReaderSettings();
 
-  const { book, paragraphs, pages, chapterMap, loading, error, estimatedMinutes, recordView } =
-    useReaderBook(bookId, isOfflineMode, settings.fontSize, settings.margins);
+  const { book, paragraphs, loading, error, estimatedMinutes, recordView } =
+    useReaderBook(bookId, isOfflineMode);
 
-  const prog  = useReaderProgress(bookId, pages.length);
+  const [swipeViewportHeight, setSwipeViewportHeight] = useState(0);
+  const [measuredParagraphs, setMeasuredParagraphs] = useState<{
+    layoutKey: string;
+    heights: Record<number, number>;
+    lines: Record<number, string[]>;
+  }>({ layoutKey: "", heights: {}, lines: {} });
+  const [bottomH, setBottomH] = useState(180);
+  const textWidth = Math.max(160, Math.min(windowWidth - settings.margins * 2, 680));
+  const paragraphSignature = useMemo(
+    () => {
+      let hash = 2166136261;
+      let length = 0;
+      for (const paragraph of paragraphs) {
+        const value = `${paragraph.index}:${paragraph.type}:${paragraph.text}`;
+        length += value.length;
+        for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+      }
+      return `${hash >>> 0}:${length}`;
+    },
+    [paragraphs],
+  );
+  const layoutKey = [
+    bookId, paragraphSignature, Math.round(textWidth), Math.round(swipeViewportHeight),
+    settings.fontSize, settings.lineSpacing, settings.alignment,
+    settings.currentFont.family || "system", settings.paragraphGap,
+  ].join("_");
+  const measurementIsCurrent = measuredParagraphs.layoutKey === layoutKey;
+  const completeMeasurements = measurementIsCurrent && paragraphs.length > 0 &&
+    paragraphs.every((p) => p.type === "blank" || measuredParagraphs.heights[p.index] != null);
+  const onParagraphMeasured = useCallback((index: number, measuredHeight: number) => {
+    if (!Number.isFinite(measuredHeight) || measuredHeight <= 0) return;
+    setMeasuredParagraphs((current) => {
+      const heights = current.layoutKey === layoutKey ? current.heights : {};
+      if (current.layoutKey === layoutKey && heights[index] === measuredHeight) return current;
+      return {
+        layoutKey,
+        heights: { ...heights, [index]: measuredHeight },
+        lines: current.layoutKey === layoutKey ? current.lines : {},
+      };
+    });
+  }, [layoutKey]);
+  const onParagraphTextLayout = useCallback((index: number, event: any) => {
+    const lines = (event?.nativeEvent?.lines || []).map((line: any) => String(line.text ?? ""));
+    if (!lines.length) return;
+    setMeasuredParagraphs((current) => {
+      const existing = current.layoutKey === layoutKey ? current.lines[index] : undefined;
+      if (existing && existing.join("") === lines.join("")) return current;
+      return {
+        layoutKey,
+        heights: current.layoutKey === layoutKey ? current.heights : {},
+        lines: { ...(current.layoutKey === layoutKey ? current.lines : {}), [index]: lines },
+      };
+    });
+  }, [layoutKey]);
+  const measuredPages = useMemo(() => {
+    if (!completeMeasurements || swipeViewportHeight <= 0) return [];
+    const pageFooterSpace = 48;
+    const availableHeight = Math.max(
+      120,
+      swipeViewportHeight - 65 - bottomH - 24 - pageFooterSpace,
+    );
+    return buildMeasuredPages(
+      paragraphs,
+      measuredParagraphs.heights,
+      availableHeight,
+      measuredParagraphs.lines,
+      settings.fontSize * settings.lineSpacing,
+      settings.paragraphGap,
+    );
+  }, [completeMeasurements, swipeViewportHeight, bottomH, paragraphs, measuredParagraphs.heights, measuredParagraphs.lines, settings.fontSize, settings.lineSpacing, settings.paragraphGap]);
+  const pages = measuredPages;
+  const chapterMap = useMemo(() => buildChapterMap(pages), [pages]);
+
+  const prog  = useReaderProgress(bookId, pages);
   const jumpToPage = prog.jumpToPage;
   const speech = useReaderSpeech(pages, prog.currentPage);
   const bm    = useBookmarks(bookId, prog.currentPage, pages);
@@ -56,7 +133,6 @@ export default function ReaderScreen() {
   const [showVoicePanel, setShowVoicePanel] = useState(false);
   const [showBookmarks,  setShowBookmarks]  = useState(false);
   const [showChapters,   setShowChapters]   = useState(false);
-  const [bottomH,        setBottomH]        = useState(180);
   const [showResumeBar,  setShowResumeBar]  = useState(false);
 
   const fadeAnim        = useRef(new Animated.Value(1)).current;
@@ -67,11 +143,6 @@ export default function ReaderScreen() {
 
   const T = settings.theme;
   const accentText = T.isDark ? "#11091A" : "#FFFFFF";
-  const pageStartIndices = useMemo(
-    () => new Set(pages.map((page) => page[0]?.index).filter((index): index is number => index != null)),
-    [pages],
-  );
-
   // ── RECORD VIEW ONCE LOADED ───────────────────────────────────────
   useEffect(() => {
     if (book && !hasRecordedView.current) {
@@ -82,13 +153,16 @@ export default function ReaderScreen() {
 
   // ── SHOW RESUME BAR IF SAVED POSITION EXISTS ─────────────────────
   useEffect(() => {
-    if (prog.savedPage !== null && prog.savedPage > 0) {
+    const firstIndex = pages[0]?.[0]?.index ?? 0;
+    const hasSavedPosition = (prog.savedPage !== null && prog.savedPage > 0) ||
+      (prog.savedParagraphIndex !== null && prog.savedParagraphIndex > firstIndex);
+    if (hasSavedPosition) {
       setShowResumeBar(true);
       // Auto hide after 6 seconds
       const timer = setTimeout(() => setShowResumeBar(false), 6000);
       return () => clearTimeout(timer);
     }
-  }, [prog.savedPage]);
+  }, [prog.savedPage, prog.savedParagraphIndex, pages]);
 
   // ── KEEP THE SAME READING POSITION WHEN CHANGING MODES ────────────
   useEffect(() => {
@@ -136,6 +210,68 @@ export default function ReaderScreen() {
     jumpToPage(target);
   }, [readingMode, pages, jumpToPage]);
 
+  const navigateToParagraph = useCallback((paragraphIndex: number) => {
+    const foundPage = pages.findIndex((page) =>
+      page.some((paragraph) => paragraph.index >= paragraphIndex),
+    );
+    const targetPage = Math.max(0, foundPage);
+    if (readingMode === "scroll") {
+      const y = scrollPageOffsets.current[paragraphIndex];
+      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 110), animated: true });
+      jumpToPage(targetPage);
+    } else {
+      navigateToPage(targetPage);
+    }
+  }, [pages, readingMode, jumpToPage, navigateToPage]);
+
+  const handleReaderScroll = useCallback((event: any) => {
+    const y = event.nativeEvent.contentOffset.y + 110;
+    let paragraphIndex: number | undefined;
+    let nearestOffset = -Infinity;
+    for (const [rawIndex, offset] of Object.entries(scrollPageOffsets.current)) {
+      if (offset <= y && offset > nearestOffset) {
+        nearestOffset = offset;
+        paragraphIndex = Number(rawIndex);
+      }
+    }
+    if (paragraphIndex != null) currentParagraphAnchorRef.current = paragraphIndex;
+    prog.handleScrollProgress(event, paragraphIndex);
+  }, [prog.handleScrollProgress]);
+
+  useEffect(() => {
+    const previousKey = previousLayoutKeyRef.current;
+    previousLayoutKeyRef.current = layoutKey;
+    if (!previousKey || previousKey === layoutKey || readingMode !== "scroll") return;
+    const anchor = currentParagraphAnchorRef.current;
+    if (anchor == null) return;
+    const timer = setTimeout(() => {
+      const y = scrollPageOffsets.current[anchor];
+      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 110), animated: false });
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [layoutKey, readingMode]);
+
+  const previousPagesRef = useRef<Paragraph[][]>([]);
+  useEffect(() => {
+    // Keep the last complete page map while new measurements are being taken.
+    // This lets a font or screen-size change recover the same paragraph anchor.
+    if (!pages.length) return;
+    const previousPages = previousPagesRef.current;
+    if (previousPages.length && pages.length) {
+      const anchor = previousPages[Math.min(prog.currentPage, previousPages.length - 1)]?.[0]?.index;
+      if (anchor != null) {
+        const target = pages.findIndex((page) => page.some((paragraph) => paragraph.index >= anchor));
+        if (target >= 0 && target !== prog.currentPage) {
+          if (readingMode === "swipe") {
+            requestAnimationFrame(() => flatListRef.current?.scrollToIndex({ index: target, animated: false }));
+          }
+          jumpToPage(target);
+        }
+      }
+    }
+    previousPagesRef.current = pages;
+  }, [pages, prog.currentPage, jumpToPage, readingMode]);
+
   // ── NAVIGATE TO CHAPTER ───────────────────────────────────────────
   const navigateToChapter = useCallback((pageIndex: number) => {
     navigateToPage(pageIndex);
@@ -153,7 +289,7 @@ export default function ReaderScreen() {
   }, [requestedSectionTitle, requestedSectionIndex, loading, chapterMap, navigateToChapter]);
 
   // ── RENDER PARAGRAPH ──────────────────────────────────────────────
-  const renderParagraph = useCallback((p: Paragraph, key: string, pageIndex?: number) => {
+  const renderParagraph = useCallback((p: Paragraph, key: string, pageIndex?: number, onTextLayout?: (event: any) => void) => {
     const isSpeakingThis =
       speech.isSpeaking &&
       speech.speakingPage === (pageIndex ?? prog.currentPage);
@@ -169,6 +305,7 @@ export default function ReaderScreen() {
         alignment={settings.alignment}
         fontFamily={settings.currentFont.family}
         paragraphGap={settings.paragraphGap}
+        onTextLayout={onTextLayout}
         isSpeaking={isSpeakingThis}
       />
     );
@@ -190,7 +327,7 @@ export default function ReaderScreen() {
           backgroundColor: T.bg,
           paddingHorizontal: settings.margins,
           paddingBottom: bottomH + 24,
-          width,
+          width: windowWidth,
         }]}
         onPress={toggleControls}
       >
@@ -231,7 +368,7 @@ export default function ReaderScreen() {
       </Pressable>
     );
   }, [
-    T, settings.margins, pages.length, bottomH,
+    T, settings.margins, pages.length, bottomH, windowWidth,
     renderParagraph, toggleControls, bm,
   ]);
 
@@ -346,7 +483,9 @@ export default function ReaderScreen() {
           <TouchableOpacity
             style={[s.resumeBtn, { backgroundColor: T.accent }]}
             onPress={() => {
-              navigateToPage(prog.savedPage!);
+              const savedAnchor = prog.savedParagraphIndex ?? pages[prog.savedPage!]?.[0]?.index;
+              if (savedAnchor != null) navigateToParagraph(savedAnchor);
+              else navigateToPage(prog.savedPage!);
               setShowResumeBar(false);
             }}
           >
@@ -363,12 +502,13 @@ export default function ReaderScreen() {
         <ScrollView
           ref={scrollRef}
           style={{ flex: 1 }}
+          onLayout={(event) => setSwipeViewportHeight(Math.max(0, event.nativeEvent.layout.height - 50))}
           contentContainerStyle={[s.scrollContent, {
             paddingTop:        110,
             paddingBottom:     bottomH + 80,
             paddingHorizontal: settings.margins,
           }]}
-          onScroll={prog.handleScrollProgress}
+          onScroll={handleReaderScroll}
           scrollEventThrottle={32}
           showsVerticalScrollIndicator={false}
           onScrollBeginDrag={() => { scrollMovedRef.current = true; }}
@@ -424,9 +564,9 @@ export default function ReaderScreen() {
             return (
               <View
                 key={`scroll-line-${i}`}
-                onLayout={pageStartIndices.has(p.index) ? (event) => {
+                onLayout={(event) => {
                   scrollPageOffsets.current[p.index] = event.nativeEvent.layout.y;
-                } : undefined}
+                }}
               >
                 {renderParagraph(p, `line-${i}`)}
               </View>
@@ -444,15 +584,16 @@ export default function ReaderScreen() {
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={(e) => {
-            const index = Math.round(e.nativeEvent.contentOffset.x / width);
+            const index = Math.round(e.nativeEvent.contentOffset.x / windowWidth);
             prog.handlePageChange(index);
           }}
           getItemLayout={(_, index) => ({
-            length: width, offset: width * index, index,
+            length: windowWidth, offset: windowWidth * index, index,
           })}
           style={{ flex: 1, marginTop: 50 }}
+          onLayout={(event) => setSwipeViewportHeight(event.nativeEvent.layout.height)}
           decelerationRate="fast"
-          snapToInterval={width}
+          snapToInterval={windowWidth}
           snapToAlignment="start"
           onScrollToIndexFailed={(info) => {
             setTimeout(() => {
@@ -466,6 +607,39 @@ export default function ReaderScreen() {
           maxToRenderPerBatch={3}
           initialNumToRender={2}
         />
+      )}
+
+      {readingMode === "swipe" && paragraphs.length > 0 && pages.length === 0 && (
+        <View style={[s.formattingOverlay, { backgroundColor: T.bg }]} pointerEvents="none">
+          <ActivityIndicator size="small" color={T.accent} />
+          <Text style={{ color: T.uiText, fontSize: 12, marginTop: 10 }}>FORMATTING PAGES…</Text>
+        </View>
+      )}
+
+      {/* Measure the same paragraph renderer at the live reading width. These
+          measurements affect layout only; stored manuscript text is untouched. */}
+      {paragraphs.length > 0 && textWidth > 0 && (
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", top: 0, left: 0, width: textWidth, opacity: 0, zIndex: -1 }}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {paragraphs.map((paragraph) => (
+            <View
+              key={`measure-${layoutKey}-${paragraph.index}`}
+              collapsable={false}
+              onLayout={(event) => onParagraphMeasured(paragraph.index, event.nativeEvent.layout.height)}
+            >
+              {renderParagraph(
+                paragraph,
+                `measure-p${paragraph.index}`,
+                undefined,
+                (event) => onParagraphTextLayout(paragraph.index, event),
+              )}
+            </View>
+          ))}
+        </View>
       )}
 
       {/* ── BOTTOM PANEL ── */}
@@ -786,6 +960,7 @@ export default function ReaderScreen() {
 
 const s = StyleSheet.create({
   container:        { flex: 1 },
+  formattingOverlay:{ position: "absolute", top: 95, right: 0, bottom: 180, left: 0, alignItems: "center", justifyContent: "center", zIndex: 2 },
   loadingScreen:    { flex: 1, justifyContent: "center", alignItems: "center", gap: 16 },
   loadingText:      { fontWeight: "900", letterSpacing: 3, fontSize: 10 },
   errorText:        { fontSize: 16, fontWeight: "700", textAlign: "center", marginTop: 16, paddingHorizontal: 32 },

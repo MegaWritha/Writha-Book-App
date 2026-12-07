@@ -137,49 +137,77 @@ export function stripLeadingBlanks(paragraphs: Paragraph[]): Paragraph[] {
   return start > 0 ? paragraphs.slice(start) : paragraphs;
 }
 
-// ── BUILD PAGES ──────────────────────────────────────────────────────────
-// Splits paragraphs into pages based on estimated visual weight.
-// Weight is calculated per paragraph type so chapter headings and
-// dialogue take up the right amount of visual space.
-export function buildPages(
+/** Build swipe pages from real rendered paragraph heights. The source manuscript
+ * remains untouched; only overlong view fragments split at rendered line edges. */
+export function buildMeasuredPages(
   paragraphs: Paragraph[],
-  fontSize:   number    = 18,
-  margins:    number    = 26,
+  paragraphHeights: Record<number, number>,
+  availableHeight: number,
+  renderedLines: Record<number, string[]> = {},
+  lineHeight = 29,
+  paragraphGap = 16,
 ): Paragraph[][] {
-  const pages:   Paragraph[][] = [];
+  const pages: Paragraph[][] = [];
   let current: Paragraph[] = [];
-  let lineCount = 0;
-  const contentWidth = Math.max(180, 360 - margins * 2);
-  const charactersPerLine = Math.max(18, Math.floor(contentWidth / (fontSize * 0.52)));
-  const linesPerPage = Math.max(10, Math.floor(570 / (fontSize * 1.65)));
+  let usedHeight = 0;
 
-  for (const p of paragraphs) {
-    if (p.type === "blank") continue;
+  const pushPage = () => {
+    if (!current.length) return;
+    pages.push(current);
+    current = [];
+    usedHeight = 0;
+  };
 
-    const textLines = Math.max(1, Math.ceil(p.text.length / charactersPerLine));
-    const weight = p.type === "chapter" ? 4 : p.type === "sub_heading" ? 2 :
-      p.type === "section_break" ? 1.5 : textLines + 0.75;
+  for (let i = 0; i < paragraphs.length; i++) {
+    const paragraph = paragraphs[i];
+    if (paragraph.type === "blank") continue;
+    const height = Math.max(1, paragraphHeights[paragraph.index] || 1);
+    const lines = renderedLines[paragraph.index];
 
-    if (p.type === "chapter" && current.length > 0) {
-      pages.push(current);
-      current   = [];
-      lineCount = 0;
+    // Keep ordinary paragraphs intact. Only split a single paragraph when its
+    // measured height exceeds a whole page, and only at the renderer's own line
+    // boundaries. Joining the fragments therefore reproduces the original text.
+    if ((paragraph.type === "body" || paragraph.type === "dialogue") &&
+        height > availableHeight && lines?.length && lines.join("") === paragraph.text) {
+      if (current.length && availableHeight - usedHeight < lineHeight * 2) pushPage();
+      let lineIndex = 0;
+      while (lineIndex < lines.length) {
+        let lineCapacity = Math.floor((availableHeight - usedHeight - paragraphGap) / lineHeight);
+        if (lineCapacity < 2 && current.length) {
+          pushPage();
+          lineCapacity = Math.floor((availableHeight - paragraphGap) / lineHeight);
+        }
+        lineCapacity = Math.max(1, lineCapacity);
+        const remaining = lines.length - lineIndex;
+        if (remaining > lineCapacity && remaining - lineCapacity === 1 && lineCapacity > 2) lineCapacity--;
+        const chunkLines = lines.slice(lineIndex, lineIndex + lineCapacity);
+        const chunk: Paragraph = { ...paragraph, text: chunkLines.join("") };
+        current.push(chunk);
+        usedHeight += chunkLines.length * lineHeight + paragraphGap;
+        lineIndex += chunkLines.length;
+        if (lineIndex < lines.length) pushPage();
+      }
+      continue;
     }
+    const next = paragraphs[i + 1];
+    const isHeading = paragraph.type === "chapter" || paragraph.type === "sub_heading";
+    const nextHeight = next && next.type !== "blank"
+      ? Math.max(1, paragraphHeights[next.index] || 1)
+      : 0;
 
-    const previousParagraph = current[current.length - 1];
-    const keepHeadingWithFollowingText =
-      previousParagraph?.type === "chapter" || previousParagraph?.type === "sub_heading";
-    if (current.length > 0 && lineCount + weight > linesPerPage && !keepHeadingWithFollowingText) {
-      pages.push(current);
-      current = [];
-      lineCount = 0;
-    }
+    if (paragraph.type === "chapter" && current.length) pushPage();
+    if (paragraph.type === "chapter" && current.length === 0) usedHeight = 44;
 
-    current.push(p);
-    lineCount += weight;
+    // Avoid leaving a heading at the foot of a page without its first paragraph.
+    const keepWithNext = isHeading && !!next && next.type !== "chapter";
+    const groupHeight = height + (keepWithNext ? nextHeight : 0);
+    if (current.length && usedHeight + groupHeight > availableHeight) pushPage();
+
+    current.push(paragraph);
+    usedHeight += height;
   }
 
-  if (current.length > 0) pages.push(current);
+  pushPage();
   return pages;
 }
 

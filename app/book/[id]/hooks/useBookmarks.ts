@@ -43,12 +43,15 @@ export function useBookmarks(
           const migrated = parsed.map((b: any) => ({
             ...b,
             color: b.color || BOOKMARK_COLORS[0],
+            paragraphIndex: Number.isFinite(b.paragraphIndex)
+              ? b.paragraphIndex
+              : pages[b.page]?.[0]?.index,
           }));
           setBookmarks(migrated);
         }
       })
       .catch(() => {});
-  }, [bookId]);
+  }, [bookId, pages]);
 
   // ── PERSIST ──────────────────────────────────────────────────────
   const persist = useCallback((bms: Bookmark[]) => {
@@ -69,28 +72,35 @@ export function useBookmarks(
     return label.length > 60 ? label.slice(0, 57) + "..." : label;
   }, [pages]);
 
+  const visibleBookmarks = useMemo(() => bookmarks.map((bookmark) => {
+    if (bookmark.paragraphIndex == null) return bookmark;
+    const page = pages.findIndex((group) => group.some((p) => p.index >= bookmark.paragraphIndex!));
+    return page >= 0 ? { ...bookmark, page } : bookmark;
+  }), [bookmarks, pages]);
+
   // ── TOGGLE BOOKMARK ──────────────────────────────────────────────
   const toggleBookmark = useCallback((color?: string) => {
-    const exists = bookmarks.find((b) => b.page === currentPage);
+    const exists = visibleBookmarks.find((b) => b.page === currentPage);
     if (exists) {
       // Remove bookmark
-      persist(bookmarks.filter((b) => b.page !== currentPage));
+      persist(visibleBookmarks.filter((b) => b.page !== currentPage));
     } else {
       // Add bookmark
       const newBookmark: Bookmark = {
         page:      currentPage,
+        paragraphIndex: pages[currentPage]?.[0]?.index,
         label:     generateLabel(currentPage),
         timestamp: Date.now(),
         color:     color || BOOKMARK_COLORS[0],
       };
-      persist([...bookmarks, newBookmark]);
+      persist([...visibleBookmarks, newBookmark]);
     }
-  }, [bookmarks, currentPage, generateLabel, persist]);
+  }, [visibleBookmarks, currentPage, pages, generateLabel, persist]);
 
   // ── DELETE BOOKMARK ──────────────────────────────────────────────
   const deleteBookmark = useCallback((page: number) => {
-    persist(bookmarks.filter((b) => b.page !== page));
-  }, [bookmarks, persist]);
+    persist(visibleBookmarks.filter((b) => b.page !== page));
+  }, [visibleBookmarks, persist]);
 
   // ── CLEAR ALL ────────────────────────────────────────────────────
   const clearAllBookmarks = useCallback(() => {
@@ -99,32 +109,32 @@ export function useBookmarks(
 
   // ── UPDATE BOOKMARK COLOR ────────────────────────────────────────
   const updateBookmarkColor = useCallback((page: number, color: string) => {
-    persist(bookmarks.map((b) => b.page === page ? { ...b, color } : b));
-  }, [bookmarks, persist]);
+    persist(visibleBookmarks.map((b) => b.page === page ? { ...b, color } : b));
+  }, [visibleBookmarks, persist]);
 
   // ── GET BOOKMARK FOR PAGE ────────────────────────────────────────
   const getBookmarkForPage = useCallback((page: number): Bookmark | undefined => {
-    return bookmarks.find((b) => b.page === page);
-  }, [bookmarks]);
+    return visibleBookmarks.find((b) => b.page === page);
+  }, [visibleBookmarks]);
 
   // ── DERIVED VALUES ───────────────────────────────────────────────
   const isCurrentPageBookmarked = useMemo(
-    () => bookmarks.some((b) => b.page === currentPage),
-    [bookmarks, currentPage],
+    () => visibleBookmarks.some((b) => b.page === currentPage),
+    [visibleBookmarks, currentPage],
   );
 
   const currentBookmarkColor = useMemo(() => {
-    const bm = bookmarks.find((b) => b.page === currentPage);
+    const bm = visibleBookmarks.find((b) => b.page === currentPage);
     return bm?.color || null;
-  }, [bookmarks, currentPage]);
+  }, [visibleBookmarks, currentPage]);
 
   const sortedBookmarks = useMemo(
-    () => [...bookmarks].sort((a, b) => a.page - b.page),
-    [bookmarks],
+    () => [...visibleBookmarks].sort((a, b) => a.page - b.page),
+    [visibleBookmarks],
   );
 
   return {
-    bookmarks,
+    bookmarks: visibleBookmarks,
     isCurrentPageBookmarked,
     currentBookmarkColor,
     toggleBookmark,
