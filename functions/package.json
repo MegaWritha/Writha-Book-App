@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "profiles:backfill": "node scripts/backfill-public-profiles.cjs",
+    "catalog:import": "node scripts/import-book-catalog.cjs",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

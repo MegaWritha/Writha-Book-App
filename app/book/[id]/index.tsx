@@ -9,7 +9,7 @@ import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import { db } from "@/lib/firebase";
-import { doc, onSnapshot, collection, query, where } from "firebase/firestore";
+import { doc, onSnapshot, collection, query, where, getDocs, orderBy } from "firebase/firestore";
 import { offlineBookKey } from './types';
 import { useTheme } from "@/contexts/ThemeContext";
 
@@ -92,7 +92,30 @@ export default function BookIndex() {
     if (!book || !bookId) return;
     setDownloading(true);
     try {
-      const serialized = JSON.stringify(book);
+      let offlineBook = book;
+      if (book.contentStorage === "chapterSubcollectionV1") {
+        const chaptersSnapshot = await getDocs(query(
+          collection(db, "books", bookId, "chapters"),
+          orderBy("order", "asc"),
+        ));
+        const byChapter = new Map<number, { title: string; content: string }>();
+        chaptersSnapshot.docs.forEach((chapterDoc) => {
+          const chapter = chapterDoc.data();
+          const index = Number(chapter.chapterIndex) || 0;
+          const existing = byChapter.get(index) || {
+            title: typeof chapter.title === "string" ? chapter.title : "Chapter " + (index + 1),
+            content: "",
+          };
+          existing.content += typeof chapter.content === "string" ? chapter.content : "";
+          byChapter.set(index, existing);
+        });
+        offlineBook = {
+          ...book,
+          manuscriptMode: "chapters",
+          chapters: [...byChapter.entries()].sort(([a], [b]) => a - b).map(([, chapter]) => chapter),
+        };
+      }
+      const serialized = JSON.stringify(offlineBook);
       const base = (FileSystem as any).documentDirectory || (FileSystem as any).cacheDirectory;
       if (base) {
         const folder = `${base}manuscripts/`;
@@ -104,8 +127,13 @@ export default function BookIndex() {
       setOfflineSaved(true);
       Alert.alert("Saved for offline reading", "This book is now available in your offline copy.");
     } catch {
+      if (book.contentStorage === "chapterSubcollectionV1") {
+        Alert.alert("Could not download book", "Connect to the internet and try again. This book's text could not be fetched for offline reading.");
+        setDownloading(false);
+        return;
+      }
       try {
-        await AsyncStorage.setItem(offlineBookKey(bookId), JSON.stringify(book));
+        await AsyncStorage.setItem(offlineBookKey(bookId), JSON.stringify(offlineBook));
         setOfflineSaved(true);
         Alert.alert("Saved for offline reading", "This book is now available in your offline copy.");
       } catch {

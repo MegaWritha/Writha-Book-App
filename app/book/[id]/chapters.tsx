@@ -8,7 +8,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { db } from "@/lib/firebase";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot, collection, query, orderBy } from "firebase/firestore";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
@@ -40,12 +40,55 @@ export default function ChaptersScreen() {
 
   useEffect(() => {
     if (!bookId) return;
+    let unsubContent: () => void = () => {};
+    let subscribedToContent = false;
 
     const unsub = onSnapshot(doc(db, "books", bookId), (snap) => {
       if (!snap.exists()) { setLoading(false); return; }
 
       const data = snap.data();
       setBookTitle(data.title || "");
+
+      if (data.contentStorage === "chapterSubcollectionV1") {
+        if (subscribedToContent) return;
+        subscribedToContent = true;
+        setLoading(true);
+        unsubContent = onSnapshot(
+          query(collection(db, "books", bookId, "chapters"), orderBy("order", "asc")),
+          (chapterSnapshot) => {
+            const byChapter = new Map<number, { title: string; content: string }>();
+            chapterSnapshot.docs.forEach((chapterDoc) => {
+              const chapter = chapterDoc.data();
+              const index = Number(chapter.chapterIndex) || 0;
+              const existing = byChapter.get(index) || {
+                title: typeof chapter.title === "string" ? chapter.title : "Chapter " + (index + 1),
+                content: "",
+              };
+              existing.content += typeof chapter.content === "string" ? chapter.content : "";
+              byChapter.set(index, existing);
+            });
+            const built = [...byChapter.entries()].sort(([a], [b]) => a - b).map(([index, chapter]) => {
+              const words = chapter.content.trim() ? chapter.content.trim().split(/\s+/).length : 0;
+              return {
+                index,
+                title: chapter.title,
+                content: chapter.content,
+                wordCount: words,
+                readTime: Math.max(1, Math.ceil(words / 250)),
+                type: /^(chapter|part|section)\s*\d+/i.test(chapter.title) ? "chapter" as const : "named" as const,
+              };
+            });
+            setManuscriptMode("chapters");
+            setSections(built);
+            setLoading(false);
+          },
+          (error) => {
+            console.error("Could not load chapter list:", error);
+            setLoading(false);
+          },
+        );
+        return;
+      }
 
       const built: Section[] = [];
 
@@ -127,7 +170,7 @@ export default function ChaptersScreen() {
       setLoading(false);
     });
 
-    return () => unsub();
+    return () => { unsub(); unsubContent(); };
   }, [bookId]);
 
   const totalWords = sections.reduce((a, s) => a + s.wordCount, 0);

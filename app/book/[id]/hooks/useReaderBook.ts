@@ -3,7 +3,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { db, auth } from "@/lib/firebase";
 import {
-  doc, onSnapshot, updateDoc,
+  doc, onSnapshot, updateDoc, collection, getDocs, orderBy, query,
   increment, arrayUnion, serverTimestamp,
 } from "firebase/firestore";
 import * as Speech from "expo-speech";
@@ -60,7 +60,10 @@ export function useReaderBook(
         return;
       }
 
-      const joinWrappedLines = Boolean(data.fileName) || data.manuscriptProcessingStatus === "ready";
+      const joinWrappedLines = Boolean(data.fileName)
+        || data.manuscriptProcessingStatus === "ready"
+        || data.joinWrappedLines === true
+        || data.contentStorage === "chapterSubcollectionV1";
       const classified = classifyParagraphs(content, joinWrappedLines);
       const stripped   = stripLeadingBlanks(classified);
       const minutes    = estimateReadingTime(stripped);
@@ -79,7 +82,8 @@ export function useReaderBook(
         price:         data.price         || 0,
         description:   data.description   || "",
         tags:          data.tags          || [],
-        ...data,
+        ...Object.fromEntries(Object.entries(data).filter(([key]) => key !== "chapters")),
+        content,
       });
 
       setLoading(false);
@@ -95,6 +99,7 @@ export function useReaderBook(
     setLoading(true);
     setError(null);
     let unsub: () => void = () => {};
+    let active = true;
 
     if (isOfflineMode) {
       (async () => {
@@ -120,11 +125,55 @@ export function useReaderBook(
         }
       })();
     } else {
+      let latestBookData: any = null;
+      let loadedChapters: { title: string; content: string }[] | null = null;
+      let chapterLoad: Promise<{ title: string; content: string }[]> | null = null;
       unsub = onSnapshot(
         doc(db, "books", bookId),
         (snap) => {
           if (snap.exists()) {
-            processBookData({ id: snap.id, ...snap.data() });
+            latestBookData = { id: snap.id, ...snap.data() };
+            if (latestBookData.contentStorage !== "chapterSubcollectionV1") {
+              processBookData(latestBookData);
+              return;
+            }
+            const applyChapters = (chapters: { title: string; content: string }[]) => {
+              if (active && latestBookData) {
+                processBookData({ ...latestBookData, chapters, manuscriptMode: "chapters" });
+              }
+            };
+            if (loadedChapters) {
+              applyChapters(loadedChapters);
+              return;
+            }
+            if (!chapterLoad) {
+              chapterLoad = getDocs(query(
+                collection(db, "books", bookId, "chapters"),
+                orderBy("order", "asc"),
+              )).then((snapshot) => {
+                const byChapter = new Map<number, { title: string; content: string }>();
+                snapshot.docs.forEach((chapterDoc) => {
+                  const chapter = chapterDoc.data();
+                  const index = Number(chapter.chapterIndex) || 0;
+                  const existing = byChapter.get(index) || {
+                    title: typeof chapter.title === "string" ? chapter.title : "Chapter " + (index + 1),
+                    content: "",
+                  };
+                  existing.content += typeof chapter.content === "string" ? chapter.content : "";
+                  byChapter.set(index, existing);
+                });
+                return [...byChapter.entries()].sort(([a], [b]) => a - b).map(([, chapter]) => chapter);
+              });
+              chapterLoad.then((chapters) => {
+                loadedChapters = chapters;
+                applyChapters(chapters);
+              }).catch(() => {
+                if (active) {
+                  setError("Could not load this book's chapters. Check your connection.");
+                  setLoading(false);
+                }
+              });
+            }
           } else {
             setError("This book could not be found.");
             setLoading(false);
@@ -137,7 +186,7 @@ export function useReaderBook(
       );
     }
 
-    return () => { unsub(); Speech.stop(); };
+    return () => { active = false; unsub(); Speech.stop(); };
   }, [bookId, isOfflineMode, processBookData]);
 
   // ── RECORD VIEW (once per session) ───────────────────────────────
