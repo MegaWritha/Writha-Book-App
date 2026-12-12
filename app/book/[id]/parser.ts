@@ -138,7 +138,7 @@ export function stripLeadingBlanks(paragraphs: Paragraph[]): Paragraph[] {
 }
 
 /** Build swipe pages from real rendered paragraph heights. The source manuscript
- * remains untouched; only overlong view fragments split at rendered line edges. */
+ * remains untouched; view fragments split only at rendered line edges. */
 export function buildMeasuredPages(
   paragraphs: Paragraph[],
   paragraphHeights: Record<number, number>,
@@ -164,11 +164,11 @@ export function buildMeasuredPages(
     const height = Math.max(1, paragraphHeights[paragraph.index] || 1);
     const lines = renderedLines[paragraph.index];
 
-    // Keep ordinary paragraphs intact. Only split a single paragraph when its
-    // measured height exceeds a whole page, and only at the renderer's own line
-    // boundaries. Joining the fragments therefore reproduces the original text.
+    // Let prose use the remaining page area rather than moving a whole paragraph
+    // to the next page. Break only at the renderer's actual line edges. Joining
+    // the resulting fragments reproduces the original paragraph text exactly.
     if ((paragraph.type === "body" || paragraph.type === "dialogue") &&
-        height > availableHeight && lines?.length && lines.join("") === paragraph.text) {
+        height > availableHeight - usedHeight && lines?.length && lines.join("") === paragraph.text) {
       if (current.length && availableHeight - usedHeight < lineHeight * 2) pushPage();
       let lineIndex = 0;
       while (lineIndex < lines.length) {
@@ -179,6 +179,21 @@ export function buildMeasuredPages(
         }
         lineCapacity = Math.max(1, lineCapacity);
         const remaining = lines.length - lineIndex;
+        // The remaining text fits on this page; retain the original whole
+        // paragraph when it has not been split yet, including its true measured
+        // height, or add only the final continuation fragment.
+        if (remaining <= lineCapacity) {
+          if (lineIndex === 0) {
+            current.push(paragraph);
+            usedHeight += height;
+          } else {
+            const finalLines = lines.slice(lineIndex);
+            current.push({ ...paragraph, text: finalLines.join("") });
+            usedHeight += finalLines.length * lineHeight + paragraphGap;
+          }
+          lineIndex = lines.length;
+          continue;
+        }
         if (remaining > lineCapacity && remaining - lineCapacity === 1 && lineCapacity > 2) lineCapacity--;
         const chunkLines = lines.slice(lineIndex, lineIndex + lineCapacity);
         const chunk: Paragraph = { ...paragraph, text: chunkLines.join("") };
