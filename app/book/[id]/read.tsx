@@ -2,17 +2,17 @@ import { safeBack } from "@/lib/navigation";
 import React, { useRef, useMemo, useCallback, useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, ScrollView, type ScrollViewInstance, TouchableOpacity,
-  Dimensions, StatusBar, ActivityIndicator, Animated, useWindowDimensions,
-  Platform, Image, Easing, FlatList, Pressable,
+  Dimensions, StatusBar, ActivityIndicator, Animated, useWindowDimensions, TextInput,
+  Platform, Easing, FlatList, Pressable, Modal,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Ionicons, MaterialCommunityIcons,
-  FontAwesome5, Feather,
+  FontAwesome5,
 } from "@expo/vector-icons";
 
-import { THEMES, Paragraph, formatReadingTime } from "./types";
-import { buildMeasuredPages, buildChapterMap } from "./parser";
+import { Paragraph, formatReadingTime } from "./types";
+import { buildMeasuredPages, buildChapterMap, searchInPages, type SearchResult } from "./parser";
 import { useReaderSettings }  from "./hooks/useReaderSettings";
 import { useReaderBook }      from "./hooks/useReaderBook";
 import { useReaderProgress }  from "./hooks/useReaderProgress";
@@ -117,6 +117,10 @@ export default function ReaderScreen() {
   }, [completeMeasurements, swipeViewportHeight, bottomH, paragraphs, measuredParagraphs.heights, measuredParagraphs.lines, settings.fontSize, settings.lineSpacing, settings.paragraphGap]);
   const pages = measuredPages;
   const chapterMap = useMemo(() => buildChapterMap(pages), [pages]);
+  const [findQuery, setFindQuery] = useState("");
+  const [showFind, setShowFind] = useState(false);
+  const [activeMatch, setActiveMatch] = useState<SearchResult | null>(null);
+  const searchResults = useMemo(() => searchInPages(pages, findQuery).slice(0, 60), [pages, findQuery]);
 
   const prog  = useReaderProgress(bookId, pages);
   const jumpToPage = prog.jumpToPage;
@@ -133,9 +137,14 @@ export default function ReaderScreen() {
   const [showVoicePanel, setShowVoicePanel] = useState(false);
   const [showBookmarks,  setShowBookmarks]  = useState(false);
   const [showChapters,   setShowChapters]   = useState(false);
-  const [showResumeBar,  setShowResumeBar]  = useState(false);
+  const [dismissedResumeKey, setDismissedResumeKey] = useState<string | null>(null);
+  const savedPositionKey = `${prog.savedPage ?? "none"}:${prog.savedParagraphIndex ?? "none"}`;
+  const firstParagraphIndex = pages[0]?.[0]?.index ?? 0;
+  const hasSavedPosition = (prog.savedPage !== null && prog.savedPage > 0) ||
+    (prog.savedParagraphIndex !== null && prog.savedParagraphIndex > firstParagraphIndex);
+  const showResumeBar = hasSavedPosition && dismissedResumeKey !== savedPositionKey;
 
-  const fadeAnim        = useRef(new Animated.Value(1)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(1));
   const controlsVisible = useRef(true);
   const scrollMovedRef  = useRef(false);
   const lastTapRef      = useRef(0);
@@ -143,11 +152,7 @@ export default function ReaderScreen() {
 
   const T = settings.theme;
   const accentText = T.isDark ? "#11091A" : "#FFFFFF";
-  const sectionNavLabel = book?.workType === "Play" ? "ACTS & SCENES"
-    : book?.workType === "Poetry collection" ? "POEMS"
-    : book?.workType === "Essay collection" ? "ESSAYS"
-    : book?.workType === "Journal" ? "ENTRIES"
-    : book?.workType === "Short story" ? "PARTS" : "SECTIONS";
+  const sectionNavLabel = "CONTENTS";
   // ── RECORD VIEW ONCE LOADED ───────────────────────────────────────
   useEffect(() => {
     if (book && !hasRecordedView.current) {
@@ -156,18 +161,12 @@ export default function ReaderScreen() {
     }
   }, [book, recordView]);
 
-  // ── SHOW RESUME BAR IF SAVED POSITION EXISTS ─────────────────────
+  // Hide the resume prompt after a short time; visibility is derived from saved position.
   useEffect(() => {
-    const firstIndex = pages[0]?.[0]?.index ?? 0;
-    const hasSavedPosition = (prog.savedPage !== null && prog.savedPage > 0) ||
-      (prog.savedParagraphIndex !== null && prog.savedParagraphIndex > firstIndex);
-    if (hasSavedPosition) {
-      setShowResumeBar(true);
-      // Auto hide after 6 seconds
-      const timer = setTimeout(() => setShowResumeBar(false), 6000);
-      return () => clearTimeout(timer);
-    }
-  }, [prog.savedPage, prog.savedParagraphIndex, pages]);
+    if (!showResumeBar) return;
+    const timer = setTimeout(() => setDismissedResumeKey(savedPositionKey), 6000);
+    return () => clearTimeout(timer);
+  }, [showResumeBar, savedPositionKey]);
 
   // ── KEEP THE SAME READING POSITION WHEN CHANGING MODES ────────────
   useEffect(() => {
@@ -229,6 +228,17 @@ export default function ReaderScreen() {
     }
   }, [pages, readingMode, jumpToPage, navigateToPage]);
 
+  const openSearchResult = useCallback((result: SearchResult) => {
+    setActiveMatch(result);
+    if (readingMode === "scroll") navigateToParagraph(result.paragraph.index);
+    else navigateToPage(result.pageIndex);
+    setShowFind(false);
+    controlsVisible.current = true;
+    fadeAnim.setValue(1);
+    setShowControls(true);
+  }, [readingMode, navigateToParagraph, navigateToPage, fadeAnim]);
+
+  const handleScrollProgress = prog.handleScrollProgress;
   const handleReaderScroll = useCallback((event: any) => {
     const y = event.nativeEvent.contentOffset.y + 110;
     let paragraphIndex: number | undefined;
@@ -240,8 +250,8 @@ export default function ReaderScreen() {
       }
     }
     if (paragraphIndex != null) currentParagraphAnchorRef.current = paragraphIndex;
-    prog.handleScrollProgress(event, paragraphIndex);
-  }, [prog.handleScrollProgress]);
+    handleScrollProgress(event, paragraphIndex);
+  }, [handleScrollProgress]);
 
   useEffect(() => {
     const previousKey = previousLayoutKeyRef.current;
@@ -290,7 +300,8 @@ export default function ReaderScreen() {
       || chapterMap[requestedSectionIndex];
     if (!target) return;
     initialSectionApplied.current = true;
-    navigateToChapter(target.pageIndex);
+    const timer = setTimeout(() => navigateToChapter(target.pageIndex), 0);
+    return () => clearTimeout(timer);
   }, [requestedSectionTitle, requestedSectionIndex, loading, chapterMap, navigateToChapter]);
 
   // ── RENDER PARAGRAPH ──────────────────────────────────────────────
@@ -298,6 +309,8 @@ export default function ReaderScreen() {
     const isSpeakingThis =
       speech.isSpeaking &&
       speech.speakingPage === (pageIndex ?? prog.currentPage);
+    const isActiveMatch = !!activeMatch && activeMatch.paragraph.index === p.index &&
+      (readingMode === "scroll" || activeMatch.pageIndex === pageIndex);
 
     return (
       <ParagraphRenderer
@@ -311,6 +324,10 @@ export default function ReaderScreen() {
         fontFamily={settings.currentFont.family}
         paragraphGap={settings.paragraphGap}
         onTextLayout={onTextLayout}
+        isHighlighted={isActiveMatch}
+        matchRange={isActiveMatch
+          ? { start: readingMode === "scroll" ? activeMatch!.sourceStart : activeMatch!.matchStart, end: readingMode === "scroll" ? activeMatch!.sourceStart + (activeMatch!.matchEnd - activeMatch!.matchStart) : activeMatch!.matchEnd }
+          : null}
         isSpeaking={isSpeakingThis}
       />
     );
@@ -318,7 +335,7 @@ export default function ReaderScreen() {
     T, settings.fontSize, settings.lineSpacing,
     settings.alignment, settings.currentFont,
     settings.paragraphGap, speech.isSpeaking,
-    speech.speakingPage, prog.currentPage,
+    speech.speakingPage, prog.currentPage, activeMatch, readingMode,
   ]);
 
   // ── RENDER SWIPE PAGE ─────────────────────────────────────────────
@@ -337,10 +354,10 @@ export default function ReaderScreen() {
         onPress={toggleControls}
       >
         {/* Chapter tag */}
-        {item[0]?.type === "chapter" && (
+        {(item[0]?.type === "chapter" || item[0]?.type === "section_heading") && (
           <View style={[s.pageChapterTag, { borderColor: T.accent + "40" }]}>
             <Text style={[s.pageChapterTagTxt, { color: T.accent }]}>
-              NEW CHAPTER
+              NEW SECTION
             </Text>
           </View>
         )}
@@ -424,7 +441,7 @@ export default function ReaderScreen() {
         style={[s.topBar, { backgroundColor: T.ui, opacity: fadeAnim }]}
         pointerEvents={showControls ? "auto" : "none"}
       >
-        <TouchableOpacity onPress={() => safeBack(router)} style={s.iconBtn}>
+        <TouchableOpacity onPress={() => safeBack(router, "/(tabs)/library")} style={s.iconBtn} accessibilityLabel="Back to library">
           <Ionicons name="chevron-back" size={26} color={T.accent} />
         </TouchableOpacity>
 
@@ -454,13 +471,11 @@ export default function ReaderScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={s.iconBtn}
-            onPress={() => router.push(`/book/${bookId}/dictionary`)}
+            accessibilityRole="button"
+            accessibilityLabel="Find in book"
+            onPress={() => setShowFind(true)}
           >
-            <MaterialCommunityIcons
-              name="book-alphabet"
-              size={22}
-              color={T.accent}
-            />
+            <Ionicons name="search" size={22} color={T.accent} />
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -491,12 +506,12 @@ export default function ReaderScreen() {
               const savedAnchor = prog.savedParagraphIndex ?? pages[prog.savedPage!]?.[0]?.index;
               if (savedAnchor != null) navigateToParagraph(savedAnchor);
               else navigateToPage(prog.savedPage!);
-              setShowResumeBar(false);
+              setDismissedResumeKey(savedPositionKey);
             }}
           >
             <Text style={[s.resumeBtnTxt, { color: accentText }]}>RESUME</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setShowResumeBar(false)}>
+          <TouchableOpacity onPress={() => setDismissedResumeKey(savedPositionKey)}>
             <Ionicons name="close" size={16} color={T.uiText} />
           </TouchableOpacity>
         </Animated.View>
@@ -528,42 +543,6 @@ export default function ReaderScreen() {
             toggleControls();
           }}
         >
-          {/* Book header */}
-          <View style={s.bookHeader}>
-            {book.displayCover ? (
-              <Image
-                source={{ uri: book.displayCover }}
-                style={s.heroCover}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={[s.placeholderCover, { backgroundColor: T.ui }]}>
-                <MaterialCommunityIcons
-                  name="book-open-page-variant"
-                  size={60}
-                  color={T.accent}
-                />
-              </View>
-            )}
-            <Text style={[s.heroTitle, { color: T.text }]}>{book.title}</Text>
-            <Text style={[s.heroAuthor, { color: T.uiText }]}>
-              by {book.displayAuthor}
-            </Text>
-            {book.genre ? (
-              <View style={[s.genreTag, { backgroundColor: T.accent + "20", borderColor: T.accent + "40" }]}>
-                <Text style={[s.genreTagTxt, { color: T.accent }]}>
-                  {book.genre.toUpperCase()}
-                </Text>
-              </View>
-            ) : null}
-            {estimatedMinutes > 0 && (
-              <Text style={[s.estimateText, { color: T.uiText }]}>
-                ~{estimatedMinutes} min read
-              </Text>
-            )}
-            <View style={[s.openingLine, { backgroundColor: T.accent + "40" }]} />
-          </View>
-
           {/* Paragraphs */}
           {paragraphs.map((p, i) => {
             return (
@@ -670,171 +649,48 @@ export default function ReaderScreen() {
           )}
         </View>
 
-        {/* Nav tabs */}
-        <View style={s.navTabs}>
+        <View style={s.pageNavRow}>
           <TouchableOpacity
-            style={s.tabItem}
-            onPress={() => router.push(`/book/${bookId}/findings`)}
+            style={[s.pageNavButton, { backgroundColor: T.bg }]}
+            disabled={prog.currentPage <= 0}
+            onPress={() => navigateToPage(prog.currentPage - 1)}
+            accessibilityLabel="Previous page"
           >
-            <Feather name="search" size={20} color={T.accent} />
-            <Text style={[s.tabLabel, { color: T.uiText }]}>FIND</Text>
+            <Ionicons name="chevron-back" size={18} color={prog.currentPage <= 0 ? T.uiText + "70" : T.accent} />
+            <Text style={[s.pageNavText, { color: prog.currentPage <= 0 ? T.uiText : T.text }]}>Previous</Text>
           </TouchableOpacity>
-
+          <Text style={[s.pagePositionText, { color: T.uiText }]}>
+            {pages.length ? `${prog.currentPage + 1} / ${pages.length}` : `${Math.round(prog.progress)}%`}
+          </Text>
           <TouchableOpacity
-            style={s.tabItem}
-            onPress={() => setReadingMode(readingMode === "scroll" ? "swipe" : "scroll")}
+            style={[s.pageNavButton, { backgroundColor: T.bg }]}
+            disabled={!pages.length || prog.currentPage >= pages.length - 1}
+            onPress={() => navigateToPage(prog.currentPage + 1)}
+            accessibilityLabel="Next page"
           >
-            <MaterialCommunityIcons
-              name={readingMode === "scroll" ? "book-open-page-variant" : "format-align-left"}
-              size={20}
-              color={T.accent}
-            />
-            <Text style={[s.tabLabel, { color: T.uiText }]}>
-              {readingMode === "scroll" ? "PAGES" : "SCROLL"}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={s.tabItem}
-            onPress={() => setShowChapters(true)}
-          >
-            <MaterialCommunityIcons
-              name="format-list-bulleted"
-              size={20}
-              color={T.accent}
-            />
-            <Text style={[s.tabLabel, { color: T.uiText }]}>{sectionNavLabel}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={s.tabItem}
-            onPress={() => {
-              speech.setShowVoicePanel(true);
-              setShowVoicePanel(true);
-            }}
-          >
-            <FontAwesome5
-              name={speech.isSpeaking ? "stop-circle" : "headphones-alt"}
-              size={18}
-              color={speech.isSpeaking ? "#EF4444" : T.accent}
-            />
-            <Text style={[s.tabLabel, {
-              color: speech.isSpeaking ? "#EF4444" : T.uiText,
-            }]}>
-              {speech.isSpeaking ? "STOP" : "VOICE"}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={s.tabItem}
-            onPress={() => setShowBookmarks(true)}
-          >
-            <Ionicons
-              name="bookmarks-outline"
-              size={20}
-              color={T.accent}
-            />
-            {bm.bookmarks.length > 0 && (
-              <View style={[s.tabBadge, { backgroundColor: T.accent }]}>
-                <Text style={[s.tabBadgeTxt, { color: accentText }]}>{bm.bookmarks.length}</Text>
-              </View>
-            )}
-            <Text style={[s.tabLabel, { color: T.uiText }]}>SAVED</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={s.tabItem}
-            onPress={() => setShowFontPanel(true)}
-          >
-            <MaterialCommunityIcons
-              name="format-font"
-              size={20}
-              color={T.accent}
-            />
-            <Text style={[s.tabLabel, { color: T.uiText }]}>STYLE</Text>
+            <Text style={[s.pageNavText, { color: !pages.length || prog.currentPage >= pages.length - 1 ? T.uiText : T.text }]}>Next</Text>
+            <Ionicons name="chevron-forward" size={18} color={!pages.length || prog.currentPage >= pages.length - 1 ? T.uiText + "70" : T.accent} />
           </TouchableOpacity>
         </View>
 
-        {/* Controls row */}
-        <View style={s.controlRow}>
-          <TouchableOpacity
-            style={[s.sizeBtn, { backgroundColor: T.bg }]}
-            onPress={settings.decreaseFontSize}
-          >
-            <Text style={{ color: T.text, fontSize: 14, fontWeight: "900" }}>A−</Text>
+        <View style={s.readerActions}>
+          <TouchableOpacity style={s.readerAction} onPress={() => setShowFind(true)} accessibilityLabel="Find in book">
+            <Ionicons name="search" size={18} color={T.accent} /><Text style={[s.readerActionText, { color: T.uiText }]}>Find</Text>
           </TouchableOpacity>
-
-          <View style={[s.alignRow, {
-            borderColor:     T.accent + "25",
-            backgroundColor: T.bg,
-          }]}>
-            {(["left", "center"] as const).map((a) => (
-              <TouchableOpacity
-                key={a}
-                onPress={() => settings.setAlignment(a)}
-                style={s.alignBtn}
-              >
-                <MaterialCommunityIcons
-                  name={`format-align-${a}` as any}
-                  size={18}
-                  color={settings.alignment === a ? T.accent : T.text + "35"}
-                />
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <TouchableOpacity
-            style={[s.sizeBtn, { backgroundColor: T.bg }]}
-            onPress={settings.cycleLineSpacing}
-          >
-            <MaterialCommunityIcons
-              name="format-line-spacing"
-              size={18}
-              color={T.accent}
-            />
+          <TouchableOpacity style={s.readerAction} onPress={() => setShowChapters(true)} accessibilityLabel="Open contents">
+            <MaterialCommunityIcons name="format-list-bulleted" size={18} color={T.accent} /><Text style={[s.readerActionText, { color: T.uiText }]}>Contents</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[s.sizeBtn, { backgroundColor: T.bg }]}
-            onPress={settings.increaseFontSize}
-          >
-            <Text style={{ color: T.text, fontSize: 18, fontWeight: "900" }}>A+</Text>
+          <TouchableOpacity style={s.readerAction} onPress={() => setShowFontPanel(true)} accessibilityLabel="Reading appearance">
+            <MaterialCommunityIcons name="format-font" size={18} color={T.accent} /><Text style={[s.readerActionText, { color: T.uiText }]}>Aa</Text>
           </TouchableOpacity>
-        </View>
-
-        {/* Theme + Weave row */}
-        <View style={s.footerRow}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ flex: 1 }}
-          >
-            {Object.values(THEMES).map((t) => (
-              <TouchableOpacity
-                key={t.name}
-                onPress={() => settings.setTheme(t)}
-                style={[s.themeDot, {
-                  backgroundColor: t.bg,
-                  borderWidth:     T.name === t.name ? 3 : 1,
-                  borderColor:     T.name === t.name ? T.accent : "#55555580",
-                }]}
-              />
-            ))}
-          </ScrollView>
-
-          <TouchableOpacity
-            style={[s.weaveBtn, { backgroundColor: T.accent }]}
-            onPress={() => router.push({
-              pathname: "/weave/create",
-              params:   { bookId, bookTitle: book.title || book.title || "", authorName: book.authorName || book.author || "" },
-            })}
-          >
-            <MaterialCommunityIcons
-              name="fountain-pen-tip"
-              size={16}
-              color={accentText}
-            />
-            <Text style={[s.weaveBtnTxt, { color: accentText }]}>WEAVE</Text>
+          <TouchableOpacity style={s.readerAction} onPress={() => setShowBookmarks(true)} accessibilityLabel="Saved places">
+            <Ionicons name="bookmarks-outline" size={18} color={T.accent} /><Text style={[s.readerActionText, { color: T.uiText }]}>Saved</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.readerAction} onPress={() => { speech.setShowVoicePanel(true); setShowVoicePanel(true); }} accessibilityLabel="Listen to book">
+            <FontAwesome5 name={speech.isSpeaking ? "stop-circle" : "headphones-alt"} size={16} color={speech.isSpeaking ? "#EF4444" : T.accent} /><Text style={[s.readerActionText, { color: speech.isSpeaking ? "#EF4444" : T.uiText }]}>{speech.isSpeaking ? "Stop" : "Listen"}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.readerAction} onPress={() => setReadingMode(readingMode === "scroll" ? "swipe" : "scroll")} accessibilityLabel={readingMode === "scroll" ? "Switch to page view" : "Switch to scroll view"}>
+            <MaterialCommunityIcons name={readingMode === "scroll" ? "book-open-page-variant" : "format-align-left"} size={18} color={T.accent} /><Text style={[s.readerActionText, { color: T.uiText }]}>{readingMode === "scroll" ? "Pages" : "Scroll"}</Text>
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -850,7 +706,7 @@ export default function ReaderScreen() {
             <View style={s.chaptersHeader}>
               <Text style={[s.chaptersTitle, { color: T.accent }]}>{sectionNavLabel}</Text>
               <Text style={[s.chaptersCount, { color: T.uiText }]}>
-                {chapterMap.length} {book?.workType === "Play" ? "sections" : "sections"}
+                {chapterMap.length} {chapterMap.length === 1 ? "section" : "sections"}
               </Text>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
@@ -904,11 +760,66 @@ export default function ReaderScreen() {
         </Pressable>
       )}
 
+      <Modal visible={showFind} animationType="slide" onRequestClose={() => setShowFind(false)} statusBarTranslucent>
+        <View style={[s.findOverlay, { backgroundColor: T.bg }]}>
+          <View style={[s.findHeader, { backgroundColor: T.ui, borderBottomColor: T.accent + "20" }]}>
+            <TouchableOpacity onPress={() => setShowFind(false)} style={s.findClose} accessibilityLabel="Close book search">
+              <Ionicons name="chevron-back" size={23} color={T.accent} />
+            </TouchableOpacity>
+            <View style={[s.findInputWrap, { backgroundColor: T.bg, borderColor: T.accent + "35" }]}>
+              <Ionicons name="search" size={18} color={T.uiText} />
+              <TextInput
+                value={findQuery}
+                onChangeText={setFindQuery}
+                placeholder="Find in this book"
+                placeholderTextColor={T.uiText}
+                style={[s.findInput, { color: T.text }]}
+                autoFocus
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                accessibilityLabel="Search words or phrases in this book"
+              />
+              {findQuery.length > 0 && <TouchableOpacity onPress={() => setFindQuery("")} accessibilityLabel="Clear search"><Ionicons name="close-circle" size={18} color={T.uiText} /></TouchableOpacity>}
+            </View>
+          </View>
+          <Text style={[s.findCount, { color: T.uiText }]}>
+            {findQuery.trim() ? `${searchResults.length}${searchResults.length === 60 ? "+" : ""} ${searchResults.length === 1 ? "match" : "matches"}` : "Search for a word, phrase or sentence"}
+          </Text>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.findResults}>
+            {findQuery.trim() && searchResults.length === 0 ? (
+              <View style={s.findEmpty}>
+                <Ionicons name="search-outline" size={30} color={T.uiText} />
+                <Text style={[s.findEmptyTitle, { color: T.text }]}>No matches found</Text>
+                <Text style={[s.findEmptyBody, { color: T.uiText }]}>Try another word or phrase from this book.</Text>
+              </View>
+            ) : searchResults.map((result, index) => {
+              const section = [...chapterMap].reverse().find((entry) => entry.pageIndex <= result.pageIndex)?.title;
+              return (
+                <TouchableOpacity
+                  key={`${result.pageIndex}-${result.paraIndex}-${result.matchStart}-${index}`}
+                  onPress={() => openSearchResult(result)}
+                  style={[s.findResult, { backgroundColor: T.ui, borderBottomColor: T.accent + "15" }]}
+                  accessibilityRole="button"
+                >
+                  <View style={s.findResultMeta}>
+                    <Text style={[s.findResultLocation, { color: T.accent }]} numberOfLines={1}>{section || "Beginning"}</Text>
+                    <Text style={[s.findResultPage, { color: T.uiText }]}>Page {result.pageIndex + 1}</Text>
+                  </View>
+                  <Text style={[s.findSnippet, { color: T.text }]} numberOfLines={3}>{result.snippet}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </Modal>
+
       {/* ── MODALS ── */}
       <FontPanel
         visible={showFontPanel}
         onClose={() => setShowFontPanel(false)}
         theme={T}
+        setTheme={settings.setTheme}
         fontSize={settings.fontSize}
         lineSpacing={settings.lineSpacing}
         alignment={settings.alignment}
@@ -1012,9 +923,16 @@ const s = StyleSheet.create({
   pageNumTxt:       { fontSize: 10, fontWeight: "700", letterSpacing: 1 },
 
   // Bottom panel
-  bottomPanel:      { position: "absolute", bottom: 0, left: 0, right: 0, paddingBottom: Platform.OS === "ios" ? 34 : 20, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 14, zIndex: 100 },
-  progressInfoRow:  { flexDirection: "row", justifyContent: "space-between", marginBottom: 10 },
-  progressTxt:      { fontSize: 9, fontWeight: "700", letterSpacing: 0.5 },
+  bottomPanel:      { position: "absolute", bottom: 0, left: 0, right: 0, paddingBottom: Platform.OS === "ios" ? 25 : 12, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 14, paddingTop: 9, zIndex: 100 },
+  progressInfoRow:  { flexDirection: "row", justifyContent: "space-between", marginBottom: 7 },
+  progressTxt:      { fontSize: 10, fontWeight: "600" },
+  pageNavRow:       { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
+  pageNavButton:    { minWidth: 100, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 4, paddingHorizontal: 8 },
+  pageNavText:      { fontSize: 12, fontWeight: "600" },
+  pagePositionText: { fontSize: 11, fontVariant: ["tabular-nums"], fontWeight: "700" },
+  readerActions:    { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 4 },
+  readerAction:     { minWidth: 42, flex: 1, alignItems: "center", justifyContent: "center", gap: 3, paddingVertical: 3 },
+  readerActionText: { fontSize: 9, fontWeight: "600" },
   navTabs:          { flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },
   tabItem:          { alignItems: "center", flex: 1, position: "relative" },
   tabLabel:         { fontSize: 7, fontWeight: "900", marginTop: 4, letterSpacing: 0.5 },
@@ -1042,5 +960,20 @@ const s = StyleSheet.create({
   chapterNumTxt:    { fontSize: 12, fontWeight: "900" },
   chapterRowTxt:    { flex: 1, fontSize: 14, lineHeight: 20 },
   chapterPage:      { fontSize: 10 },
+  findOverlay:      { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 500, paddingTop: Platform.OS === "ios" ? 50 : 16 },
+  findHeader:       { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingBottom: 12, borderBottomWidth: 1 },
+  findClose:        { width: 36, height: 42, alignItems: "center", justifyContent: "center" },
+  findInputWrap:    { height: 42, flex: 1, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8 },
+  findInput:        { flex: 1, paddingVertical: 0, fontSize: 15 },
+  findCount:        { paddingHorizontal: 18, paddingVertical: 12, fontSize: 12 },
+  findResults:      { paddingHorizontal: 14, paddingBottom: 24 },
+  findResult:       { padding: 14, borderBottomWidth: 1, gap: 7 },
+  findResultMeta:   { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
+  findResultLocation:{ flex: 1, fontSize: 12, fontWeight: "700" },
+  findResultPage:   { fontSize: 11 },
+  findSnippet:      { fontSize: 14, lineHeight: 21 },
+  findEmpty:        { paddingTop: 80, alignItems: "center", gap: 10 },
+  findEmptyTitle:   { fontSize: 16, fontWeight: "700" },
+  findEmptyBody:    { fontSize: 13, textAlign: "center", paddingHorizontal: 30 },
   handle:           { width: 44, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.2)", alignSelf: "center", marginBottom: 20 },
 });

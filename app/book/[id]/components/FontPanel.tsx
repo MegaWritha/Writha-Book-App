@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
-  Pressable, ScrollView, Platform, Dimensions, Switch,
+  Pressable, ScrollView, Platform, Dimensions,
 } from "react-native";
 import { MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
-import { ReaderTheme, FONTS, FontOption } from "../types";
+import { ReaderTheme, FONTS, FontOption, THEMES } from "../types";
 
 const { width } = Dimensions.get("window");
 
@@ -16,6 +16,7 @@ interface Props {
   visible:      boolean;
   onClose:      () => void;
   theme:        ReaderTheme;
+  setTheme:     (theme: ReaderTheme) => void;
   fontSize:     number;
   lineSpacing:  number;
   alignment:    "left" | "center" | "justify";
@@ -35,7 +36,7 @@ interface Props {
 }
 
 export default function FontPanel({
-  visible, onClose, theme, fontSize, lineSpacing, alignment,
+  visible, onClose, theme, setTheme, fontSize, lineSpacing, alignment,
   fontKey, currentFont, margins, paragraphGap,
   setFontSize, setLineSpacing, setAlignment, setFontKey,
   setMargins, setParagraphGap, resetToDefaults,
@@ -231,6 +232,7 @@ export default function FontPanel({
                     </TouchableOpacity>
                   ))}
                 </View>
+
               </View>
             )}
 
@@ -254,6 +256,20 @@ export default function FontPanel({
                       </Text>
                     </TouchableOpacity>
                   ))}
+                </View>
+
+                <Text style={[s.label, { color: T.uiText }]}>PAGE COLOUR</Text>
+                <View style={s.themeChoices}>
+                  {Object.values(THEMES).map((choice) => {
+                    const labels: Record<string, string> = { paper: "Light", sepia: "Warm", void: "Purple", slate: "Slate", forest: "Forest", midnight: "Night", rose: "Rose" };
+                    const selected = T.name === choice.name;
+                    return (
+                      <TouchableOpacity key={choice.name} onPress={() => setTheme(choice)} style={[s.themeChoice, { borderColor: selected ? T.accent : T.accent + "25", backgroundColor: T.bg }]} accessibilityLabel={`${labels[choice.name] || choice.name} reading theme`}>
+                        <View style={[s.themeSwatch, { backgroundColor: choice.bg, borderColor: choice.accent }]} />
+                        <Text style={[s.themeChoiceText, { color: T.text }]}>{labels[choice.name] || choice.name}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               </View>
             )}
@@ -308,6 +324,10 @@ const s = StyleSheet.create({
   pillRow:        { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 },
   pill:           { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   pillTxt:        { fontSize: 11, fontWeight: "700" },
+  themeChoices:   { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  themeChoice:    { flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
+  themeSwatch:    { width: 17, height: 17, borderRadius: 9, borderWidth: 1 },
+  themeChoiceText:{ fontSize: 11, fontWeight: "600" },
   preview:        { borderRadius: 16, padding: 16, marginTop: 16, marginBottom: 8, minHeight: 80 },
   previewLabel:   { fontSize: 8, fontWeight: "900", letterSpacing: 2, marginBottom: 10 },
   done:           { borderRadius: 14, padding: 15, alignItems: "center", marginTop: 12 },

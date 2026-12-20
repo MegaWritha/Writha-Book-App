@@ -1,6 +1,7 @@
 import { Paragraph } from "./types";
 
 const STRUCTURED_CHAPTER_PREFIX = "\u0000WRITHA_CHAPTER:";
+const STRUCTURED_SECTION_PREFIX = "\u0000WRITHA_SECTION:";
 
 // ── DIALOGUE DETECTION ───────────────────────────────────────────────────
 // Detects lines that are primarily spoken dialogue
@@ -82,7 +83,8 @@ export function classifyParagraphs(raw: string, joinWrappedLines = false): Parag
     const prevBlank = i === 0 || !lines[i - 1];
     const nextBlank = i === lines.length - 1 || !lines[i + 1];
     const structuredChapter = trimmed.startsWith(STRUCTURED_CHAPTER_PREFIX);
-    const sectionHeading = /^(act|scene|section)\s+[\w\d\-]+/i.test(trimmed);
+    const structuredSection = trimmed.startsWith(STRUCTURED_SECTION_PREFIX);
+    const sectionHeading = /^(act|scene|chapter|part|poem|essay|entry|section|story|prologue|epilogue|book|volume)\s+[\w\d\-]+/i.test(trimmed);
     const standaloneChapterNumber =
       (/^(I{1,3}|IV|VI{0,3}|IX|X{0,3}|XL|L|XC|C)\b\.?$/.test(trimmed) ||
         /^(\d{1,3}\.?)$/.test(trimmed)) && prevBlank && nextBlank;
@@ -99,6 +101,20 @@ export function classifyParagraphs(raw: string, joinWrappedLines = false): Parag
         ? trimmed.slice(STRUCTURED_CHAPTER_PREFIX.length).trim()
         : trimmed;
       result.push({ type: "chapter", text: title, index: idx++ });
+      continue;
+    }
+
+    if (structuredSection) {
+      flushBody();
+      const encoded = trimmed.slice(STRUCTURED_SECTION_PREFIX.length).trim();
+      try {
+        const section = JSON.parse(encoded) as { title?: string; type?: string };
+        const title = typeof section.title === "string" ? section.title : "Section";
+        const type = String(section.type || "section").toLowerCase();
+        result.push({ type: type === "chapter" ? "chapter" : "section_heading", text: title, index: idx++ });
+      } catch {
+        result.push({ type: "section_heading", text: encoded || "Section", index: idx++ });
+      }
       continue;
     }
 
@@ -205,7 +221,7 @@ export function buildMeasuredPages(
       continue;
     }
     const next = paragraphs[i + 1];
-    const isHeading = paragraph.type === "chapter" || paragraph.type === "sub_heading";
+    const isHeading = paragraph.type === "chapter" || paragraph.type === "section_heading" || paragraph.type === "sub_heading";
     const nextHeight = next && next.type !== "blank"
       ? Math.max(1, paragraphHeights[next.index] || 1)
       : 0;
@@ -228,16 +244,21 @@ export function buildMeasuredPages(
 
 // ── EXTRACT CONTENT ──────────────────────────────────────────────────────
 export function extractContent(data: any): string {
-  const hasChapters = Array.isArray(data.chapters) && data.chapters.length > 0;
-  const fromChapters = () => data.chapters
+  const storedSections = Array.isArray(data.sections) && data.sections.length > 0
+    ? data.sections
+    : Array.isArray(data.chapters) ? data.chapters : [];
+  const hasChapters = storedSections.length > 0;
+  const fromChapters = () => storedSections
     .map((ch: any) => {
-      const title = ch.title ? `${STRUCTURED_CHAPTER_PREFIX}${String(ch.title).trim()}\n` : "";
+      const title = ch.title
+        ? `${STRUCTURED_SECTION_PREFIX}${JSON.stringify({ title: String(ch.title).trim(), type: String(ch.type || "chapter") })}\n`
+        : "";
       const content = ch.content || ch.text || ch.body || "";
       return title + content;
     })
     .join("\n\n");
 
-  if (data.manuscriptMode === "chapters" && hasChapters) return fromChapters();
+  if ((data.manuscriptMode === "chapters" || data.contentMode === "sections" || (!data.manuscriptMode && Array.isArray(data.sections) && data.sections.length > 0)) && hasChapters) return fromChapters();
   if (typeof data.content === "string" && data.content.trim()) return data.content;
   if (typeof data.text    === "string" && data.text.trim())    return data.text;
   if (typeof data.body    === "string" && data.body.trim())    return data.body;
@@ -254,6 +275,7 @@ export interface SearchResult {
   paragraph:  Paragraph;
   matchStart: number;
   matchEnd:   number;
+  sourceStart: number;
   snippet:    string;
 }
 
@@ -263,11 +285,13 @@ export function searchInPages(
 ): SearchResult[] {
   if (!query.trim()) return [];
   const results: SearchResult[] = [];
+  const sourceOffsets = new Map<number, number>();
   const q = query.toLowerCase().trim();
 
   pages.forEach((page, pageIndex) => {
     page.forEach((para, paraIndex) => {
       const lower = para.text.toLowerCase();
+      const sourceOffset = sourceOffsets.get(para.index) || 0;
       let idx = lower.indexOf(q);
       while (idx !== -1) {
         const snippetStart = Math.max(0, idx - 40);
@@ -278,12 +302,14 @@ export function searchInPages(
           paragraph:  para,
           matchStart: idx,
           matchEnd:   idx + q.length,
+          sourceStart: sourceOffset + idx,
           snippet:    (snippetStart > 0 ? "..." : "") +
                       para.text.slice(snippetStart, snippetEnd) +
                       (snippetEnd < para.text.length ? "..." : ""),
         });
         idx = lower.indexOf(q, idx + 1);
       }
+      sourceOffsets.set(para.index, sourceOffset + para.text.length);
     });
   });
 
@@ -299,7 +325,7 @@ export interface ChapterEntry {
 export function buildChapterMap(pages: Paragraph[][]): ChapterEntry[] {
   const chapters: ChapterEntry[] = [];
   pages.forEach((page, pageIndex) => {
-    const first = page.find((p) => p.type === "chapter");
+    const first = page.find((p) => p.type === "chapter" || p.type === "section_heading");
     if (first) {
       chapters.push({ title: first.text, pageIndex });
     }

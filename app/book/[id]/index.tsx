@@ -237,13 +237,9 @@ export default function BookIndex() {
         <View style={styles.secondaryActions}>
           <TouchableOpacity style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => router.push({ pathname: "/book/[id]/findings", params: { id: bookId } })}>
             <MaterialCommunityIcons name="book-open-variant" size={24} color={colors.primary} />
-            <Text style={[styles.actionText, { color: colors.text }]}>FINDINGS</Text>
+            <Text style={[styles.actionText, { color: colors.text }]}>PUBLISH A FINDING</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.actionItem, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => router.push({ pathname: "/book/[id]/dictionary", params: { id: bookId } })}>
-            <MaterialCommunityIcons name="translate" size={24} color={colors.primary} />
-            <Text style={[styles.actionText, { color: colors.text }]}>DICTIONARY</Text>
-          </TouchableOpacity>
         </View>
 
         <TouchableOpacity style={styles.commBtn} onPress={() => router.push({ pathname: "/book/[id]/comments", params: { id: bookId } })}>
@@ -279,7 +275,7 @@ const createStyles = (colors: ReturnType<typeof useTheme>["colors"], isDark: boo
   offlineReadBtn: { marginTop: 12, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.primary },
   readTxt: { fontWeight: '900', letterSpacing: 2, color: isDark ? '#21152A' : '#FFFFFF', fontSize: 16 },
   secondaryActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 },
-  actionItem: { flex: 0.48, backgroundColor: colors.surface, padding: 15, borderRadius: 15, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
+  actionItem: { flex: 1, backgroundColor: colors.surface, padding: 15, borderRadius: 15, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
   actionText: { color: colors.text, fontSize: 10, fontWeight: 'bold', marginTop: 8 },
   commBtn: { padding: 20, alignItems: 'center', marginTop: 15 },
   commTxt: { color: colors.primary, fontWeight: 'bold', fontSize: 14, textDecorationLine: 'underline' }

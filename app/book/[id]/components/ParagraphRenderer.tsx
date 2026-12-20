@@ -14,6 +14,7 @@ interface Props {
   onTextLayout?: (event: any) => void;
   isHighlighted?: boolean;
   highlightColor?: string;
+  matchRange?: { start: number; end: number } | null;
   isSpeaking?: boolean;
 }
 
@@ -29,11 +30,22 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
   onTextLayout,
   isHighlighted,
   highlightColor,
+  matchRange,
   isSpeaking,
 }: Props) {
 
+  const renderedText = matchRange && matchRange.start >= 0 && matchRange.end <= p.text.length
+    ? <>
+        {p.text.slice(0, matchRange.start)}
+        <Text style={{ backgroundColor: (highlightColor || theme.accent) + "55", color: theme.text, fontWeight: "800" }}>
+          {p.text.slice(matchRange.start, matchRange.end)}
+        </Text>
+        {p.text.slice(matchRange.end)}
+      </>
+    : p.text;
+
   // ── CHAPTER HEADING ─────────────────────────────────────────────
-  if (p.type === "chapter") {
+  if (p.type === "chapter" || p.type === "section_heading") {
     return (
       <View key={uniqueKey} style={s.chapterWrapper}>
         {/* Top ornamental line */}
@@ -51,7 +63,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
           fontSize:    fontSize + 1,
           lineHeight:  Math.max(28, (fontSize + 1) * 1.35),
         }]}>
-          {p.text}
+          {renderedText}
         </Text>
 
         {/* Bottom accent divider */}
@@ -76,7 +88,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
           fontSize:   fontSize + 1,
           lineHeight: (fontSize + 1) * 1.35,
         }]}>
-          {p.text}
+          {renderedText}
         </Text>
         <View style={[s.subHeadingUnderline, { backgroundColor: theme.accent + "40" }]} />
       </View>
@@ -150,7 +162,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
           fontFamily: fontFamily as any,
           textAlign:  "left", // dialogue always left aligned
         }]} onTextLayout={onTextLayout}>
-          {p.text}
+          {renderedText}
         </Text>
       </View>
     );
@@ -181,7 +193,7 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
       selectable
       onTextLayout={onTextLayout}
     >
-      {p.text}
+      {renderedText}
     </Text>
   );
 }, (prev, next) => {
@@ -198,6 +210,8 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
     prev.onTextLayout      === next.onTextLayout       &&
     prev.isHighlighted     === next.isHighlighted      &&
     prev.highlightColor    === next.highlightColor     &&
+    prev.matchRange?.start === next.matchRange?.start &&
+    prev.matchRange?.end   === next.matchRange?.end   &&
     prev.isSpeaking        === next.isSpeaking
   );
 });
