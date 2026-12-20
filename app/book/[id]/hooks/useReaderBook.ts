@@ -77,7 +77,6 @@ export function useReaderBook(
         title:         data.title         || "Untitled",
         displayAuthor: data.authorName    || data.author    || "Unknown Author",
         displayCover:  data.coverUrl      || data.cover     || null,
-        content,
         genre:         data.genre         || "",
         price:         data.price         || 0,
         description:   data.description   || "",

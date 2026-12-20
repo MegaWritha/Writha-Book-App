@@ -8,8 +8,11 @@ export type BookStatus = (typeof BOOK_STATUS)[keyof typeof BOOK_STATUS];
 export type ManuscriptMode = "full" | "chapters";
 
 export interface BookChapter {
+  id?: string;
   title: string;
   content: string;
+  type?: string;
+  order?: number;
 }
 
 export const countWords = (text = ""): number =>
@@ -19,9 +22,11 @@ export const countBookWords = (book: {
   manuscriptMode?: string;
   content?: string;
   chapters?: BookChapter[];
+  sections?: BookChapter[];
 }): number => {
-  if (book.manuscriptMode === "chapters" && Array.isArray(book.chapters)) {
-    return book.chapters.reduce((total, chapter) => total + countWords(chapter.content), 0);
+  const sections = Array.isArray(book.sections) && book.sections.length ? book.sections : book.chapters;
+  if (book.manuscriptMode === "chapters" && Array.isArray(sections)) {
+    return sections.reduce((total, chapter) => total + countWords(chapter.content), 0);
   }
   return countWords(book.content || "");
 };
@@ -29,8 +34,10 @@ export const countBookWords = (book: {
 export const resolveManuscriptMode = (book: {
   manuscriptMode?: string;
   chapters?: unknown;
+  sections?: unknown;
 }): ManuscriptMode => {
   if (book.manuscriptMode === "chapters") return "chapters";
+  if (!book.manuscriptMode && Array.isArray(book.sections) && book.sections.length > 0) return "chapters";
   // Older books sometimes have chapters but no mode field.
   if (!book.manuscriptMode && Array.isArray(book.chapters) && book.chapters.length > 0) {
     return "chapters";

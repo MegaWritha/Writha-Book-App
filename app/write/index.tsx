@@ -44,6 +44,20 @@ const GENRES = [
 const TABS = ["Cover & Info", "Write Story", "Publish"] as const;
 type Tab = typeof TABS[number];
 const localDraftKey = (uid: string, bookId: string) => `writha:draft:v1:${uid}:${bookId}`;
+type ManuscriptSection = { id: string; title: string; content: string; type?: string; order: number };
+
+const defaultSectionTitle = (workType: string, index: number) => {
+  const number = index + 1;
+  switch (workType) {
+    case "Play": return `Act ${number}, Scene 1`;
+    case "Poetry collection": return `Poem ${number}`;
+    case "Essay collection": return index === 0 ? "Introduction" : `Essay ${number}`;
+    case "Journal": return `Entry ${number}`;
+    case "Short story": return `Part ${number}`;
+    case "Other": return `Section ${number}`;
+    default: return `Chapter ${number}`;
+  }
+};
 
 const countManuscriptWords = (text: string) => text
   .replace(/!\[[^\]]*\]\(https:\/\/[^)\s]+\)/gi, " ")
@@ -59,6 +73,7 @@ export default function WriteStudio() {
   const user = auth.currentUser;
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const draftIdRef = useRef<string | null>(null);
   const creatingFirstDraftRef = useRef(false);
   const localRevisionRef = useRef(0);
@@ -70,7 +85,7 @@ export default function WriteStudio() {
   const { isDark, toggleNightMode } = useTheme();
   const T = getScreenTheme(isDark);
 
-  const [activeTab, setActiveTab] = useState<Tab>("Cover & Info");
+  const [activeTab, setActiveTab] = useState<Tab>("Write Story");
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -89,7 +104,11 @@ export default function WriteStudio() {
   const [description, setDescription] = useState("");
   const [manuscriptMode, setManuscriptMode] = useState<"chapters" | "full">("full");
   const [fullContent, setFullContent] = useState("");
-  const [chapters, setChapters] = useState([{ title: "Chapter 1", content: "" }]);
+  const [chapters, setChapters] = useState<ManuscriptSection[]>([{ id: "section-1", title: "Chapter 1", content: "", order: 0 }]);
+  const [workType, setWorkType] = useState("Novel");
+  const [structureType, setStructureType] = useState("chapter");
+  const [activeSectionIndex, setActiveSectionIndex] = useState(0);
+  const [sectionNavOpen, setSectionNavOpen] = useState(false);
   const [isFree, setIsFree] = useState(true);
   const [price, setPrice] = useState("");
   const [isMature, setIsMature] = useState(false);
@@ -125,14 +144,23 @@ export default function WriteStudio() {
     setManuscriptFileName(data.fileName || "");
     setTags(Array.isArray(data.tags) ? data.tags : []);
     setManuscriptMode(resolveManuscriptMode(data));
+    const savedSections = Array.isArray(data.sections) && data.sections.length
+      ? data.sections
+      : data.chapters;
     setChapters(
-      Array.isArray(data.chapters) && data.chapters.length > 0
-        ? data.chapters.map((chapter: any, index: number) => ({
+      Array.isArray(savedSections) && savedSections.length > 0
+        ? savedSections.map((chapter: any, index: number) => ({
+            id: chapter.id || `section-${index + 1}`,
             title: chapter.title || `Chapter ${index + 1}`,
             content: chapter.content || "",
+            type: chapter.type || data.structureType || "chapter",
+            order: Number.isFinite(chapter.order) ? chapter.order : index,
           }))
-        : [{ title: "Chapter 1", content: "" }]
+        : [{ id: "section-1", title: "Chapter 1", content: "", type: "chapter", order: 0 }]
     );
+    setWorkType(data.workType || "Novel");
+    setStructureType(data.structureType || "chapter");
+    setActiveSectionIndex(0);
     setIsFree(data.isFree !== false);
     setPrice(data.price && Number(data.price) > 0 ? String(data.price) : "");
     setIsMature(data.isMature === true);
@@ -374,8 +402,11 @@ export default function WriteStudio() {
       tags,
       description,
       manuscriptMode,
+      workType,
+      structureType,
       content: fullContent,
       chapters,
+      sections: chapters,
       isFree,
       price: isFree ? 0 : parseFloat(price) || 0,
       isMature,
@@ -400,7 +431,7 @@ export default function WriteStudio() {
     return () => clearTimeout(timer);
   }, [
     id, draftLoaded, user, title, subtitle, authorName, coverUrl, finalGenre,
-    tags, description, manuscriptMode, fullContent, chapters, isFree, price,
+    tags, description, manuscriptMode, workType, structureType, fullContent, chapters, isFree, price,
     isMature, agreedToTerms, wordCount,
   ]);
 
@@ -426,8 +457,11 @@ export default function WriteStudio() {
     tags,
     description,
     manuscriptMode,
+    workType,
+    structureType,
     content: fullContent,
     chapters,
+    sections: chapters,
     isFree,
     price: isFree ? 0 : parseFloat(price) || 0,
     isMature,
@@ -439,11 +473,12 @@ export default function WriteStudio() {
     updatedAt: serverTimestamp(),
   }), [
     title, subtitle, finalCover, finalGenre, tags, description,
-    manuscriptMode, fullContent, chapters, isFree, price,
+    manuscriptMode, workType, structureType, fullContent, chapters, isFree, price,
     isMature, agreedToTerms, user, authorName, wordCount,
   ]);
     // SAVE DRAFT TO FIRESTORE
-  const saveBook = useCallback(async (status: BookStatus, quiet = true) => {
+  const saveBook = useCallback((status: BookStatus, quiet = true) => {
+    const performSave = async () => {
     if (!user) {
       showAlert("Sign In Required", "Please sign in before saving your story.", [
         { text: "OK" },
@@ -500,6 +535,10 @@ export default function WriteStudio() {
       }
       return false;
     }
+    };
+    const queued = saveQueueRef.current.then(performSave, performSave);
+    saveQueueRef.current = queued;
+    return queued;
   }, [user, buildBookData, router]);
 
   // Save after a short pause; rapid edits stay local to the editor while typing.
@@ -641,31 +680,12 @@ export default function WriteStudio() {
   };
 
   // CLOSE EDITOR
-  const handleClose = () => {
-    showAlert(
-      "Leave Writing Studio?",
-      "Would you like to save your progress before leaving?",
-      [
-        {
-          text: "Discard",
-          style: "destructive",
-          onPress: () => {
-            if (autoSaveTimer.current) {
-              clearTimeout(autoSaveTimer.current);
-            }
-            router.replace("/(tabs)/library" as any);
-          },
-        },
-        {
-          text: "Save Draft",
-          onPress: () => handleSaveDraft(true),
-        },
-        {
-          text: "Stay",
-          style: "cancel",
-        },
-      ]
-    );
+  const handleClose = async () => {
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    setSaving(true);
+    const saved = await saveBook(BOOK_STATUS.draft, false);
+    setSaving(false);
+    if (saved) router.replace("/(tabs)/library" as any);
   };
 
   // ADD TAG
@@ -696,13 +716,19 @@ export default function WriteStudio() {
 
   // CHAPTER MANAGEMENT
   const handleAddChapter = () => {
+    const nextIndex = chapters.length;
     setChapters((current) => [
       ...current,
       {
-        title: `Chapter ${current.length + 1}`,
+        id: `section-${Date.now()}`,
+        title: defaultSectionTitle(workType, nextIndex),
         content: "",
+        type: structureType,
+        order: nextIndex,
       },
     ]);
+    setActiveSectionIndex(nextIndex);
+    setSectionNavOpen(false);
   };
 
   const handleRemoveChapter = (index: number) => {
@@ -722,9 +748,10 @@ export default function WriteStudio() {
           text: "Remove",
           style: "destructive",
           onPress: () => {
-            setChapters((current) =>
-              current.filter((_, chapterIndex) => chapterIndex !== index)
-            );
+            setChapters((current) => current
+              .filter((_, chapterIndex) => chapterIndex !== index)
+              .map((chapter, order) => ({ ...chapter, order })));
+            setActiveSectionIndex((current) => Math.max(0, Math.min(current > index ? current - 1 : current, chapters.length - 2)));
           },
         },
       ]
@@ -743,6 +770,54 @@ export default function WriteStudio() {
           : chapter
       )
     );
+  };
+
+  const moveSection = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= chapters.length) return;
+    setChapters((current) => {
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next.map((section, order) => ({ ...section, order }));
+    });
+    setActiveSectionIndex(target);
+  };
+
+  const useSections = () => {
+    setChapters((current) => {
+      if (current.length === 1 && !current[0].content && fullContent.trim()) {
+        return [{ ...current[0], title: defaultSectionTitle(workType, 0), content: fullContent }];
+      }
+      return current.length ? current : [{
+        id: `section-${Date.now()}`, title: defaultSectionTitle(workType, 0), content: fullContent, type: structureType, order: 0,
+      }];
+    });
+    setManuscriptMode("chapters");
+    setActiveSectionIndex(0);
+  };
+
+  const useContinuousManuscript = () => {
+    if (chapters.some((section) => section.content.trim())) {
+      setFullContent(chapters.map((section) => `${section.title}\n\n${section.content}`.trim()).join("\n\n"));
+    }
+    setManuscriptMode("full");
+  };
+
+  const chooseWorkType = (nextWorkType: string) => {
+    setWorkType(nextWorkType);
+    const nextStructure = nextWorkType === "Play" ? "scene"
+      : nextWorkType === "Poetry collection" ? "poem"
+      : nextWorkType === "Essay collection" ? "essay"
+      : nextWorkType === "Journal" ? "entry"
+      : nextWorkType === "Short story" ? "part" : "chapter";
+    setStructureType(nextStructure);
+    setChapters((current) => current.map((section, index) => ({
+      ...section,
+      type: nextStructure,
+      title: /^(Chapter|Act|Poem|Essay|Entry|Part)\s+\d+/i.test(section.title)
+        ? defaultSectionTitle(nextWorkType, index)
+        : section.title,
+    })));
   };
 
   const applyCoverImageLink = () => {
@@ -808,15 +883,6 @@ export default function WriteStudio() {
       setActiveTab("Write Story");
     } else if (activeTab === "Write Story") {
       setActiveTab("Publish");
-    }
-    ScrollViewRef.current?.scrollTo({ y: 0, animated: true });
-  };
-
-  const handlePrevious = () => {
-    if (activeTab === "Publish") {
-      setActiveTab("Write Story");
-    } else if (activeTab === "Write Story") {
-      setActiveTab("Cover & Info");
     }
     ScrollViewRef.current?.scrollTo({ y: 0, animated: true });
   };
@@ -1050,7 +1116,7 @@ export default function WriteStudio() {
             ) : null}
 
             <Text style={[styles.label, { color: T.text }]}>
-              Book Title *
+              Book Title
             </Text>
 
             <TextInput
@@ -1082,7 +1148,7 @@ export default function WriteStudio() {
             />
 
             <Text style={[styles.label, { color: T.text }]}>
-              Author Name *
+              Author Name
             </Text>
 
             <TextInput
@@ -1097,7 +1163,7 @@ export default function WriteStudio() {
             />
 
             <Text style={[styles.label, { color: T.text }]}>
-              Genre *
+              Genre
             </Text>
 
             <View style={styles.genreGrid}>
@@ -1143,7 +1209,7 @@ export default function WriteStudio() {
             )}
 
             <Text style={[styles.label, { color: T.text }]}>
-              Synopsis *
+              Description (optional)
             </Text>
 
             <TextInput
@@ -1213,267 +1279,118 @@ export default function WriteStudio() {
             </View>
           </View>
         )}
-                {/* WRITE STORY TAB */}
+                {/* DISTRACTION-FREE WRITING STUDIO */}
         {activeTab === "Write Story" && (
-          <View>
-            <Text style={[styles.sectionHeading, { color: T.text }]}>
-              Bring your story to life
-            </Text>
+          <View style={styles.writingStudio}>
+            <View style={styles.writerIntro}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sectionHeading, { color: T.text }]}>Your manuscript</Text>
+                <Text style={[styles.sectionDescription, { color: T.textMuted, marginBottom: 12 }]}>Work on one section at a time. Your draft saves automatically.</Text>
+              </View>
+              {manuscriptMode === "chapters" && <TouchableOpacity onPress={() => setSectionNavOpen((open) => !open)} style={[styles.sectionNavToggle, { borderColor: T.ui3, backgroundColor: T.ui }]} accessibilityRole="button" accessibilityLabel={sectionNavOpen ? "Close section list" : "Open section list"}>
+                <Ionicons name={sectionNavOpen ? "close" : "list-outline"} size={21} color={T.accent} />
+              </TouchableOpacity>}
+            </View>
 
-            <Text style={[styles.sectionDescription, { color: T.textMuted }]}>
-              Choose how you want to organise your manuscript.
-            </Text>
+            <TextInput value={title} onChangeText={setTitle} placeholder="Book title (you can add it later)" placeholderTextColor={T.textMuted} style={[styles.bookTitleInline, { color: T.text, borderBottomColor: T.ui3, marginBottom: 5 }]} accessibilityLabel="Book title" />
 
-        <TouchableOpacity
-          onPress={() => router.push({ pathname: "/publish/upload", params: { draftId: Array.isArray(id) ? id[0] : id } } as any)}
-          style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, marginBottom: 14, borderRadius: 12, backgroundColor: T.ui, borderWidth: 1, borderColor: T.ui3 }}
-        >
-          <Ionicons name="cloud-upload-outline" size={20} color={T.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: T.text, fontWeight: "700" }}>Import a manuscript</Text>
-            <Text style={{ color: T.textMuted, fontSize: 12 }}>TXT, Word or PDF · updates this draft</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={T.textMuted} />
-        </TouchableOpacity>
+            <Text style={[styles.writerLabel, { color: T.textMuted }]}>TYPE OF WORK</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.workTypeRow}>
+              {["Novel", "Play", "Poetry collection", "Essay collection", "Journal", "Short story", "Other"].map((item) => (
+                <TouchableOpacity key={item} onPress={() => chooseWorkType(item)} style={[styles.workTypeChip, { borderColor: workType === item ? T.accent : T.ui3, backgroundColor: workType === item ? T.accentDim : T.ui }]}>
+                  <Text style={{ color: workType === item ? T.accent : T.textMuted, fontSize: 12, fontWeight: "700" }}>{item}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
 
-        {manuscriptProcessingStatus === "processing" && (
-          <View style={{ padding: 12, marginBottom: 12, borderRadius: 10, backgroundColor: T.accentDim }}>
-            <Text style={{ color: T.accent, fontWeight: "700" }}>Processing {manuscriptFileName || "your manuscript"}</Text>
-            <Text style={{ color: T.textMuted, marginTop: 4, fontSize: 12 }}>Your draft is saved. The text will appear here when processing finishes.</Text>
-          </View>
-        )}
-        {manuscriptProcessingStatus === "error" && (
-          <View style={{ padding: 12, marginBottom: 12, borderRadius: 10, backgroundColor: T.red + "18" }}>
-            <Text style={{ color: T.red, fontWeight: "700" }}>The file could not be processed</Text>
-            <Text style={{ color: T.textMuted, marginTop: 4, fontSize: 12 }}>Your draft remains available. Try importing the file again.</Text>
-          </View>
-        )}
-
-            {/* MANUSCRIPT MODE */}
-            <View style={styles.modeSelector}>
-              <TouchableOpacity
-                onPress={() => setManuscriptMode("full")}
-                style={[
-                  styles.modeButton,
-                  {
-                    backgroundColor:
-                      manuscriptMode === "full" ? T.accentDim : T.ui,
-                    borderColor:
-                      manuscriptMode === "full" ? T.accent : T.ui3,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="document-text-outline"
-                  size={22}
-                  color={
-                    manuscriptMode === "full" ? T.accent : T.textMuted
-                  }
-                />
-                <Text
-                  style={[
-                    styles.modeTitle,
-                    {
-                      color:
-                        manuscriptMode === "full" ? T.accent : T.text,
-                    },
-                  ]}
-                >
-                  Full Manuscript
-                </Text>
-                <Text style={[styles.modeDescription, { color: T.textMuted }]}>
-                  Write your story in one editor.
-                </Text>
+            <View style={styles.manuscriptModeRow}>
+              <TouchableOpacity onPress={useContinuousManuscript} style={[styles.manuscriptModeButton, { backgroundColor: manuscriptMode === "full" ? T.accentDim : T.ui, borderColor: manuscriptMode === "full" ? T.accent : T.ui3 }]}>
+                <Ionicons name="document-text-outline" size={17} color={manuscriptMode === "full" ? T.accent : T.textMuted} />
+                <Text style={{ color: manuscriptMode === "full" ? T.accent : T.text, fontSize: 12, fontWeight: "700" }}>Continuous</Text>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setManuscriptMode("chapters")}
-                style={[
-                  styles.modeButton,
-                  {
-                    backgroundColor:
-                      manuscriptMode === "chapters" ? T.accentDim : T.ui,
-                    borderColor:
-                      manuscriptMode === "chapters" ? T.accent : T.ui3,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="library-outline"
-                  size={22}
-                  color={
-                    manuscriptMode === "chapters" ? T.accent : T.textMuted
-                  }
-                />
-                <Text
-                  style={[
-                    styles.modeTitle,
-                    {
-                      color:
-                        manuscriptMode === "chapters" ? T.accent : T.text,
-                    },
-                  ]}
-                >
-                  Chapters
-                </Text>
-                <Text style={[styles.modeDescription, { color: T.textMuted }]}>
-                  Organise your story into chapters.
-                </Text>
+              <TouchableOpacity onPress={useSections} style={[styles.manuscriptModeButton, { backgroundColor: manuscriptMode === "chapters" ? T.accentDim : T.ui, borderColor: manuscriptMode === "chapters" ? T.accent : T.ui3 }]}>
+                <Ionicons name="albums-outline" size={17} color={manuscriptMode === "chapters" ? T.accent : T.textMuted} />
+                <Text style={{ color: manuscriptMode === "chapters" ? T.accent : T.text, fontSize: 12, fontWeight: "700" }}>Sections</Text>
               </TouchableOpacity>
             </View>
 
-            {/* FULL MANUSCRIPT EDITOR */}
-            {manuscriptMode === "full" && (
-              <View>
-                <View style={styles.editorHeader}>
-                  <Text style={[styles.label, { color: T.text }]}>
-                    Your Manuscript
-                  </Text>
-                  <Text style={[styles.wordCount, { color: T.textMuted }]}>
-                    {wordCount.toLocaleString()} words
-                  </Text>
-                </View>
+            <TouchableOpacity onPress={() => router.push({ pathname: "/publish/upload", params: { draftId: Array.isArray(id) ? id[0] : id } } as any)} style={[styles.importLink, { backgroundColor: T.ui, borderColor: T.ui3 }]}>
+              <Ionicons name="cloud-upload-outline" size={18} color={T.accent} />
+              <Text style={{ color: T.text, fontSize: 13, fontWeight: "700", flex: 1 }}>Import a manuscript</Text>
+              <Text style={{ color: T.textMuted, fontSize: 11 }}>DOCX · TXT · PDF</Text>
+            </TouchableOpacity>
 
-                <TextInput
-                  value={fullContent}
-                  onChangeText={setFullContent}
-                  placeholder="Start writing your story here..."
-                  placeholderTextColor={T.textMuted}
-                  multiline
-                  textAlignVertical="top"
-                  style={[
-                    styles.manuscriptInput,
-                    {
-                      backgroundColor: T.ui,
-                      color: T.text,
-                      borderColor: T.ui3,
-                    },
-                  ]}
-                />
+            {manuscriptProcessingStatus === "processing" && (
+              <View style={[styles.importStatus, { backgroundColor: T.accentDim }]}>
+                <Text style={{ color: T.accent, fontWeight: "700" }}>Processing {manuscriptFileName || "your manuscript"}</Text>
+                <Text style={{ color: T.textMuted, marginTop: 4, fontSize: 12 }}>Your draft is saved. The text will appear here when processing finishes.</Text>
+              </View>
+            )}
+            {manuscriptProcessingStatus === "error" && (
+              <View style={[styles.importStatus, { backgroundColor: T.red + "18" }]}>
+                <Text style={{ color: T.red, fontWeight: "700" }}>The file could not be processed</Text>
+                <Text style={{ color: T.textMuted, marginTop: 4, fontSize: 12 }}>Your draft remains available. Try importing the file again.</Text>
               </View>
             )}
 
-            {/* CHAPTER EDITOR */}
-            {manuscriptMode === "chapters" && (
-              <View>
-                <View style={styles.editorHeader}>
-                  <Text style={[styles.label, { color: T.text }]}>
-                    Your Chapters
-                  </Text>
-                  <Text style={[styles.wordCount, { color: T.textMuted }]}>
-                    {wordCount.toLocaleString()} words
-                  </Text>
+            {sectionNavOpen && manuscriptMode === "chapters" && (
+              <View style={[styles.sectionDrawer, { backgroundColor: T.ui, borderColor: T.ui3 }]}>
+                <View style={styles.sectionDrawerHeader}>
+                  <Text style={[styles.writerLabel, { color: T.text, marginTop: 0 }]}>YOUR SECTIONS</Text>
+                  <TouchableOpacity onPress={handleAddChapter} style={[styles.addSectionSmall, { backgroundColor: T.accent }]}>
+                    <Ionicons name="add" size={17} color={T.bg} /><Text style={{ color: T.bg, fontWeight: "800", fontSize: 12 }}>Add section</Text>
+                  </TouchableOpacity>
                 </View>
-
-                {chapters.map((chapter, index) => (
-                  <View
-                    key={`chapter-${index}`}
-                    style={[
-                      styles.chapterCard,
-                      {
-                        backgroundColor: T.ui,
-                        borderColor: T.ui3,
-                      },
-                    ]}
-                  >
-                    <View style={styles.chapterHeader}>
-                      <Text style={[styles.chapterNumber, { color: T.accent }]}>
-                        CHAPTER {index + 1}
-                      </Text>
-
-                      <TouchableOpacity
-                        onPress={() => handleRemoveChapter(index)}
-                        style={styles.chapterDelete}
-                      >
-                        <Ionicons
-                          name="trash-outline"
-                          size={18}
-                          color={T.red}
-                        />
-                      </TouchableOpacity>
-                    </View>
-
-                    <TextInput
-                      value={chapter.title}
-                      onChangeText={(value) =>
-                        updateChapter(index, "title", value)
-                      }
-                      placeholder="Chapter title"
-                      placeholderTextColor={T.textMuted}
-                      style={[
-                        styles.chapterTitleInput,
-                        {
-                          color: T.text,
-                          borderBottomColor: T.ui3,
-                        },
-                      ]}
-                    />
-
-                    <TextInput
-                      value={chapter.content}
-                      onChangeText={(value) =>
-                        updateChapter(index, "content", value)
-                      }
-                      placeholder="Write this chapter..."
-                      placeholderTextColor={T.textMuted}
-                      multiline
-                      textAlignVertical="top"
-                      style={[
-                        styles.chapterContentInput,
-                        {
-                          color: T.text,
-                        },
-                      ]}
-                    />
-
-                    <Text style={[styles.chapterWordCount, { color: T.textMuted }]}>
-                      {countManuscriptWords(chapter.content)} words
-                    </Text>
+                {chapters.map((section, index) => (
+                  <View key={section.id || index} style={[styles.sectionDrawerRow, { borderBottomColor: T.ui2 }]}>
+                    <TouchableOpacity onPress={() => { setActiveSectionIndex(index); setSectionNavOpen(false); }} style={{ flex: 1, paddingVertical: 11 }}>
+                      <Text numberOfLines={1} style={{ color: activeSectionIndex === index ? T.accent : T.text, fontWeight: activeSectionIndex === index ? "800" : "600" }}>{section.title || `Section ${index + 1}`}</Text>
+                      <Text style={{ color: T.textMuted, fontSize: 11, marginTop: 3 }}>{countManuscriptWords(section.content)} words</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => moveSection(index, -1)} disabled={index === 0} style={styles.sectionOrderButton} accessibilityLabel="Move section up"><Ionicons name="chevron-up" size={18} color={index === 0 ? T.ui3 : T.textMuted} /></TouchableOpacity>
+                    <TouchableOpacity onPress={() => moveSection(index, 1)} disabled={index === chapters.length - 1} style={styles.sectionOrderButton} accessibilityLabel="Move section down"><Ionicons name="chevron-down" size={18} color={index === chapters.length - 1 ? T.ui3 : T.textMuted} /></TouchableOpacity>
                   </View>
                 ))}
-
-                <TouchableOpacity
-                  onPress={handleAddChapter}
-                  style={[
-                    styles.addChapterButton,
-                    {
-                      borderColor: T.accent,
-                      backgroundColor: T.accentDim,
-                    },
-                  ]}
-                >
-                  <Ionicons name="add-circle-outline" size={21} color={T.accent} />
-                  <Text style={[styles.addChapterText, { color: T.accent }]}>
-                    Add Another Chapter
-                  </Text>
-                </TouchableOpacity>
               </View>
             )}
 
-            {/* WRITING TIPS */}
-            <View
-              style={[
-                styles.tipCard,
-                {
-                  backgroundColor: T.accentDim,
-                  borderColor: T.accent,
-                },
-              ]}
-            >
-              <Ionicons name="bulb-outline" size={22} color={T.accent} />
-              <View style={styles.tipContent}>
-                <Text style={[styles.tipTitle, { color: T.accent }]}>
-                  Writing Tip
-                </Text>
-                <Text style={[styles.tipText, { color: T.text }]}>
-                  Your work is automatically saved after periods of inactivity.
-                  You can leave the studio and return to continue writing.
-                </Text>
+            {manuscriptMode === "full" ? (
+              <View style={styles.activeWritingPage}>
+                <View style={styles.editorHeader}>
+                  <Text style={[styles.label, { color: T.text, marginTop: 8 }]}>Continuous manuscript</Text>
+                  <Text style={[styles.wordCount, { color: T.textMuted }]}>{wordCount.toLocaleString()} words</Text>
+                </View>
+                <TextInput value={fullContent} onChangeText={setFullContent} placeholder="Start writing here..." placeholderTextColor={T.textMuted} multiline textAlignVertical="top" style={[styles.focusedManuscriptInput, { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 }]} accessibilityLabel="Manuscript text" />
               </View>
-            </View>
+            ) : (
+              <View style={styles.activeWritingPage}>
+                <View style={styles.currentSectionTop}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.writerLabel, { color: T.textMuted }]}>SECTION {activeSectionIndex + 1} OF {chapters.length}</Text>
+                    <TextInput value={chapters[activeSectionIndex]?.title || ""} onChangeText={(value) => updateChapter(activeSectionIndex, "title", value)} placeholder="Name this section" placeholderTextColor={T.textMuted} style={[styles.currentSectionTitle, { color: T.text, borderBottomColor: T.ui3 }]} accessibilityLabel="Section title" />
+                  </View>
+                  <TouchableOpacity onPress={() => handleRemoveChapter(activeSectionIndex)} style={styles.chapterDelete} accessibilityLabel="Delete section"><Ionicons name="trash-outline" size={18} color={T.red} /></TouchableOpacity>
+                </View>
+                <View style={styles.editorHeader}>
+                  <Text style={[styles.label, { color: T.text, marginTop: 8 }]}>{workType} · {structureType}</Text>
+                  <Text style={[styles.wordCount, { color: T.textMuted }]}>{countManuscriptWords(chapters[activeSectionIndex]?.content || "")} words here · {wordCount.toLocaleString()} overall</Text>
+                </View>
+                <TextInput value={chapters[activeSectionIndex]?.content || ""} onChangeText={(value) => updateChapter(activeSectionIndex, "content", value)} placeholder="Write this section..." placeholderTextColor={T.textMuted} multiline textAlignVertical="top" style={[styles.focusedManuscriptInput, { backgroundColor: T.ui, color: T.text, borderColor: T.ui3 }]} accessibilityLabel={`${chapters[activeSectionIndex]?.title || "Section"} text`} />
+                <View style={styles.sectionPager}>
+                  <TouchableOpacity onPress={() => setActiveSectionIndex((current) => Math.max(0, current - 1))} disabled={activeSectionIndex === 0} style={[styles.sectionPagerButton, { backgroundColor: T.ui, borderColor: T.ui3, opacity: activeSectionIndex === 0 ? 0.45 : 1 }]}>
+                    <Ionicons name="arrow-back" size={16} color={T.text} /><Text style={{ color: T.text, fontWeight: "700" }}>Previous</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={handleAddChapter} style={[styles.sectionPagerButton, { backgroundColor: T.accentDim, borderColor: T.accent }]}>
+                    <Ionicons name="add" size={17} color={T.accent} /><Text style={{ color: T.accent, fontWeight: "700" }}>New section</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setActiveSectionIndex((current) => Math.min(chapters.length - 1, current + 1))} disabled={activeSectionIndex >= chapters.length - 1} style={[styles.sectionPagerButton, { backgroundColor: T.ui, borderColor: T.ui3, opacity: activeSectionIndex >= chapters.length - 1 ? 0.45 : 1 }]}>
+                    <Text style={{ color: T.text, fontWeight: "700" }}>Next</Text><Ionicons name="arrow-forward" size={16} color={T.text} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
           </View>
         )}
-
         {/* PUBLISH TAB */}
         {activeTab === "Publish" && (
           <View>
@@ -1849,6 +1766,145 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 22,
+  },
+  writingStudio: {
+    flex: 1,
+    paddingBottom: 16,
+  },
+  writerIntro: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  sectionNavToggle: {
+    width: 44,
+    height: 44,
+    borderWidth: 1,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  writerLabel: {
+    fontSize: 10,
+    letterSpacing: 1.2,
+    fontWeight: "800",
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  workTypeRow: {
+    gap: 8,
+    paddingBottom: 6,
+  },
+  workTypeChip: {
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  manuscriptModeRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 10,
+  },
+  manuscriptModeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+  },
+  importLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 13,
+    marginTop: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  importStatus: {
+    padding: 12,
+    marginTop: 10,
+    borderRadius: 10,
+  },
+  sectionDrawer: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    marginTop: 14,
+  },
+  sectionDrawerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 12,
+  },
+  addSectionSmall: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 9,
+  },
+  sectionDrawerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sectionOrderButton: {
+    width: 36,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activeWritingPage: {
+    marginTop: 18,
+  },
+  bookTitleInline: {
+    fontSize: 19,
+    fontWeight: "800",
+    borderBottomWidth: 1,
+    paddingVertical: 12,
+  },
+  currentSectionTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  currentSectionTitle: {
+    fontSize: 23,
+    fontWeight: "800",
+    borderBottomWidth: 1,
+    paddingVertical: 8,
+  },
+  focusedManuscriptInput: {
+    minHeight: 500,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 18,
+    fontSize: 17,
+    lineHeight: 29,
+    marginTop: 8,
+  },
+  sectionPager: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 7,
+    marginTop: 12,
+  },
+  sectionPagerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 9,
   },
   sectionHeading: {
     fontSize: 22,

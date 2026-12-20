@@ -103,6 +103,7 @@ interface ManuscriptReport {
   fileName:      string;
   fileSize:      string;
   content:       string;
+  detectedSections: { id: string; title: string; content: string; order: number; type: string }[];
 }
 
 export default function UploadManuscript() {
@@ -121,6 +122,7 @@ export default function UploadManuscript() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [processingStep, setProcessingStep] = useState(0);
   const [report,        setReport]        = useState<ManuscriptReport | null>(null);
+  const [importStructure, setImportStructure] = useState<"continuous" | "sections">("continuous");
   const [error,         setError]         = useState("");
   const [isbn,          setIsbn]          = useState("");
 
@@ -233,26 +235,31 @@ export default function UploadManuscript() {
       .trim();
   };
 
-  // ── COUNT CHAPTERS ───────────────────────────────────────────────
-  const countChapters = (text: string): number => {
-    const chapterPatterns = [
-      /^chapter\s+\d+/im,
-      /^chapter\s+[ivxlcdm]+/im,
-      /^CHAPTER\s+/m,
-      /^\d+\.\s+[A-Z]/m,
-    ];
-    let count = 0;
-    const lines = text.split("\n");
-    lines.forEach((line) => {
-      const trimmed = line.trim();
-      if (
-        chapterPatterns.some((p) => p.test(trimmed)) ||
-        (trimmed.length < 50 && trimmed.length > 2 && trimmed === trimmed.toUpperCase() && /[A-Z]/.test(trimmed))
-      ) {
-        count++;
+  // Detect only explicit manuscript labels. General headings remain untouched and the
+  // writer can choose a continuous manuscript or review these sections before saving.
+  const detectSections = (text: string) => {
+    const heading = /^(#{1,3}\s+.+|(?:chapter|act|scene|poem|essay|part|section|entry)\s+(?:\d+|[ivxlcdm]+)\b.*)$/i;
+    const result: { id: string; title: string; content: string; order: number; type: string }[] = [];
+    let current: { id: string; title: string; content: string; order: number; type: string } | null = null;
+    let preamble = "";
+    text.split("\n").forEach((line) => {
+      const match = line.trim().match(heading);
+      if (match) {
+        if (current) result.push(current);
+        const title = line.trim().replace(/^#{1,3}\s+/, "");
+        current = { id: `import-section-${result.length + 1}`, title, content: "", order: result.length, type: /^(act|scene)\b/i.test(title) ? "scene" : /^(poem)\b/i.test(title) ? "poem" : /^(essay)\b/i.test(title) ? "essay" : /^(entry)\b/i.test(title) ? "entry" : "chapter" };
+      } else if (current) {
+        current.content += `${current.content ? "\n" : ""}${line}`;
+      } else {
+        preamble += `${preamble ? "\n" : ""}${line}`;
       }
     });
-    return Math.max(count, 1);
+    if (current) result.push(current);
+    if (preamble.trim()) {
+      result.unshift({ id: "import-section-introduction", title: "Introduction", content: preamble.trim(), order: 0, type: "introduction" });
+      result.forEach((section, index) => { section.order = index; });
+    }
+    return result;
   };
 
   // ── FORMAT FILE SIZE ─────────────────────────────────────────────
@@ -354,7 +361,8 @@ export default function UploadManuscript() {
       const cleanedText   = cleanText(rawText);
       const words         = cleanedText.trim().split(/\s+/).filter(Boolean);
       const wordCount     = words.length;
-      const chapterCount  = countChapters(cleanedText);
+      const detectedSections = detectSections(cleanedText);
+      const chapterCount  = detectedSections.length;
       const pageCount     = Math.ceil(wordCount / 250);
       const readingTime   = formatReadingTime(wordCount);
 
@@ -371,12 +379,11 @@ export default function UploadManuscript() {
         fileName:  file.name,
         fileSize:  formatSize(file.size || 0),
         content:   cleanedText,
+        detectedSections,
       };
 
       setReport(manuscriptReport);
-      const draftId = await saveDraft(manuscriptReport);
-      if (!draftId) throw new Error("Sign in before saving this manuscript.");
-      manuscriptReport.draftId = draftId;
+      setImportStructure(detectedSections.length ? "sections" : "continuous");
       setStage("done");
 
     } catch (e: any) {
@@ -420,7 +427,7 @@ export default function UploadManuscript() {
     }
   };
 
-  const saveDraft = async (manuscriptReport: ManuscriptReport) => {
+  const saveDraft = async (manuscriptReport: ManuscriptReport, structure: "continuous" | "sections") => {
   if (!user) return null;
   try {
     const existingId = typeof params.draftId === "string" ? params.draftId : "";
@@ -428,7 +435,9 @@ export default function UploadManuscript() {
     await setDoc(doc(db, "books", draftId), {
       authorId: user.uid,
       ...(!existingId ? { authorName: user.displayName || "Author" } : {}),
-      manuscriptMode: "full",
+      manuscriptMode: structure === "sections" ? "chapters" : "full",
+      workType: "Novel",
+      structureType: "chapter",
       mode: "upload",
       ...(!existingId ? { title: manuscriptReport.fileName.replace(/\.[^/.]+$/, "") } : {}),
       status: "draft",
@@ -440,7 +449,8 @@ export default function UploadManuscript() {
       fileName: manuscriptReport.fileName,
       fileSize: manuscriptReport.fileSize,
       content: manuscriptReport.content,
-      chapters: [],
+      chapters: structure === "sections" ? manuscriptReport.detectedSections : [],
+      sections: structure === "sections" ? manuscriptReport.detectedSections : [],
       isUpload: true,
       manuscriptProcessingStatus: "ready",
       ...(isbn ? { isbn } : {}),
@@ -456,9 +466,16 @@ export default function UploadManuscript() {
 };
 
   // ── PROCEED TO DETAILS ───────────────────────────────────────────
-  const proceedToDetails = () => {
+  const proceedToDetails = async () => {
     if (!report) return;
-    if (report.draftId) router.replace({ pathname: "/write", params: { id: report.draftId } } as any);
+    try {
+      const draftId = await saveDraft(report, importStructure);
+      if (!draftId) throw new Error("Sign in before saving this manuscript.");
+      router.replace({ pathname: "/write", params: { id: draftId } } as any);
+    } catch (e: any) {
+      setError(e?.message || "Could not save this manuscript.");
+      setStage("error");
+    }
   };
 
   // ── RESET ────────────────────────────────────────────────────────
@@ -468,6 +485,7 @@ export default function UploadManuscript() {
     setProcessingStep(0);
     setReport(null);
     setError("");
+    setImportStructure("continuous");
   };
 
   return (
@@ -704,7 +722,7 @@ export default function UploadManuscript() {
               <View style={s.reportGrid}>
                 {[
                   { label: "Words",        value: report.wordCount.toLocaleString(),    icon: "text",           color: T.blue   },
-                  { label: "Chapters",     value: report.chapterCount.toString(),       icon: "list",           color: T.purple },
+                  { label: "Headings found", value: report.chapterCount.toString(),     icon: "list",           color: T.purple },
                   { label: "Pages",        value: `~${report.pageCount}`,              icon: "book-outline",   color: T.green  },
                   { label: "Reading Time", value: report.readingTime,                  icon: "time-outline",   color: T.accent },
                   { label: "File Size",    value: report.fileSize,                     icon: "save-outline",   color: T.textMuted },
@@ -718,6 +736,29 @@ export default function UploadManuscript() {
                   </View>
                 ))}
               </View>
+
+              <Text style={[s.contentPreviewLabel, { marginTop: 16 }]}>CHOOSE A MANUSCRIPT FORMAT</Text>
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 9 }}>
+                {(["continuous", "sections"] as const).map((choice) => (
+                  <TouchableOpacity
+                    key={choice}
+                    disabled={choice === "sections" && report.detectedSections.length === 0}
+                    onPress={() => setImportStructure(choice)}
+                    style={{ flex: 1, borderWidth: 1, borderColor: importStructure === choice ? T.accent : T.ui3, backgroundColor: importStructure === choice ? T.accentDim : T.ui, borderRadius: 10, paddingVertical: 10, alignItems: "center", opacity: choice === "sections" && report.detectedSections.length === 0 ? 0.45 : 1 }}
+                  >
+                    <Text style={{ color: importStructure === choice ? T.accent : T.text, fontSize: 12, fontWeight: "700" }}>{choice === "continuous" ? "Keep continuous" : "Use detected sections"}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {report.detectedSections.length > 0 && (
+                <View style={{ marginTop: 10, padding: 11, borderRadius: 10, backgroundColor: T.ui2 }}>
+                  <Text style={[s.contentPreviewLabel, { marginBottom: 5 }]}>DETECTED STRUCTURE · TITLES CAN BE RENAMED LATER</Text>
+                  {report.detectedSections.slice(0, 8).map((section) => (
+                    <Text key={section.id} numberOfLines={1} style={{ color: T.text, fontSize: 12, paddingVertical: 3 }}>• {section.title}</Text>
+                  ))}
+                  {report.detectedSections.length > 8 && <Text style={{ color: T.textMuted, fontSize: 11 }}>+{report.detectedSections.length - 8} more sections</Text>}
+                </View>
+              )}
 
               {/* Content preview */}
               <View style={s.contentPreview}>

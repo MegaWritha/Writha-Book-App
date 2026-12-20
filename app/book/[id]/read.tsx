@@ -143,6 +143,11 @@ export default function ReaderScreen() {
 
   const T = settings.theme;
   const accentText = T.isDark ? "#11091A" : "#FFFFFF";
+  const sectionNavLabel = book?.workType === "Play" ? "ACTS & SCENES"
+    : book?.workType === "Poetry collection" ? "POEMS"
+    : book?.workType === "Essay collection" ? "ESSAYS"
+    : book?.workType === "Journal" ? "ENTRIES"
+    : book?.workType === "Short story" ? "PARTS" : "SECTIONS";
   // ── RECORD VIEW ONCE LOADED ───────────────────────────────────────
   useEffect(() => {
     if (book && !hasRecordedView.current) {
@@ -698,7 +703,7 @@ export default function ReaderScreen() {
               size={20}
               color={T.accent}
             />
-            <Text style={[s.tabLabel, { color: T.uiText }]}>CHAPTERS</Text>
+            <Text style={[s.tabLabel, { color: T.uiText }]}>{sectionNavLabel}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -843,16 +848,16 @@ export default function ReaderScreen() {
           <Pressable style={[s.chaptersSheet, { backgroundColor: T.ui }]}>
             <View style={s.handle} />
             <View style={s.chaptersHeader}>
-              <Text style={[s.chaptersTitle, { color: T.accent }]}>CHAPTERS</Text>
+              <Text style={[s.chaptersTitle, { color: T.accent }]}>{sectionNavLabel}</Text>
               <Text style={[s.chaptersCount, { color: T.uiText }]}>
-                {chapterMap.length} chapters
+                {chapterMap.length} {book?.workType === "Play" ? "sections" : "sections"}
               </Text>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
               {chapterMap.length === 0 ? (
                 <View style={s.chaptersEmpty}>
                   <Text style={[s.chaptersEmptyTxt, { color: T.uiText }]}>
-                    No chapters detected in this book.
+                    No sections detected in this book.
                   </Text>
                 </View>
               ) : (

@@ -35,6 +35,7 @@ export default function ChaptersScreen() {
 
   const [sections, setSections] = useState<Section[]>([]);
   const [bookTitle, setBookTitle] = useState("");
+  const [workType, setWorkType] = useState("Novel");
   const [manuscriptMode, setManuscriptMode] = useState<"chapters" | "acts" | "full">("chapters");
   const [loading, setLoading] = useState(true);
 
@@ -48,6 +49,7 @@ export default function ChaptersScreen() {
 
       const data = snap.data();
       setBookTitle(data.title || "");
+      setWorkType(data.workType || "Novel");
 
       if (data.contentStorage === "chapterSubcollectionV1") {
         if (subscribedToContent) return;
@@ -93,9 +95,12 @@ export default function ChaptersScreen() {
       const built: Section[] = [];
 
       // ── CHAPTERS ARRAY ──────────────────────────────────────────────
-      if (Array.isArray(data.chapters) && data.chapters.length > 0) {
+      const savedSections = Array.isArray(data.sections) && data.sections.length
+        ? data.sections
+        : data.chapters;
+      if (Array.isArray(savedSections) && savedSections.length > 0) {
         setManuscriptMode("chapters");
-        data.chapters.forEach((ch: any, i: number) => {
+        savedSections.forEach((ch: any, i: number) => {
           const content = ch.content || "";
           const words = content.trim() ? content.trim().split(/\s+/).length : 0;
           // Detect if title is a real name (not "Chapter X")
@@ -107,7 +112,7 @@ export default function ChaptersScreen() {
             content,
             wordCount: words,
             readTime: Math.max(1, Math.ceil(words / 250)),
-            type: isNumbered ? "chapter" : "named",
+            type: data.workType === "Play" ? "act" : isNumbered ? "chapter" : "named",
           });
         });
 
@@ -176,10 +181,12 @@ export default function ChaptersScreen() {
   const totalWords = sections.reduce((a, s) => a + s.wordCount, 0);
   const totalReadTime = sections.reduce((a, s) => a + s.readTime, 0);
 
-  const modeLabel =
-    manuscriptMode === "acts" ? "ACTS" :
-    sections.some(s => s.type === "named") ? "CHAPTERS & PARTS" :
-    "CHAPTERS";
+  const modeLabel = workType === "Play" || manuscriptMode === "acts" ? "ACTS & SCENES"
+    : workType === "Poetry collection" ? "POEMS"
+    : workType === "Essay collection" ? "ESSAYS"
+    : workType === "Journal" ? "ENTRIES"
+    : workType === "Short story" ? "PARTS"
+    : sections.some(s => s.type === "named") ? "SECTIONS" : "CHAPTERS";
 
   const typeIcon = (type: Section["type"]) => {
     if (type === "act") return "layers-outline";
@@ -220,7 +227,7 @@ export default function ChaptersScreen() {
           <View style={styles.statItem}>
             <Text style={styles.statVal}>{sections.length}</Text>
             <Text style={styles.statLbl}>
-              {manuscriptMode === "acts" ? "Acts" : "Sections"}
+              {workType === "Play" ? "Acts & scenes" : "Sections"}
             </Text>
           </View>
           <View style={styles.statDivider} />
@@ -274,7 +281,7 @@ export default function ChaptersScreen() {
                 {/* Show "Chapter X" label only if it's a numbered chapter */}
                 {section.type === "chapter" && (
                   <Text style={styles.sectionTypeLabel}>
-                    {manuscriptMode === "acts" ? `ACT ${idx + 1}` : `CHAPTER ${idx + 1}`}
+                    {workType === "Play" ? `ACT / SCENE ${idx + 1}` : workType === "Poetry collection" ? `POEM ${idx + 1}` : workType === "Essay collection" ? `ESSAY ${idx + 1}` : workType === "Journal" ? `ENTRY ${idx + 1}` : workType === "Short story" ? `PART ${idx + 1}` : `CHAPTER ${idx + 1}`}
                   </Text>
                 )}
                 {section.type === "act" && (
@@ -304,7 +311,7 @@ export default function ChaptersScreen() {
             <MaterialCommunityIcons name="book-open-page-variant-outline" size={60} color={THEME.ui2} />
             <Text style={styles.emptyTitle}>No sections found</Text>
             <Text style={styles.emptySub}>
-              This book hasn't been structured into chapters yet.
+              This book does not have named sections yet.
             </Text>
           </View>
         )}

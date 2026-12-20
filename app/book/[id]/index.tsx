@@ -91,8 +91,8 @@ export default function BookIndex() {
   const handleDownload = async () => {
     if (!book || !bookId) return;
     setDownloading(true);
+    let offlineBook = book;
     try {
-      let offlineBook = book;
       if (book.contentStorage === "chapterSubcollectionV1") {
         const chaptersSnapshot = await getDocs(query(
           collection(db, "books", bookId, "chapters"),
