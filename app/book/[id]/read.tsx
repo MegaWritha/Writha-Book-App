@@ -55,6 +55,26 @@ function wrapTextAtRenderedWidth(text: string, width: number, fontSize: number, 
   return lines.length ? lines : [text];
 }
 
+// Used only if the platform fails to report a hidden paragraph's native layout.
+// Preserve every source character while estimating line breaks from the live
+// font size and width so the Pages view can still open instead of hanging.
+function wrapTextForFallback(text: string, width: number, fontSize: number): string[] {
+  const maxChars = Math.max(12, Math.floor(width / Math.max(5, fontSize * 0.52)));
+  const tokens = text.match(/\S+\s*|\s+/g) || [text];
+  const lines: string[] = [];
+  let line = "";
+  for (const token of tokens) {
+    if (line && line.length + token.length > maxChars) {
+      lines.push(line);
+      line = token;
+    } else {
+      line += token;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [text];
+}
+
 export default function ReaderScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const { id, mode, sectionIndex, sectionTitle } = useLocalSearchParams();
@@ -82,6 +102,7 @@ export default function ReaderScreen() {
     lines: Record<number, string[]>;
   }>({ layoutKey: "", heights: {}, lines: {} });
   const [measurementBatch, setMeasurementBatch] = useState({ layoutKey: "", nextIndex: 0 });
+  const [fallbackMeasurementKey, setFallbackMeasurementKey] = useState("");
   const measurementStageRef = useRef({ layoutKey: "", heights: {} as Record<number, number>, lines: {} as Record<number, string[]> });
   const measurementTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeMeasurementKeyRef = useRef("");
@@ -186,7 +207,33 @@ export default function ReaderScreen() {
       settings.paragraphGap,
     );
   }, [completeMeasurements, swipeViewportHeight, bottomH, paragraphs, measuredParagraphs.heights, measuredParagraphs.lines, settings.fontSize, settings.lineSpacing, settings.paragraphGap]);
-  const pages = measuredPages;
+  const estimatedPages = useMemo(() => {
+    if (swipeViewportHeight <= 0 || !paragraphs.length) return [];
+    const lineHeight = settings.fontSize * settings.lineSpacing;
+    const heights: Record<number, number> = {};
+    const lines: Record<number, string[]> = {};
+    for (const paragraph of paragraphs) {
+      const wrapped = wrapTextForFallback(paragraph.text, textWidth, settings.fontSize);
+      if (paragraph.type === "body" || paragraph.type === "dialogue") lines[paragraph.index] = wrapped;
+      const lineCount = Math.max(1, wrapped.length);
+      const typeExtra = paragraph.type === "chapter" || paragraph.type === "section_heading" ? 58
+        : paragraph.type === "sub_heading" ? 24
+          : paragraph.type === "section_break" ? 32 : 0;
+      heights[paragraph.index] = lineCount * lineHeight + settings.paragraphGap + typeExtra;
+    }
+    const availableHeight = Math.max(120, swipeViewportHeight - 65 - bottomH - 24 - 48);
+    return buildMeasuredPages(paragraphs, heights, availableHeight, lines, lineHeight, settings.paragraphGap);
+  }, [swipeViewportHeight, paragraphs, settings.fontSize, settings.lineSpacing, settings.paragraphGap, textWidth, bottomH]);
+
+  useEffect(() => {
+    if (!paragraphs.length || swipeViewportHeight <= 0 || completeMeasurements) return;
+    const timer = setTimeout(() => setFallbackMeasurementKey(measurementKey), 5000);
+    return () => clearTimeout(timer);
+  }, [measurementKey, paragraphs.length, swipeViewportHeight, completeMeasurements]);
+
+  const pages = useMemo(() => measuredPages.length ? measuredPages
+    : fallbackMeasurementKey === measurementKey ? estimatedPages : [],
+  [measuredPages, fallbackMeasurementKey, measurementKey, estimatedPages]);
   const chapterMap = useMemo(() => buildChapterMap(pages), [pages]);
   const [findQuery, setFindQuery] = useState("");
   const [showFind, setShowFind] = useState(false);
