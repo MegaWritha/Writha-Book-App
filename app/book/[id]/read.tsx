@@ -102,7 +102,6 @@ export default function ReaderScreen() {
     lines: Record<number, string[]>;
   }>({ layoutKey: "", heights: {}, lines: {} });
   const [measurementBatch, setMeasurementBatch] = useState({ layoutKey: "", nextIndex: 0 });
-  const [fallbackMeasurementKey, setFallbackMeasurementKey] = useState("");
   const measurementStageRef = useRef({ layoutKey: "", heights: {} as Record<number, number>, lines: {} as Record<number, string[]> });
   const measurementTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeMeasurementKeyRef = useRef("");
@@ -225,15 +224,10 @@ export default function ReaderScreen() {
     return buildMeasuredPages(paragraphs, heights, availableHeight, lines, lineHeight, settings.paragraphGap);
   }, [swipeViewportHeight, paragraphs, settings.fontSize, settings.lineSpacing, settings.paragraphGap, textWidth, bottomH]);
 
-  useEffect(() => {
-    if (!paragraphs.length || swipeViewportHeight <= 0 || completeMeasurements) return;
-    const timer = setTimeout(() => setFallbackMeasurementKey(measurementKey), 5000);
-    return () => clearTimeout(timer);
-  }, [measurementKey, paragraphs.length, swipeViewportHeight, completeMeasurements]);
-
-  const pages = useMemo(() => measuredPages.length ? measuredPages
-    : fallbackMeasurementKey === measurementKey ? estimatedPages : [],
-  [measuredPages, fallbackMeasurementKey, measurementKey, estimatedPages]);
+  // Use a usable page map immediately. Native measurement upgrades the layout
+  // once it finishes, but it must never gate the reader's Pages control.
+  const pages = useMemo(() => measuredPages.length ? measuredPages : estimatedPages,
+    [measuredPages, estimatedPages]);
   const chapterMap = useMemo(() => buildChapterMap(pages), [pages]);
   const [findQuery, setFindQuery] = useState("");
   const [showFind, setShowFind] = useState(false);
@@ -858,13 +852,6 @@ export default function ReaderScreen() {
         />
       )}
 
-      {readingMode === "swipe" && paragraphs.length > 0 && pages.length === 0 && (
-        <View style={[s.formattingOverlay, { backgroundColor: T.bg }]} pointerEvents="none">
-          <ActivityIndicator size="small" color={T.accent} />
-          <Text style={{ color: T.uiText, fontSize: 12, marginTop: 10 }}>FORMATTING PAGES…</Text>
-        </View>
-      )}
-
       {/* Measure the same paragraph renderer at the live reading width. These
           measurements affect layout only; stored manuscript text is untouched. */}
       {paragraphs.length > 0 && textWidth > 0 && (
@@ -961,12 +948,11 @@ export default function ReaderScreen() {
             <FontAwesome5 name={speech.isSpeaking ? "stop-circle" : "headphones-alt"} size={16} color={speech.isSpeaking ? "#EF4444" : T.accent} /><Text style={[s.readerActionText, { color: speech.isSpeaking ? "#EF4444" : T.uiText }]}>{speech.isSpeaking ? "Stop" : "Listen"}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[s.readerAction, readingMode === "scroll" && !pages.length && { opacity: 0.45 }]}
+            style={s.readerAction}
             onPress={() => setReadingMode(readingMode === "scroll" ? "swipe" : "scroll")}
-            disabled={readingMode === "scroll" && !pages.length}
-            accessibilityLabel={readingMode === "scroll" ? (pages.length ? "Switch to page view" : "Page layout is still being prepared") : "Switch to scroll view"}
+            accessibilityLabel={readingMode === "scroll" ? "Switch to page view" : "Switch to scroll view"}
           >
-            <MaterialCommunityIcons name={readingMode === "scroll" ? "book-open-page-variant" : "format-align-left"} size={18} color={T.accent} /><Text style={[s.readerActionText, { color: T.uiText }]}>{readingMode === "scroll" && !pages.length ? "Preparing" : readingMode === "scroll" ? "Pages" : "Scroll"}</Text>
+            <MaterialCommunityIcons name={readingMode === "scroll" ? "book-open-page-variant" : "format-align-left"} size={18} color={T.accent} /><Text style={[s.readerActionText, { color: T.uiText }]}>{readingMode === "scroll" ? "Pages" : "Scroll"}</Text>
           </TouchableOpacity>
         </View>
       </Animated.View>
