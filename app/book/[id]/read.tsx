@@ -884,8 +884,13 @@ export default function ReaderScreen() {
           <TouchableOpacity style={s.readerAction} onPress={() => { speech.setShowVoicePanel(true); setShowVoicePanel(true); }} accessibilityLabel="Listen to book">
             <FontAwesome5 name={speech.isSpeaking ? "stop-circle" : "headphones-alt"} size={16} color={speech.isSpeaking ? "#EF4444" : T.accent} /><Text style={[s.readerActionText, { color: speech.isSpeaking ? "#EF4444" : T.uiText }]}>{speech.isSpeaking ? "Stop" : "Listen"}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={s.readerAction} onPress={() => setReadingMode(readingMode === "scroll" ? "swipe" : "scroll")} accessibilityLabel={readingMode === "scroll" ? "Switch to page view" : "Switch to scroll view"}>
-            <MaterialCommunityIcons name={readingMode === "scroll" ? "book-open-page-variant" : "format-align-left"} size={18} color={T.accent} /><Text style={[s.readerActionText, { color: T.uiText }]}>{readingMode === "scroll" ? "Pages" : "Scroll"}</Text>
+          <TouchableOpacity
+            style={[s.readerAction, readingMode === "scroll" && !pages.length && { opacity: 0.45 }]}
+            onPress={() => setReadingMode(readingMode === "scroll" ? "swipe" : "scroll")}
+            disabled={readingMode === "scroll" && !pages.length}
+            accessibilityLabel={readingMode === "scroll" ? (pages.length ? "Switch to page view" : "Page layout is still being prepared") : "Switch to scroll view"}
+          >
+            <MaterialCommunityIcons name={readingMode === "scroll" ? "book-open-page-variant" : "format-align-left"} size={18} color={T.accent} /><Text style={[s.readerActionText, { color: T.uiText }]}>{readingMode === "scroll" && !pages.length ? "Preparing" : readingMode === "scroll" ? "Pages" : "Scroll"}</Text>
           </TouchableOpacity>
         </View>
       </Animated.View>
