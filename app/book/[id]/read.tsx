@@ -835,6 +835,11 @@ export default function ReaderScreen() {
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
+          // Keep this callback attached when the shared FlatList switches
+          // between scroll and page layouts. VirtualizedList rejects changing
+          // onViewableItemsChanged after it mounts.
+          onViewableItemsChanged={onParagraphViewableItemsChanged}
+          viewabilityConfig={PARAGRAPH_VIEWABILITY_CONFIG}
           onMomentumScrollEnd={(e) => {
             const index = Math.round(e.nativeEvent.contentOffset.x / windowWidth);
             setCurrentSwipeItemIndex(index);
