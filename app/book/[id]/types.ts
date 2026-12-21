@@ -79,6 +79,8 @@ export const FONTS: FontOption[] = [
 export type ParagraphType =
   | "chapter"
   | "section_heading"
+  | "speaker"
+  | "stage_direction"
   | "section_break"
   | "sub_heading"
   | "body"

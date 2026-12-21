@@ -48,6 +48,9 @@ export function useReaderBook(
   const [estimatedMinutes, setEstimatedMinutes] = useState(0);
 
   const hasRecordedView = useRef(false);
+  const hasReadableBookRef = useRef(false);
+  const lastProcessedContentRef = useRef("");
+  const lastProcessingOptionsRef = useRef("");
 
   // ── PROCESS RAW BOOK DATA ─────────────────────────────────────────
   const processBookData = useCallback((data: any) => {
@@ -64,15 +67,18 @@ export function useReaderBook(
         || data.manuscriptProcessingStatus === "ready"
         || data.joinWrappedLines === true
         || data.contentStorage === "chapterSubcollectionV1";
-      const classified = classifyParagraphs(content, joinWrappedLines);
-      const stripped   = stripLeadingBlanks(classified);
-      const minutes    = estimateReadingTime(stripped);
-
-      setParagraphs(stripped);
-      setEstimatedMinutes(minutes);
+      const processingOptions = `${data.workType || ""}:${joinWrappedLines ? "joined" : "paragraphs"}`;
+      if (lastProcessedContentRef.current !== content || lastProcessingOptionsRef.current !== processingOptions) {
+        const classified = classifyParagraphs(content, joinWrappedLines, data.workType);
+        const stripped   = stripLeadingBlanks(classified);
+        lastProcessedContentRef.current = content;
+        lastProcessingOptionsRef.current = processingOptions;
+        setParagraphs(stripped);
+        setEstimatedMinutes(estimateReadingTime(stripped));
+      }
       setError(null);
 
-      setBook({
+      const nextBook: BookData = {
         id:            data.id || bookId,
         title:         data.title         || "Untitled",
         displayAuthor: data.authorName    || data.author    || "Unknown Author",
@@ -83,6 +89,14 @@ export function useReaderBook(
         tags:          data.tags          || [],
         ...Object.fromEntries(Object.entries(data).filter(([key]) => key !== "chapters")),
         content,
+      };
+      hasReadableBookRef.current = true;
+      setBook((current) => {
+        if (current && current.id === nextBook.id && current.title === nextBook.title &&
+            current.displayAuthor === nextBook.displayAuthor && current.displayCover === nextBook.displayCover &&
+            current.genre === nextBook.genre && current.description === nextBook.description && current.content === nextBook.content &&
+            current.workType === nextBook.workType) return current;
+        return nextBook;
       });
 
       setLoading(false);
@@ -95,6 +109,9 @@ export function useReaderBook(
   // ── LOAD BOOK ─────────────────────────────────────────────────────
   useEffect(() => {
     if (!bookId) return;
+    hasReadableBookRef.current = false;
+    lastProcessedContentRef.current = "";
+    lastProcessingOptionsRef.current = "";
     setLoading(true);
     setError(null);
     let unsub: () => void = () => {};
@@ -179,8 +196,12 @@ export function useReaderBook(
           }
         },
         (err) => {
-          setError("Failed to load book. Check your connection.");
-          setLoading(false);
+          // Keep an already loaded manuscript on screen. Firestore can reconnect
+          // after transient network loss, and a listener error should not eject a reader.
+          if (!hasReadableBookRef.current) {
+            setError("Failed to load book. Check your connection.");
+            setLoading(false);
+          }
         }
       );
     }

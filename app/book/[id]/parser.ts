@@ -44,7 +44,7 @@ function isSectionBreak(trimmed: string): boolean {
 }
 
 // ── MAIN CLASSIFIER ──────────────────────────────────────────────────────
-export function classifyParagraphs(raw: string, joinWrappedLines = false): Paragraph[] {
+export function classifyParagraphs(raw: string, joinWrappedLines = false, workType?: string): Paragraph[] {
   const normalised = raw
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
@@ -82,6 +82,9 @@ export function classifyParagraphs(raw: string, joinWrappedLines = false): Parag
     const words = trimmed.split(/\s+/);
     const prevBlank = i === 0 || !lines[i - 1];
     const nextBlank = i === lines.length - 1 || !lines[i + 1];
+    const isPlaySpeaker = workType === "Play" &&
+      /^[A-Z][A-Z0-9 .’'-]{0,27}$/.test(trimmed) && words.length <= 4 &&
+      i < lines.length - 1 && !!lines[i + 1] && !/^[A-Z][A-Z0-9 .’'-]{0,27}$/.test(lines[i + 1]);
     const structuredChapter = trimmed.startsWith(STRUCTURED_CHAPTER_PREFIX);
     const structuredSection = trimmed.startsWith(STRUCTURED_SECTION_PREFIX);
     const sectionHeading = /^(act|scene|chapter|part|poem|essay|entry|section|story|prologue|epilogue|book|volume)\s+[\w\d\-]+/i.test(trimmed);
@@ -115,6 +118,18 @@ export function classifyParagraphs(raw: string, joinWrappedLines = false): Parag
       } catch {
         result.push({ type: "section_heading", text: encoded || "Section", index: idx++ });
       }
+      continue;
+    }
+
+    if (/^(\(.*\)|\[.*\])$/.test(trimmed)) {
+      flushBody();
+      result.push({ type: "stage_direction", text: trimmed, index: idx++ });
+      continue;
+    }
+
+    if (isPlaySpeaker) {
+      flushBody();
+      result.push({ type: "speaker", text: trimmed, index: idx++ });
       continue;
     }
 
@@ -221,7 +236,7 @@ export function buildMeasuredPages(
       continue;
     }
     const next = paragraphs[i + 1];
-    const isHeading = paragraph.type === "chapter" || paragraph.type === "section_heading" || paragraph.type === "sub_heading";
+    const isHeading = paragraph.type === "chapter" || paragraph.type === "section_heading" || paragraph.type === "sub_heading" || paragraph.type === "speaker" || paragraph.type === "stage_direction";
     const nextHeight = next && next.type !== "blank"
       ? Math.max(1, paragraphHeights[next.index] || 1)
       : 0;

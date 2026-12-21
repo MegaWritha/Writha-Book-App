@@ -12,14 +12,14 @@ import { getScreenTheme } from "@/constants/colors";
 import { db } from "@/lib/firebase";
 import {
   collection, onSnapshot, addDoc, updateDoc,
-  deleteDoc, doc, serverTimestamp, orderBy, query,
+  deleteDoc, doc, serverTimestamp,
 } from "firebase/firestore";
 
 
 export default function AdsScreen() {
   const { isDark } = useTheme();
-  const THEME = getScreenTheme(isDark);
-  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const THEME = useMemo(() => getScreenTheme(isDark), [isDark]);
+  const styles = useMemo(() => createStyles(THEME), [THEME]);
   const router = useRouter();
   const [ads, setAds] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,6 +32,8 @@ export default function AdsScreen() {
   const [linkUrl, setLinkUrl]     = useState("");
   const [adType, setAdType]       = useState<"banner" | "popup" | "feed">("feed");
   const [isActive, setIsActive]   = useState(true);
+  const [readingEnabled, setReadingEnabled] = useState(false);
+  const [readingEverySections, setReadingEverySections] = useState("3");
   const [saving, setSaving]       = useState(false);
 
   useEffect(() => {
@@ -53,6 +55,7 @@ export default function AdsScreen() {
   const resetForm = () => {
     setTitle(""); setBody(""); setImageUrl("");
     setLinkUrl(""); setAdType("feed"); setIsActive(true);
+    setReadingEnabled(false); setReadingEverySections("3");
     setEditingAd(null);
   };
 
@@ -66,6 +69,8 @@ export default function AdsScreen() {
     setLinkUrl(ad.linkUrl || "");
     setAdType(ad.adType || "feed");
     setIsActive(ad.isActive ?? true);
+    setReadingEnabled(ad.readingEnabled === true);
+    setReadingEverySections(String(ad.readingEverySections || 3));
     setShowModal(true);
   };
 
@@ -75,6 +80,8 @@ export default function AdsScreen() {
     try {
       const data = {
         title, body, imageUrl, linkUrl, adType, isActive,
+        readingEnabled: adType === "feed" && readingEnabled,
+        readingEverySections: Math.max(1, Math.min(10, Number(readingEverySections) || 3)),
         updatedAt: serverTimestamp(),
       };
       if (editingAd) {
@@ -230,6 +237,32 @@ export default function AdsScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
+
+              <View style={styles.activeRow}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
+                  <Text style={styles.activeTxt}>Show between book sections</Text>
+                  <Text style={{ color: THEME.textMuted, fontSize: 11, marginTop: 4 }}>
+                    Active feed ads can appear on a separate page at section breaks.
+                  </Text>
+                </View>
+                <Switch
+                  value={readingEnabled && adType === "feed"}
+                  onValueChange={setReadingEnabled}
+                  disabled={adType !== "feed"}
+                  trackColor={{ false: THEME.ui2, true: THEME.green + "80" }}
+                  thumbColor={readingEnabled ? THEME.green : THEME.textMuted}
+                />
+              </View>
+              <Text style={styles.fieldLabel}>READING FREQUENCY (SECTIONS)</Text>
+              <TextInput
+                style={styles.input}
+                value={readingEverySections}
+                onChangeText={(value) => setReadingEverySections(value.replace(/[^0-9]/g, ""))}
+                keyboardType="number-pad"
+                placeholder="3"
+                placeholderTextColor={THEME.textMuted}
+                maxLength={2}
+              />
 
               <View style={styles.activeRow}>
                 <Text style={styles.activeTxt}>Active / Visible</Text>

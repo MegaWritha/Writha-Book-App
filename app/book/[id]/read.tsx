@@ -1,9 +1,9 @@
 import { safeBack } from "@/lib/navigation";
 import React, { useRef, useMemo, useCallback, useState, useEffect } from "react";
 import {
-  View, Text, StyleSheet, ScrollView, type ScrollViewInstance, TouchableOpacity,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Dimensions, StatusBar, ActivityIndicator, Animated, useWindowDimensions, TextInput,
-  Platform, Easing, FlatList, Pressable, Modal,
+  Platform, Easing, FlatList, Pressable, Modal, Linking,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
@@ -22,19 +22,28 @@ import ParagraphRenderer      from "./components/ParagraphRenderer";
 import FontPanel              from "./components/FontPanel";
 import VoicePanel             from "./components/VoicePanel";
 import BookmarksPanel         from "./components/BookmarksPanel";
+import { collection, getDocs, limit, query, where } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 const { height } = Dimensions.get("window");
+const PARAGRAPH_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 20 };
+type SwipeItem =
+  | { kind: "page"; pageIndex: number }
+  | { kind: "ad"; ad: any; id: string };
+type ScrollItem =
+  | { kind: "paragraph"; paragraph: Paragraph }
+  | { kind: "ad"; ad: any; id: string };
 
 export default function ReaderScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const { id, mode, sectionIndex, sectionTitle } = useLocalSearchParams();
   const router        = useRouter();
   const flatListRef   = useRef<FlatList>(null);
-  const scrollRef     = useRef<ScrollViewInstance | null>(null);
-  const scrollPageOffsets = useRef<Record<number, number>>({});
+  const scrollRef     = useRef<FlatList<ScrollItem> | null>(null);
   const previousReadingMode = useRef<"scroll" | "swipe">("scroll");
   const currentParagraphAnchorRef = useRef<number | null>(null);
   const previousLayoutKeyRef = useRef<string>("");
+  const previousReadingAdsRef = useRef<string>("");
 
   const bookId        = useMemo(() => (Array.isArray(id) ? id[0] : id) as string, [id]);
   const isOfflineMode = mode === "offline";
@@ -51,6 +60,10 @@ export default function ReaderScreen() {
     heights: Record<number, number>;
     lines: Record<number, string[]>;
   }>({ layoutKey: "", heights: {}, lines: {} });
+  const [measurementBatch, setMeasurementBatch] = useState({ layoutKey: "", nextIndex: 0 });
+  const measurementStageRef = useRef({ layoutKey: "", heights: {} as Record<number, number>, lines: {} as Record<number, string[]> });
+  const measurementTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeMeasurementKeyRef = useRef("");
   const [bottomH, setBottomH] = useState(180);
   const textWidth = Math.max(160, Math.min(windowWidth - settings.margins * 2, 680));
   const paragraphSignature = useMemo(
@@ -66,39 +79,68 @@ export default function ReaderScreen() {
     },
     [paragraphs],
   );
-  const layoutKey = [
-    bookId, paragraphSignature, Math.round(textWidth), Math.round(swipeViewportHeight),
+  const measurementKey = [
+    bookId, paragraphSignature, Math.round(textWidth),
     settings.fontSize, settings.lineSpacing, settings.alignment,
     settings.currentFont.family || "system", settings.paragraphGap,
   ].join("_");
-  const measurementIsCurrent = measuredParagraphs.layoutKey === layoutKey;
+  const layoutKey = `${measurementKey}_${Math.round(swipeViewportHeight)}`;
+  const measurementIsCurrent = measuredParagraphs.layoutKey === measurementKey;
+  const isRenderableText = useCallback((paragraph: Paragraph) =>
+    (paragraph.type === "body" || paragraph.type === "dialogue") &&
+    !/^!\[[^\]]*\]\(https:\/\/[^\s)]+\)$/i.test(paragraph.text), []);
+  const isMeasured = useCallback((paragraph: Paragraph, heights: Record<number, number>, lines: Record<number, string[]>) =>
+    paragraph.type === "blank" || (heights[paragraph.index] != null && (!isRenderableText(paragraph) || !!lines[paragraph.index]?.length)), [isRenderableText]);
   const completeMeasurements = measurementIsCurrent && paragraphs.length > 0 &&
-    paragraphs.every((p) => p.type === "blank" || measuredParagraphs.heights[p.index] != null);
+    paragraphs.every((paragraph) => isMeasured(paragraph, measuredParagraphs.heights, measuredParagraphs.lines));
+  const batchStart = measurementBatch.layoutKey === measurementKey ? measurementBatch.nextIndex : 0;
+  const batchEnd = Math.min(paragraphs.length, batchStart + 48);
+  const measurementBatchParagraphs = paragraphs.slice(batchStart, batchEnd);
+
+  useEffect(() => {
+    activeMeasurementKeyRef.current = measurementKey;
+    if (measurementStageRef.current.layoutKey !== measurementKey) {
+      measurementStageRef.current = { layoutKey: measurementKey, heights: {}, lines: {} };
+    }
+    return () => {
+      if (measurementTimerRef.current) clearTimeout(measurementTimerRef.current);
+      measurementTimerRef.current = null;
+    };
+  }, [measurementKey]);
+
+  const stageMeasurement = useCallback((update: (stage: { heights: Record<number, number>; lines: Record<number, string[]> }) => void) => {
+    const key = measurementKey;
+    if (activeMeasurementKeyRef.current !== key) return;
+    let stage = measurementStageRef.current;
+    if (stage.layoutKey !== key) {
+      stage = { layoutKey: key, heights: {}, lines: {} };
+      measurementStageRef.current = stage;
+    }
+    update(stage);
+    const currentBatch = paragraphs.slice(batchStart, batchEnd);
+    if (!currentBatch.length || !currentBatch.every((paragraph) => isMeasured(paragraph, stage.heights, stage.lines))) return;
+    if (measurementTimerRef.current) clearTimeout(measurementTimerRef.current);
+    measurementTimerRef.current = setTimeout(() => {
+      if (activeMeasurementKeyRef.current !== key || measurementStageRef.current.layoutKey !== key) return;
+      const latest = measurementStageRef.current;
+      setMeasuredParagraphs({ layoutKey: key, heights: { ...latest.heights }, lines: { ...latest.lines } });
+      setMeasurementBatch({ layoutKey: key, nextIndex: batchEnd });
+      measurementTimerRef.current = null;
+    }, 24);
+  }, [measurementKey, paragraphs, batchStart, batchEnd, isMeasured]);
+
   const onParagraphMeasured = useCallback((index: number, measuredHeight: number) => {
     if (!Number.isFinite(measuredHeight) || measuredHeight <= 0) return;
-    setMeasuredParagraphs((current) => {
-      const heights = current.layoutKey === layoutKey ? current.heights : {};
-      if (current.layoutKey === layoutKey && heights[index] === measuredHeight) return current;
-      return {
-        layoutKey,
-        heights: { ...heights, [index]: measuredHeight },
-        lines: current.layoutKey === layoutKey ? current.lines : {},
-      };
-    });
-  }, [layoutKey]);
+    stageMeasurement((stage) => { stage.heights[index] = measuredHeight; });
+  }, [stageMeasurement]);
   const onParagraphTextLayout = useCallback((index: number, event: any) => {
     const lines = (event?.nativeEvent?.lines || []).map((line: any) => String(line.text ?? ""));
     if (!lines.length) return;
-    setMeasuredParagraphs((current) => {
-      const existing = current.layoutKey === layoutKey ? current.lines[index] : undefined;
-      if (existing && existing.join("") === lines.join("")) return current;
-      return {
-        layoutKey,
-        heights: current.layoutKey === layoutKey ? current.heights : {},
-        lines: { ...(current.layoutKey === layoutKey ? current.lines : {}), [index]: lines },
-      };
+    stageMeasurement((stage) => {
+      const existing = stage.lines[index];
+      if (!existing || existing.join("") !== lines.join("")) stage.lines[index] = lines;
     });
-  }, [layoutKey]);
+  }, [stageMeasurement]);
   const measuredPages = useMemo(() => {
     if (!completeMeasurements || swipeViewportHeight <= 0) return [];
     const pageFooterSpace = 48;
@@ -121,17 +163,116 @@ export default function ReaderScreen() {
   const [showFind, setShowFind] = useState(false);
   const [activeMatch, setActiveMatch] = useState<SearchResult | null>(null);
   const searchResults = useMemo(() => searchInPages(pages, findQuery).slice(0, 60), [pages, findQuery]);
+  const [readingAds, setReadingAds] = useState<any[]>([]);
+  useEffect(() => {
+    if (isOfflineMode) return;
+    let active = true;
+    getDocs(query(
+      collection(db, "ads"),
+      where("isActive", "==", true),
+      where("adType", "==", "feed"),
+      limit(30),
+    )).then((snapshot) => {
+      if (active) setReadingAds(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+    }).catch(() => {
+      // Ads are optional: a missing network or denied read must never block reading.
+      if (active) setReadingAds([]);
+    });
+    return () => { active = false; };
+  }, [bookId, isOfflineMode]);
 
-  const prog  = useReaderProgress(bookId, pages);
+  const prog  = useReaderProgress(bookId, pages, paragraphs.length);
   const jumpToPage = prog.jumpToPage;
   const speech = useReaderSpeech(pages, prog.currentPage);
   const bm    = useBookmarks(bookId, prog.currentPage, pages);
   const initialSectionApplied = useRef(false);
   const requestedSectionTitle = Array.isArray(sectionTitle) ? sectionTitle[0] : sectionTitle;
   const requestedSectionIndex = Number(Array.isArray(sectionIndex) ? sectionIndex[0] : sectionIndex);
+  const eligibleReadingAds = useMemo(
+    () => readingAds.filter((ad) => ad.readingEnabled === true && ad.isActive === true),
+    [readingAds],
+  );
+  const swipeItems = useMemo<SwipeItem[]>(() => {
+    const items: SwipeItem[] = [];
+    if (!eligibleReadingAds.length || chapterMap.length < 2) {
+      return pages.map((_, pageIndex) => ({ kind: "page", pageIndex }));
+    }
+    const sectionEnds = new Map<number, number>();
+    chapterMap.forEach((section, sectionIndex) => {
+      const next = chapterMap[sectionIndex + 1];
+      const endPage = next ? next.pageIndex - 1 : pages.length - 1;
+      if (next) sectionEnds.set(endPage, sectionIndex + 1);
+    });
+    let adCounter = 0;
+    for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+      items.push({ kind: "page", pageIndex });
+      const completedSections = sectionEnds.get(pageIndex);
+      if (completedSections == null) continue;
+      const frequency = Math.max(1, Math.min(10, Number(eligibleReadingAds[adCounter % eligibleReadingAds.length]?.readingEverySections) || 3));
+      if (completedSections % frequency === 0) {
+        const ad = eligibleReadingAds[adCounter % eligibleReadingAds.length];
+        items.push({ kind: "ad", ad, id: `${ad.id}-${completedSections}` });
+        adCounter++;
+      }
+    }
+    return items;
+  }, [pages, chapterMap, eligibleReadingAds]);
+  const swipeIndexForPage = useCallback((pageIndex: number) => {
+    const index = swipeItems.findIndex((item) => item.kind === "page" && item.pageIndex === pageIndex);
+    return Math.max(0, index);
+  }, [swipeItems]);
+  const scrollItems = useMemo<ScrollItem[]>(() => {
+    const items: ScrollItem[] = [];
+    const sectionHeadings = paragraphs.filter((paragraph) => paragraph.type === "chapter" || paragraph.type === "section_heading");
+    if (eligibleReadingAds.length && sectionHeadings.length > 1) {
+      let sectionsSeen = 0;
+      let adCounter = 0;
+      const headings = new Set(sectionHeadings.map((paragraph) => paragraph.index));
+      for (const paragraph of paragraphs) {
+        if (headings.has(paragraph.index)) {
+          const frequency = Math.max(1, Math.min(10, Number(eligibleReadingAds[adCounter % eligibleReadingAds.length]?.readingEverySections) || 3));
+          if (sectionsSeen > 0 && sectionsSeen % frequency === 0) {
+            const ad = eligibleReadingAds[adCounter % eligibleReadingAds.length];
+            items.push({ kind: "ad", ad, id: `${ad.id}-scroll-${sectionsSeen}` });
+            adCounter++;
+          }
+          sectionsSeen++;
+        }
+        items.push({ kind: "paragraph", paragraph });
+      }
+      return items;
+    }
+    return paragraphs.map((paragraph) => ({ kind: "paragraph", paragraph }));
+  }, [paragraphs, eligibleReadingAds]);
+  const scrollIndexForParagraph = useCallback((paragraphIndex: number) => {
+    const index = scrollItems.findIndex((item) => item.kind === "paragraph" && item.paragraph.index >= paragraphIndex);
+    return index;
+  }, [scrollItems]);
+  const readingAdsSignature = eligibleReadingAds.map((ad) => `${ad.id}:${ad.readingEverySections || 3}`).join("|");
 
   // ── LOCAL STATE ───────────────────────────────────────────────────
   const [readingMode,    setReadingMode]    = useState<"scroll" | "swipe">("scroll");
+  const [currentSwipeItemIndex, setCurrentSwipeItemIndex] = useState(0);
+  useEffect(() => {
+    if (!readingAdsSignature || previousReadingAdsRef.current === readingAdsSignature || !pages.length) {
+      previousReadingAdsRef.current = readingAdsSignature;
+      return;
+    }
+    previousReadingAdsRef.current = readingAdsSignature;
+    if (readingMode === "swipe") {
+      const index = swipeIndexForPage(prog.currentPage);
+      requestAnimationFrame(() => {
+        setCurrentSwipeItemIndex(index);
+        flatListRef.current?.scrollToIndex({ index, animated: false });
+      });
+    } else {
+      const anchor = currentParagraphAnchorRef.current;
+      if (anchor != null) {
+        const index = scrollIndexForParagraph(anchor);
+        if (index >= 0) requestAnimationFrame(() => scrollRef.current?.scrollToIndex({ index, viewPosition: 0, animated: false }));
+      }
+    }
+  }, [readingAdsSignature, readingMode, pages.length, prog.currentPage, swipeIndexForPage, scrollIndexForParagraph]);
   const [showControls,   setShowControls]   = useState(true);
   const [showFontPanel,  setShowFontPanel]  = useState(false);
   const [showVoicePanel, setShowVoicePanel] = useState(false);
@@ -149,6 +290,11 @@ export default function ReaderScreen() {
   const scrollMovedRef  = useRef(false);
   const lastTapRef      = useRef(0);
   const hasRecordedView = useRef(false);
+
+  const onParagraphViewableItemsChanged = useCallback(({ viewableItems }: any) => {
+    const firstVisible = viewableItems.find((item: any) => item.isViewable && item.item?.kind === "paragraph");
+    if (firstVisible?.item?.paragraph?.index != null) currentParagraphAnchorRef.current = firstVisible.item.paragraph.index;
+  }, []);
 
   const T = settings.theme;
   const accentText = T.isDark ? "#11091A" : "#FFFFFF";
@@ -176,16 +322,18 @@ export default function ReaderScreen() {
     const page = Math.max(0, Math.min(prog.currentPage, pages.length - 1));
     const timer = setTimeout(() => {
       if (readingMode === "swipe") {
-        flatListRef.current?.scrollToIndex({ index: page, animated: false });
+        const index = swipeIndexForPage(page);
+        setCurrentSwipeItemIndex(index);
+        flatListRef.current?.scrollToIndex({ index, animated: false });
       } else {
         const anchor = pages[page]?.[0]?.index;
-        const y = anchor == null ? undefined : scrollPageOffsets.current[anchor];
-        if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 110), animated: false });
+        const index = anchor == null ? -1 : scrollIndexForParagraph(anchor);
+        if (index >= 0) scrollRef.current?.scrollToIndex({ index, viewPosition: 0, animated: false });
       }
       jumpToPage(page);
     }, 150);
     return () => clearTimeout(timer);
-  }, [readingMode, pages, prog.currentPage, jumpToPage]);
+  }, [readingMode, pages, paragraphs, prog.currentPage, jumpToPage, swipeIndexForPage, scrollIndexForParagraph]);
 
   // ── TOGGLE CONTROLS ───────────────────────────────────────────────
   const toggleControls = useCallback(() => {
@@ -205,14 +353,16 @@ export default function ReaderScreen() {
     if (!pages.length) return;
     const target = Math.max(0, Math.min(page, pages.length - 1));
     if (readingMode === "swipe") {
-      flatListRef.current?.scrollToIndex({ index: target, animated: true });
+      const index = swipeIndexForPage(target);
+      setCurrentSwipeItemIndex(index);
+      flatListRef.current?.scrollToIndex({ index, animated: true });
     } else {
       const anchor = pages[target]?.[0]?.index;
-      const y = anchor == null ? undefined : scrollPageOffsets.current[anchor];
-      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 110), animated: true });
+      const index = anchor == null ? -1 : scrollIndexForParagraph(anchor);
+      if (index >= 0) scrollRef.current?.scrollToIndex({ index, viewPosition: 0, animated: true });
     }
     jumpToPage(target);
-  }, [readingMode, pages, jumpToPage]);
+  }, [readingMode, pages, jumpToPage, swipeIndexForPage, scrollIndexForParagraph, setCurrentSwipeItemIndex]);
 
   const navigateToParagraph = useCallback((paragraphIndex: number) => {
     const foundPage = pages.findIndex((page) =>
@@ -220,13 +370,13 @@ export default function ReaderScreen() {
     );
     const targetPage = Math.max(0, foundPage);
     if (readingMode === "scroll") {
-      const y = scrollPageOffsets.current[paragraphIndex];
-      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 110), animated: true });
+      const index = scrollIndexForParagraph(paragraphIndex);
+      if (index >= 0) scrollRef.current?.scrollToIndex({ index, viewPosition: 0, animated: true });
       jumpToPage(targetPage);
     } else {
       navigateToPage(targetPage);
     }
-  }, [pages, readingMode, jumpToPage, navigateToPage]);
+  }, [pages, readingMode, jumpToPage, navigateToPage, scrollIndexForParagraph]);
 
   const openSearchResult = useCallback((result: SearchResult) => {
     setActiveMatch(result);
@@ -236,19 +386,11 @@ export default function ReaderScreen() {
     controlsVisible.current = true;
     fadeAnim.setValue(1);
     setShowControls(true);
-  }, [readingMode, navigateToParagraph, navigateToPage, fadeAnim]);
+  }, [readingMode, navigateToParagraph, navigateToPage, fadeAnim, setShowFind, setShowControls]);
 
   const handleScrollProgress = prog.handleScrollProgress;
   const handleReaderScroll = useCallback((event: any) => {
-    const y = event.nativeEvent.contentOffset.y + 110;
-    let paragraphIndex: number | undefined;
-    let nearestOffset = -Infinity;
-    for (const [rawIndex, offset] of Object.entries(scrollPageOffsets.current)) {
-      if (offset <= y && offset > nearestOffset) {
-        nearestOffset = offset;
-        paragraphIndex = Number(rawIndex);
-      }
-    }
+    const paragraphIndex = currentParagraphAnchorRef.current ?? undefined;
     if (paragraphIndex != null) currentParagraphAnchorRef.current = paragraphIndex;
     handleScrollProgress(event, paragraphIndex);
   }, [handleScrollProgress]);
@@ -260,11 +402,11 @@ export default function ReaderScreen() {
     const anchor = currentParagraphAnchorRef.current;
     if (anchor == null) return;
     const timer = setTimeout(() => {
-      const y = scrollPageOffsets.current[anchor];
-      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 110), animated: false });
+      const index = scrollIndexForParagraph(anchor);
+      if (index >= 0) scrollRef.current?.scrollToIndex({ index, viewPosition: 0, animated: false });
     }, 180);
     return () => clearTimeout(timer);
-  }, [layoutKey, readingMode]);
+  }, [layoutKey, readingMode, paragraphs, scrollIndexForParagraph]);
 
   const previousPagesRef = useRef<Paragraph[][]>([]);
   useEffect(() => {
@@ -278,20 +420,21 @@ export default function ReaderScreen() {
         const target = pages.findIndex((page) => page.some((paragraph) => paragraph.index >= anchor));
         if (target >= 0 && target !== prog.currentPage) {
           if (readingMode === "swipe") {
-            requestAnimationFrame(() => flatListRef.current?.scrollToIndex({ index: target, animated: false }));
+            const itemIndex = swipeIndexForPage(target);
+            requestAnimationFrame(() => flatListRef.current?.scrollToIndex({ index: itemIndex, animated: false }));
           }
           jumpToPage(target);
         }
       }
     }
     previousPagesRef.current = pages;
-  }, [pages, prog.currentPage, jumpToPage, readingMode]);
+  }, [pages, prog.currentPage, jumpToPage, readingMode, swipeIndexForPage]);
 
   // ── NAVIGATE TO CHAPTER ───────────────────────────────────────────
   const navigateToChapter = useCallback((pageIndex: number) => {
     navigateToPage(pageIndex);
     setShowChapters(false);
-  }, [navigateToPage]);
+  }, [navigateToPage, setShowChapters]);
 
   useEffect(() => {
     if (!requestedSectionTitle || loading || !chapterMap.length || initialSectionApplied.current) return;
@@ -339,8 +482,35 @@ export default function ReaderScreen() {
   ]);
 
   // ── RENDER SWIPE PAGE ─────────────────────────────────────────────
-  const renderSwipePage = useCallback(({ item, index }: { item: Paragraph[]; index: number }) => {
-    const isBookmarked   = bm.getBookmarkForPage(index);
+  const renderSwipePage = useCallback(({ item, index }: { item: SwipeItem; index: number }) => {
+    if (item.kind === "ad") {
+      const openAd = async () => {
+        const url = String(item.ad.linkUrl || "").trim();
+        if (!/^https?:\/\//i.test(url)) return;
+        try { await Linking.openURL(url); } catch { /* External links are optional. */ }
+      };
+      return (
+        <View style={[s.swipePage, { backgroundColor: T.bg, paddingHorizontal: settings.margins, paddingBottom: bottomH + 24, width: windowWidth, justifyContent: "center" }]}>
+          <View style={{ width: "100%", maxWidth: 560, alignSelf: "center", backgroundColor: T.ui, borderColor: T.accent + "30", borderWidth: 1, borderRadius: 18, padding: 22 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 14 }}>
+              <Ionicons name="megaphone-outline" size={14} color={T.accent} />
+              <Text style={{ color: T.accent, fontSize: 11, fontWeight: "800", letterSpacing: 1.3 }}>SPONSORED</Text>
+            </View>
+            <Text style={{ color: T.text, fontSize: 22, fontWeight: "800", marginBottom: 9 }}>{String(item.ad.title || "Recommended")}</Text>
+            {!!item.ad.body && <Text style={{ color: T.uiText, fontSize: 15, lineHeight: 23, marginBottom: 18 }}>{String(item.ad.body)}</Text>}
+            {!!item.ad.linkUrl && (
+              <TouchableOpacity onPress={openAd} style={{ alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 16, paddingVertical: 11, backgroundColor: T.accent }}>
+                <Text style={{ color: accentText, fontWeight: "800" }}>Explore</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          <Text style={{ color: T.uiText, fontSize: 11, textAlign: "center", marginTop: 15 }}>This sponsored recommendation is separate from the book.</Text>
+        </View>
+      );
+    }
+    const pageIndex = item.pageIndex;
+    const page = pages[pageIndex] || [];
+    const isBookmarked   = bm.getBookmarkForPage(pageIndex);
     const bmColor        = isBookmarked?.color;
 
     return (
@@ -354,7 +524,7 @@ export default function ReaderScreen() {
         onPress={toggleControls}
       >
         {/* Chapter tag */}
-        {(item[0]?.type === "chapter" || item[0]?.type === "section_heading") && (
+        {(page[0]?.type === "chapter" || page[0]?.type === "section_heading") && (
           <View style={[s.pageChapterTag, { borderColor: T.accent + "40" }]}>
             <Text style={[s.pageChapterTagTxt, { color: T.accent }]}>
               NEW SECTION
@@ -369,7 +539,7 @@ export default function ReaderScreen() {
 
         {/* Content */}
         <View style={{ flex: 1, width: "100%", maxWidth: 680, alignSelf: "center" }}>
-          {item.map((p, i) => renderParagraph(p, `pg${index}-p${i}`, index))}
+          {page.map((p, i) => renderParagraph(p, `pg${pageIndex}-p${i}`, pageIndex))}
         </View>
 
         {/* Page number row */}
@@ -383,14 +553,14 @@ export default function ReaderScreen() {
             />
           </TouchableOpacity>
           <Text style={[s.pageNumTxt, { color: T.accent + "90" }]}>
-            {index + 1} / {pages.length}
+            {pageIndex + 1} / {pages.length}
           </Text>
           <View style={[s.pageNumLine, { backgroundColor: T.accent + "20" }]} />
         </View>
       </Pressable>
     );
   }, [
-    T, settings.margins, pages.length, bottomH, windowWidth,
+    T, settings.margins, pages, bottomH, windowWidth, accentText,
     renderParagraph, toggleControls, bm,
   ]);
 
@@ -519,8 +689,28 @@ export default function ReaderScreen() {
 
       {/* ── CONTENT ── */}
       {readingMode === "scroll" ? (
-        <ScrollView
+        <FlatList
           ref={scrollRef}
+          data={scrollItems}
+          keyExtractor={(item) => item.kind === "paragraph" ? `paragraph-${item.paragraph.index}` : `sponsored-${item.id}`}
+          renderItem={({ item, index }) => item.kind === "paragraph" ? (
+            <View>{renderParagraph(item.paragraph, `scroll-paragraph-${item.paragraph.index}-${index}`)}</View>
+          ) : (
+            <View style={{ marginHorizontal: 2, marginVertical: 20, padding: 18, borderRadius: 16, borderWidth: 1, borderColor: T.accent + "30", backgroundColor: T.ui }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 }}>
+                <Ionicons name="megaphone-outline" size={13} color={T.accent} />
+                <Text style={{ color: T.accent, fontSize: 10, fontWeight: "800", letterSpacing: 1.2 }}>SPONSORED</Text>
+              </View>
+              <Text style={{ color: T.text, fontSize: 18, fontWeight: "800", marginBottom: 7 }}>{String(item.ad.title || "Recommended")}</Text>
+              {!!item.ad.body && <Text style={{ color: T.uiText, fontSize: 14, lineHeight: 21, marginBottom: 12 }}>{String(item.ad.body)}</Text>}
+              {!!item.ad.linkUrl && /^https?:\/\//i.test(String(item.ad.linkUrl)) && (
+                <TouchableOpacity onPress={() => Linking.openURL(String(item.ad.linkUrl)).catch(() => {})} style={{ alignSelf: "flex-start", backgroundColor: T.accent, borderRadius: 9, paddingHorizontal: 14, paddingVertical: 9 }}>
+                  <Text style={{ color: accentText, fontWeight: "800" }}>Explore</Text>
+                </TouchableOpacity>
+              )}
+              <Text style={{ color: T.uiText, fontSize: 10, marginTop: 12 }}>Separate from the book</Text>
+            </View>
+          )}
           style={{ flex: 1 }}
           onLayout={(event) => setSwipeViewportHeight(Math.max(0, event.nativeEvent.layout.height - 50))}
           contentContainerStyle={[s.scrollContent, {
@@ -529,8 +719,14 @@ export default function ReaderScreen() {
             paddingHorizontal: settings.margins,
           }]}
           onScroll={handleReaderScroll}
+          onViewableItemsChanged={onParagraphViewableItemsChanged}
+          viewabilityConfig={PARAGRAPH_VIEWABILITY_CONFIG}
           scrollEventThrottle={32}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === "android"}
           onScrollBeginDrag={() => { scrollMovedRef.current = true; }}
           onScrollEndDrag={() => {
             setTimeout(() => { scrollMovedRef.current = false; }, 150);
@@ -542,34 +738,27 @@ export default function ReaderScreen() {
             lastTapRef.current = now;
             toggleControls();
           }}
-        >
-          {/* Paragraphs */}
-          {paragraphs.map((p, i) => {
-            return (
-              <View
-                key={`scroll-line-${i}`}
-                onLayout={(event) => {
-                  scrollPageOffsets.current[p.index] = event.nativeEvent.layout.y;
-                }}
-              >
-                {renderParagraph(p, `line-${i}`)}
-              </View>
-            );
-          })}
-        </ScrollView>
+          onScrollToIndexFailed={(info) => {
+            const offset = Math.max(0, info.averageItemLength * info.index);
+            scrollRef.current?.scrollToOffset({ offset, animated: false });
+            setTimeout(() => scrollRef.current?.scrollToIndex({ index: Math.min(info.index, scrollItems.length - 1), viewPosition: 0, animated: false }), 150);
+          }}
+        />
 
       ) : (
         <FlatList
           ref={flatListRef}
-          data={pages}
+          data={swipeItems}
           renderItem={renderSwipePage}
-          keyExtractor={(_, i) => `page-${i}`}
+          keyExtractor={(item) => item.kind === "page" ? `page-${item.pageIndex}` : `sponsored-${item.id}`}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={(e) => {
             const index = Math.round(e.nativeEvent.contentOffset.x / windowWidth);
-            prog.handlePageChange(index);
+            setCurrentSwipeItemIndex(index);
+            const item = swipeItems[index];
+            if (item?.kind === "page") prog.handlePageChange(item.pageIndex);
           }}
           getItemLayout={(_, index) => ({
             length: windowWidth, offset: windowWidth * index, index,
@@ -582,7 +771,7 @@ export default function ReaderScreen() {
           onScrollToIndexFailed={(info) => {
             setTimeout(() => {
               flatListRef.current?.scrollToIndex({
-                index:    Math.min(info.index, pages.length - 1),
+                index:    Math.min(info.index, swipeItems.length - 1),
                 animated: false,
               });
             }, 500);
@@ -609,7 +798,9 @@ export default function ReaderScreen() {
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          {paragraphs.map((paragraph) => (
+          {/* Layout callbacks read refs after native layout; this render only maps the current batch. */}
+          {/* eslint-disable-next-line react-hooks/refs */}
+          {measurementBatchParagraphs.map((paragraph) => (
             <View
               key={`measure-${layoutKey}-${paragraph.index}`}
               collapsable={false}
@@ -652,24 +843,28 @@ export default function ReaderScreen() {
         <View style={s.pageNavRow}>
           <TouchableOpacity
             style={[s.pageNavButton, { backgroundColor: T.bg }]}
-            disabled={prog.currentPage <= 0}
-            onPress={() => navigateToPage(prog.currentPage - 1)}
+            disabled={readingMode === "swipe" ? currentSwipeItemIndex <= 0 : prog.currentPage <= 0}
+            onPress={() => readingMode === "swipe"
+              ? (() => { const index = Math.max(0, currentSwipeItemIndex - 1); setCurrentSwipeItemIndex(index); flatListRef.current?.scrollToIndex({ index, animated: true }); const item = swipeItems[index]; if (item?.kind === "page") prog.handlePageChange(item.pageIndex); })()
+              : navigateToPage(prog.currentPage - 1)}
             accessibilityLabel="Previous page"
           >
-            <Ionicons name="chevron-back" size={18} color={prog.currentPage <= 0 ? T.uiText + "70" : T.accent} />
-            <Text style={[s.pageNavText, { color: prog.currentPage <= 0 ? T.uiText : T.text }]}>Previous</Text>
+            <Ionicons name="chevron-back" size={18} color={(readingMode === "swipe" ? currentSwipeItemIndex <= 0 : prog.currentPage <= 0) ? T.uiText + "70" : T.accent} />
+            <Text style={[s.pageNavText, { color: (readingMode === "swipe" ? currentSwipeItemIndex <= 0 : prog.currentPage <= 0) ? T.uiText : T.text }]}>Previous</Text>
           </TouchableOpacity>
           <Text style={[s.pagePositionText, { color: T.uiText }]}>
             {pages.length ? `${prog.currentPage + 1} / ${pages.length}` : `${Math.round(prog.progress)}%`}
           </Text>
           <TouchableOpacity
             style={[s.pageNavButton, { backgroundColor: T.bg }]}
-            disabled={!pages.length || prog.currentPage >= pages.length - 1}
-            onPress={() => navigateToPage(prog.currentPage + 1)}
+            disabled={!pages.length || (readingMode === "swipe" ? currentSwipeItemIndex >= swipeItems.length - 1 : prog.currentPage >= pages.length - 1)}
+            onPress={() => readingMode === "swipe"
+              ? (() => { const index = Math.min(swipeItems.length - 1, currentSwipeItemIndex + 1); setCurrentSwipeItemIndex(index); flatListRef.current?.scrollToIndex({ index, animated: true }); const item = swipeItems[index]; if (item?.kind === "page") prog.handlePageChange(item.pageIndex); })()
+              : navigateToPage(prog.currentPage + 1)}
             accessibilityLabel="Next page"
           >
-            <Text style={[s.pageNavText, { color: !pages.length || prog.currentPage >= pages.length - 1 ? T.uiText : T.text }]}>Next</Text>
-            <Ionicons name="chevron-forward" size={18} color={!pages.length || prog.currentPage >= pages.length - 1 ? T.uiText + "70" : T.accent} />
+            <Text style={[s.pageNavText, { color: !pages.length || (readingMode === "swipe" ? currentSwipeItemIndex >= swipeItems.length - 1 : prog.currentPage >= pages.length - 1) ? T.uiText : T.text }]}>Next</Text>
+            <Ionicons name="chevron-forward" size={18} color={!pages.length || (readingMode === "swipe" ? currentSwipeItemIndex >= swipeItems.length - 1 : prog.currentPage >= pages.length - 1) ? T.uiText + "70" : T.accent} />
           </TouchableOpacity>
         </View>
 

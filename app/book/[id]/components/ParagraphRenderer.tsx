@@ -95,6 +95,22 @@ const ParagraphRenderer = memo(function ParagraphRenderer({
     );
   }
 
+  if (p.type === "speaker") {
+    return (
+      <Text style={[s.speaker, { color: theme.accent, fontSize: Math.max(12, fontSize - 1), fontFamily: fontFamily as any, marginBottom: Math.max(4, paragraphGap / 3) }]}>
+        {renderedText}
+      </Text>
+    );
+  }
+
+  if (p.type === "stage_direction") {
+    return (
+      <Text style={[s.stageDirection, { color: theme.uiText, fontSize: Math.max(12, fontSize - 1), lineHeight: fontSize * lineSpacing, fontFamily: fontFamily as any, marginBottom: paragraphGap }]}>
+        {renderedText}
+      </Text>
+    );
+  }
+
   // ── SECTION BREAK ───────────────────────────────────────────────
   if (p.type === "section_break") {
     return (
@@ -233,6 +249,8 @@ const s = StyleSheet.create({
   subHeadingWrapper:  { alignItems: "center" },
   subHeading:         { fontWeight: "800", textAlign: "center", letterSpacing: 1.5 },
   subHeadingUnderline:{ height: 1, width: 40, marginTop: 6 },
+  speaker:            { fontWeight: "800", letterSpacing: 1.3, marginTop: 8 },
+  stageDirection:     { fontStyle: "italic", textAlign: "center" },
 
   // Section break
   sectionBreak:       { alignItems: "center", marginVertical: 32, gap: 10 },

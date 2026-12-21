@@ -22,6 +22,7 @@ const STATS_KEY = (bookId: string) => `writha_stats_${bookId}`;
 export function useReaderProgress(
   bookId: string,
   pages: Paragraph[][],
+  paragraphCount = 0,
 ): UseReaderProgressReturn {
   const totalPages = pages.length;
   const user = auth.currentUser;
@@ -36,6 +37,7 @@ export function useReaderProgress(
   const sessionStartRef    = useRef<number>(Date.now());
   const sessionPagesRef    = useRef<number>(0);
   const lastPageRef        = useRef<number>(0);
+  const currentPageRef     = useRef<number>(0);
 
   // ── LOAD SAVED POSITION ──────────────────────────────────────────
   useEffect(() => {
@@ -105,7 +107,6 @@ export function useReaderProgress(
           };
 
           AsyncStorage.setItem(STATS_KEY(bookId), JSON.stringify(updated)).catch(() => {});
-          setReadingStats(updated);
         })
         .catch(() => {});
     };
@@ -140,6 +141,7 @@ export function useReaderProgress(
     page = Math.max(0, Math.min(Math.max(0, totalPages - 1), page));
     const p = totalPages > 1 ? (page / (totalPages - 1)) * 100 : 0;
     setProgress(Math.min(100, Math.max(0, p)));
+    currentPageRef.current = page;
     setCurrentPage(page);
     debouncedSave(page, paragraphIndex ?? pages[page]?.[0]?.index ?? 0);
 
@@ -156,14 +158,28 @@ export function useReaderProgress(
   const handleScrollProgress = useCallback((event: any, paragraphIndex?: number) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     const denominator = contentSize.height - layoutMeasurement.height;
-    if (denominator <= 0 || totalPages === 0) return;
+    if (totalPages === 0) {
+      if (paragraphIndex == null || paragraphCount <= 0) return;
+      const p = Math.max(0, Math.min(100, (paragraphIndex / Math.max(1, paragraphCount - 1)) * 100));
+      setProgress((current) => Math.abs(current - p) < 0.75 ? current : p);
+      if (currentPageRef.current !== 0) {
+        currentPageRef.current = 0;
+        setCurrentPage(0);
+      }
+      debouncedSave(0, paragraphIndex);
+      return;
+    }
+    if (denominator <= 0) return;
 
     const raw  = (contentOffset.y / denominator) * 100;
     const p    = Math.max(0, Math.min(100, raw));
     const page = Math.round((p / 100) * Math.max(0, totalPages - 1));
 
-    setProgress(p);
-    setCurrentPage(page);
+    setProgress((current) => Math.abs(current - p) < 0.75 ? current : p);
+    if (currentPageRef.current !== page) {
+      currentPageRef.current = page;
+      setCurrentPage(page);
+    }
     debouncedSave(page, paragraphIndex ?? pages[page]?.[0]?.index ?? 0);
 
     if (page > lastPageRef.current) {
@@ -172,7 +188,7 @@ export function useReaderProgress(
     }
 
     if (p >= 90) markBookRead();
-  }, [totalPages, pages, debouncedSave, markBookRead]);
+  }, [totalPages, pages, paragraphCount, debouncedSave, markBookRead]);
 
   // ── PAGE CHANGE HANDLER (swipe mode) ────────────────────────────
   const handlePageChange = useCallback((index: number) => {
