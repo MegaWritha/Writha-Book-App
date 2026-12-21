@@ -6,6 +6,7 @@ import {
   Platform, Easing, FlatList, Pressable, Modal, Linking,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import type { ErrorBoundaryProps } from "expo-router";
 import {
   Ionicons, MaterialCommunityIcons,
   FontAwesome5,
@@ -197,14 +198,19 @@ export default function ReaderScreen() {
       120,
       swipeViewportHeight - 65 - bottomH - 24 - pageFooterSpace,
     );
-    return buildMeasuredPages(
-      paragraphs,
-      measuredParagraphs.heights,
-      availableHeight,
-      measuredParagraphs.lines,
-      settings.fontSize * settings.lineSpacing,
-      settings.paragraphGap,
-    );
+    try {
+      return buildMeasuredPages(
+        paragraphs,
+        measuredParagraphs.heights,
+        availableHeight,
+        measuredParagraphs.lines,
+        settings.fontSize * settings.lineSpacing,
+        settings.paragraphGap,
+      );
+    } catch (paginationError) {
+      console.error("Measured reader pagination failed; using the fallback layout:", paginationError);
+      return [];
+    }
   }, [completeMeasurements, swipeViewportHeight, bottomH, paragraphs, measuredParagraphs.heights, measuredParagraphs.lines, settings.fontSize, settings.lineSpacing, settings.paragraphGap]);
   const estimatedPages = useMemo(() => {
     if (swipeViewportHeight <= 0 || !paragraphs.length) return [];
@@ -221,7 +227,12 @@ export default function ReaderScreen() {
       heights[paragraph.index] = lineCount * lineHeight + settings.paragraphGap + typeExtra;
     }
     const availableHeight = Math.max(120, swipeViewportHeight - 65 - bottomH - 24 - 48);
-    return buildMeasuredPages(paragraphs, heights, availableHeight, lines, lineHeight, settings.paragraphGap);
+    try {
+      return buildMeasuredPages(paragraphs, heights, availableHeight, lines, lineHeight, settings.paragraphGap);
+    } catch (paginationError) {
+      console.error("Fallback reader pagination failed:", paginationError);
+      return [];
+    }
   }, [swipeViewportHeight, paragraphs, settings.fontSize, settings.lineSpacing, settings.paragraphGap, textWidth, bottomH]);
 
   // Use a usable page map immediately. Native measurement upgrades the layout
@@ -1132,6 +1143,29 @@ export default function ReaderScreen() {
         onClearAll={bm.clearAllBookmarks}
         onColorChange={bm.updateBookmarkColor}
       />
+    </View>
+  );
+}
+
+// Keep a reader-only boundary so a page-layout failure does not collapse into
+// the app-wide generic error screen. The message is needed to diagnose native
+// phone failures that do not appear in the browser console.
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={[s.loadingScreen, { backgroundColor: "#0B0812", padding: 24 }]}>
+      <MaterialCommunityIcons name="book-alert-outline" size={42} color="#F4C400" />
+      <Text style={[s.errorText, { color: "#FFFFFF", textAlign: "center", marginTop: 18 }]}>
+        Pages could not open
+      </Text>
+      <Text style={{ color: "#C6BDD2", textAlign: "center", marginTop: 10, lineHeight: 21 }}>
+        {error.message || "The reader hit an unexpected error."}
+      </Text>
+      <TouchableOpacity
+        style={[s.errorBtn, { backgroundColor: "#F4C400", marginTop: 22 }]}
+        onPress={() => { void retry(); }}
+      >
+        <Text style={[s.errorBtnTxt, { color: "#1A1324" }]}>TRY AGAIN</Text>
+      </TouchableOpacity>
     </View>
   );
 }
