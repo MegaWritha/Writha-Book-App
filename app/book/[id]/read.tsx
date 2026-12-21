@@ -34,6 +34,27 @@ type ScrollItem =
   | { kind: "paragraph"; paragraph: Paragraph }
   | { kind: "ad"; ad: any; id: string };
 
+function wrapTextAtRenderedWidth(text: string, width: number, fontSize: number, fontFamily?: string): string[] {
+  if (!text || width <= 0 || typeof document === "undefined") return text ? [text] : [];
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) return [text];
+  const safeFamily = (fontFamily || "Arial").replace(/["\\]/g, "");
+  context.font = `${fontSize}px "${safeFamily}"`;
+  const tokens = text.match(/\S+\s*|\s+/g) || [text];
+  const lines: string[] = [];
+  let line = "";
+  for (const token of tokens) {
+    if (line && context.measureText(line + token).width > width) {
+      lines.push(line);
+      line = token;
+    } else {
+      line += token;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [text];
+}
+
 export default function ReaderScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const { id, mode, sectionIndex, sectionTitle } = useLocalSearchParams();
@@ -131,8 +152,16 @@ export default function ReaderScreen() {
 
   const onParagraphMeasured = useCallback((index: number, measuredHeight: number) => {
     if (!Number.isFinite(measuredHeight) || measuredHeight <= 0) return;
-    stageMeasurement((stage) => { stage.heights[index] = measuredHeight; });
-  }, [stageMeasurement]);
+    stageMeasurement((stage) => {
+      stage.heights[index] = measuredHeight;
+      if (Platform.OS === "web" && !stage.lines[index]?.length) {
+        const paragraph = paragraphs.find((item) => item.index === index);
+        if (paragraph && isRenderableText(paragraph)) {
+          stage.lines[index] = wrapTextAtRenderedWidth(paragraph.text, textWidth, settings.fontSize, settings.currentFont.family);
+        }
+      }
+    });
+  }, [stageMeasurement, paragraphs, isRenderableText, textWidth, settings.fontSize, settings.currentFont.family]);
   const onParagraphTextLayout = useCallback((index: number, event: any) => {
     const lines = (event?.nativeEvent?.lines || []).map((line: any) => String(line.text ?? ""));
     if (!lines.length) return;
