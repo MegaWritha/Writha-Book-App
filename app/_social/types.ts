@@ -6,7 +6,8 @@ export type NotificationType =
   | "like" | "comment" | "follow" | "purchase" | "review" 
   | "mention" | "weave" | "book_approved" | "book_rejected"
   | "follow_request" | "follow_request_accepted" | "message" | "event_rsvp" | "event_published"
-  | "share" | "repost" | "content_moderated" | "publication_update";
+    | "share" | "repost" | "content_moderated" | "publication_update"
+    | "admin_warning" | "admin_message";
 
 export interface UserProfile {
   id: string;

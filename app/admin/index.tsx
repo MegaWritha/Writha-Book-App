@@ -26,7 +26,7 @@ export default function AdminDashboard() {
 
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [stats, setStats] = useState({
-    totalUsers: 0, totalBooks: 0, pendingBooks: 0,
+    totalUsers: 0, totalBooks: 0, publishedBooks: 0, pendingBooks: 0,
     totalDiscussions: 0, totalReports: 0, totalRevenue: 0,
   });
   const [loading, setLoading] = useState(true);
@@ -59,6 +59,10 @@ export default function AdminDashboard() {
       collection(db, "books"),
       (snap) => setStats((s) => ({ ...s, totalBooks: snap.size }))
     );
+    const unsubPublished = onSnapshot(
+      query(collection(db, "books"), where("status", "==", "published")),
+      (snap) => setStats((s) => ({ ...s, publishedBooks: snap.size }))
+    );
 
     const unsubPending = onSnapshot(
       query(collection(db, "books"), where("status", "==", "submitted")),
@@ -78,7 +82,7 @@ export default function AdminDashboard() {
     setLoading(false);
 
     return () => {
-      unsubUsers(); unsubBooks(); unsubPending();
+      unsubUsers(); unsubBooks(); unsubPublished(); unsubPending();
       unsubFeed(); unsubReports();
     };
   }, [isAdmin]);
@@ -95,6 +99,7 @@ export default function AdminDashboard() {
   const statCards = [
     { label: "Total Users",    value: stats.totalUsers,       icon: "people",            color: THEME.blue },
     { label: "Total Books",    value: stats.totalBooks,        icon: "library",           color: THEME.purple },
+    { label: "Published",      value: stats.publishedBooks,    icon: "book",              color: THEME.green },
     { label: "Pending Review", value: stats.pendingBooks,      icon: "time",              color: THEME.accent,  alert: stats.pendingBooks > 0 },
     { label: "Discussions",    value: stats.totalDiscussions,  icon: "chatbubbles",       color: THEME.green },
     { label: "Reports",        value: stats.totalReports,      icon: "flag",              color: THEME.red,     alert: stats.totalReports > 0 },
@@ -102,7 +107,10 @@ export default function AdminDashboard() {
 
   const menuItems = [
     { label: "Approvals",   icon: "checkmark-circle", color: THEME.accent,  route: "/admin/approvals",   badge: stats.pendingBooks },
+    { label: "Book Management", icon: "library", color: THEME.purple, route: "/admin/books" },
     { label: "User Management",  icon: "people",           color: THEME.blue,    route: "/admin/users" },
+    { label: "Warnings & Messages", icon: "mail", color: THEME.red, route: "/admin/communications" },
+    { label: "Trending Books", icon: "trending-up", color: THEME.green, route: "/admin/trending" },
     { label: "Reports",          icon: "flag",             color: THEME.red,     route: "/admin/reports",     badge: stats.totalReports },
     { label: "Ads Manager",      icon: "megaphone",        color: THEME.green,   route: "/admin/ads" },
     { label: "Campaign Review", icon: "megaphone-outline", color: THEME.accent, route: "/admin/ad-campaigns" },

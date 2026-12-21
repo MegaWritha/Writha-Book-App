@@ -495,6 +495,8 @@ const NotificationsModal = memo(({ visible, onClose, uid }: {
     book_approved: { icon: "checkmark-circle", color: THEME.green       },
     book_rejected: { icon: "close-circle",     color: THEME.red         },
     content_moderated: { icon: "shield-checkmark", color: THEME.red },
+    admin_warning: { icon: "warning", color: THEME.red },
+    admin_message: { icon: "mail", color: THEME.blue },
     default:       { icon: "notifications",    color: THEME.textMuted   },
   };
 

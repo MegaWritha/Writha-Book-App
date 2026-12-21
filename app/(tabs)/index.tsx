@@ -273,6 +273,7 @@ export default function HomeScreen() {
   const [userPhoto, setUserPhoto] = useState<string | null>(null);
   const [books, setBooks] = useState<any[]>([]);
   const [featuredBook, setFeaturedBook] = useState<any | null>(null);
+  const [trendingBooks, setTrendingBooks] = useState<any[]>([]);
   const [featuredBookError, setFeaturedBookError] = useState(false);
   const [weaves, setWeaves] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
@@ -340,6 +341,36 @@ export default function HomeScreen() {
       }
     );
 
+    let trendUnsubs: Array<() => void> = [];
+    const unsubTrendingConfig = onSnapshot(doc(db, "homepageSettings", "trendingBooks"), (config) => {
+      trendUnsubs.forEach((unsubscribe) => unsubscribe());
+      trendUnsubs = [];
+      const entries = config.exists() && Array.isArray(config.data().items) ? config.data().items.slice(0, 10) : [];
+      const day = new Date().toISOString().slice(0, 10);
+      const activeEntries = entries.filter((entry: any) =>
+        typeof entry?.bookId === "string" && (!entry.startDate || entry.startDate <= day) && (!entry.endDate || entry.endDate >= day)
+      );
+      if (!activeEntries.length) { setTrendingBooks([]); return; }
+      const result = new Map<string, any>();
+      let received = 0;
+      const publish = () => setTrendingBooks(activeEntries.map((entry: any) => result.get(entry.bookId)).filter(Boolean));
+      trendUnsubs = activeEntries.map((entry: any) => onSnapshot(doc(db, "books", entry.bookId), (bookSnap) => {
+        received += 1;
+        const data: any = bookSnap.exists() ? { id: bookSnap.id, ...bookSnap.data() } : null;
+        if (data?.status === "published") result.set(entry.bookId, data);
+        else result.delete(entry.bookId);
+        if (received >= activeEntries.length) publish();
+      }, (error) => {
+        console.error("Trending book could not be loaded:", error);
+        result.delete(entry.bookId);
+        received += 1;
+        if (received >= activeEntries.length) publish();
+      }));
+    }, (error) => {
+      console.error("Trending books could not be loaded:", error);
+      setTrendingBooks([]);
+    });
+
     const unsubWeaves = onSnapshot(
       query(collection(db, "weaves"), orderBy("createdAt", "desc"), limit(10)),
       (snap) => setWeaves(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
@@ -363,6 +394,8 @@ export default function HomeScreen() {
       unsubProfile();
       unsubBooks();
       unsubFeaturedBook();
+      unsubTrendingConfig();
+      trendUnsubs.forEach((unsubscribe) => unsubscribe());
       unsubWeaves();
       unsubGroups();
       unsubFeed();
@@ -884,12 +917,12 @@ export default function HomeScreen() {
 
             <View style={styles.section}>
               <SectionHeader title="Trending Books" icon="fire" onSeeAll={() => router.push("/(tabs)/library" as any)} />
-              {books.length === 0 ? (
-                <EmptyCard emoji="📚" text="No books yet. Be the first to publish!" />
+              {trendingBooks.length === 0 ? (
+                <EmptyCard emoji="📚" text="Our editors are choosing the next books to feature." />
               ) : (
                 <FlatList
                   horizontal
-                  data={books}
+                  data={trendingBooks}
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
                   renderItem={({ item }) => <BookCard item={item} />}

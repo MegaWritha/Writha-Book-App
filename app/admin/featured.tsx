@@ -35,11 +35,10 @@ const showAlert = (
   }
 };
 
-type FeaturedSlot = "hero" | "trending" | "editors_pick" | "new_arrival" | null;
+type FeaturedSlot = "hero" | "editors_pick" | "new_arrival" | null;
 
 const getFeaturedSlots = (THEME: ReturnType<typeof getScreenTheme>): { key: FeaturedSlot; label: string; icon: string; color: string; desc: string }[] => [
   { key: "hero",         label: "Featured Today", icon: "star",           color: THEME.accent,  desc: "Homepage feature banner" },
-  { key: "trending",     label: "Trending",       icon: "trending-up",    color: THEME.red,     desc: "Trending section"   },
   { key: "editors_pick", label: "Editor's Pick",  icon: "ribbon",         color: THEME.purple,  desc: "Curated selection"  },
   { key: "new_arrival",  label: "New Arrival",    icon: "sparkles",       color: THEME.blue,    desc: "New books section"  },
 ];

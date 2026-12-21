@@ -667,6 +667,49 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Official one-to-one moderation notices and support messages. The
+    // recipient may read their own record; only an existing administrator
+    // can create records, and they are immutable after sending.
+    match /adminWarnings/{warningId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.adminId == request.auth.uid
+        && request.resource.data.userId is string
+        && request.resource.data.category in [
+          'Community guideline violation', 'Inappropriate content',
+          'Harassment or abusive behaviour', 'Spam', 'Copyright concerns',
+          'Misleading or fraudulent activity', 'Other'
+        ]
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 4000;
+      allow update, delete: if false;
+    }
+
+    match /adminMessages/{messageId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.adminId == request.auth.uid
+        && request.resource.data.userId is string
+        && request.resource.data.category == 'support'
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 4000;
+      allow update, delete: if false;
+    }
+
+    // Publicly readable editorial selection; only admins can alter it.
+    // This document stores book IDs, never duplicate book content.
+    match /homepageSettings/{settingId} {
+      allow read: if settingId == 'trendingBooks';
+      allow create, update: if isAdmin()
+        && settingId == 'trendingBooks'
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 10;
+      allow delete: if false;
+    }
+
     // ===============================
     // 14. ADS
     // ===============================
