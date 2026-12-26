@@ -57,7 +57,6 @@ export default function TabLayout() {
         name="profile"
         options={{
           href: null,
-          tabBarButton: () => null,
         }}
       />
       
