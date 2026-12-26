@@ -8,6 +8,7 @@ import {
 } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage"; // 👈 Added Storage
+import { getFunctions } from "firebase/functions";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from 'react-native';
 
@@ -39,6 +40,7 @@ if (Platform.OS !== 'web') {
 
 const db = getFirestore(app);
 const storage = getStorage(app); // 👈 Exporting Storage now
+const functions = getFunctions(app);
 
-export { app, auth, db, storage }; // 👈 Added storage here
+export { app, auth, db, storage, functions };
 export default app;

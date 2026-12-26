@@ -40,5 +40,6 @@ yarn-error.*
 
 .env
 functions/serviceAccountKey.json
+functions/lib/
 functions/*service-account*.json
 functions/scripts/book-catalog*.ndjson

@@ -87,6 +87,26 @@ export default function EducationScreen() {
         )) : <View style={styles.emptyCard}><MaterialCommunityIcons name="bookshelf" size={24} color={theme.textMuted} /><Text style={styles.emptyText}>{search ? "No materials match this search." : "No free learning materials have been added yet."}</Text></View>}
 
         <View style={styles.sectionHeading}>
+          <Text style={styles.sectionTitle}>Practice centre</Text>
+          <Text style={styles.sectionCaption}>Prepare with questions published by Writha administrators.</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.actionCard}
+          onPress={() => router.push("/education/practice" as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open solo practice"
+        >
+          <View style={[styles.iconBox, { backgroundColor: theme.ui2 }]}>
+            <Ionicons name="school-outline" size={23} color={theme.blue} />
+          </View>
+          <View style={styles.actionCopy}>
+            <Text style={styles.actionTitle}>Solo practice</Text>
+            <Text style={styles.actionText}>Choose a subject, answer questions and review your result.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={19} color={theme.textMuted} />
+        </TouchableOpacity>
+
+        <View style={styles.sectionHeading}>
           <Text style={styles.sectionTitle}>Study together</Text>
           <Text style={styles.sectionCaption}>Use Writha’s existing groups to find study partners and share resources.</Text>
         </View>

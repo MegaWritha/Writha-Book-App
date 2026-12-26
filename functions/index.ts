@@ -240,6 +240,185 @@ export const onBookRejected = getFunctions().firestore
     return null;
   });
 
+// ── EDUCATION: SOLO PRACTICE ─────────────────────────────────────────────
+// Question records and answer keys are server-only. The client receives only
+// prompts/options; score calculation and result writes happen here.
+const functionsV1 = getFunctions();
+const https = functionsV1.https;
+const practiceQuestionPublic = (question: any) => ({
+  id: question.id,
+  question: question.questionText,
+  options: question.options,
+  topic: question.topic || "",
+  difficulty: question.difficulty || "",
+});
+
+export const getSoloPracticeOptions = https.onCall(async (_data: any, context: any) => {
+  if (!context.auth) throw new https.HttpsError("unauthenticated", "Sign in to practise.");
+  const snapshot = await db.collection("question_bank")
+    .where("status", "==", "published")
+    .select("exam", "subject", "topic", "difficulty")
+    .limit(10000)
+    .get();
+  const subjectsByExam: Record<string, string[]> = {};
+  const topicsByExamSubject: Record<string, string[]> = {};
+  const difficultiesByExamSubject: Record<string, string[]> = {};
+  snapshot.docs.forEach((doc: any) => {
+    const data = doc.data();
+    if (typeof data.exam !== "string" || typeof data.subject !== "string") return;
+    subjectsByExam[data.exam] = subjectsByExam[data.exam] || [];
+    if (!subjectsByExam[data.exam].includes(data.subject)) subjectsByExam[data.exam].push(data.subject);
+    const key = `${data.exam}::${data.subject}`;
+    if (typeof data.topic === "string" && data.topic.trim()) {
+      topicsByExamSubject[key] = topicsByExamSubject[key] || [];
+      if (!topicsByExamSubject[key].includes(data.topic)) topicsByExamSubject[key].push(data.topic);
+    }
+    if (typeof data.difficulty === "string" && data.difficulty.trim()) {
+      difficultiesByExamSubject[key] = difficultiesByExamSubject[key] || [];
+      if (!difficultiesByExamSubject[key].includes(data.difficulty)) difficultiesByExamSubject[key].push(data.difficulty);
+    }
+  });
+  Object.keys(subjectsByExam).forEach((exam) => subjectsByExam[exam].sort());
+  Object.keys(topicsByExamSubject).forEach((key) => topicsByExamSubject[key].sort());
+  Object.keys(difficultiesByExamSubject).forEach((key) => difficultiesByExamSubject[key].sort());
+  return { subjectsByExam, topicsByExamSubject, difficultiesByExamSubject, exams: Object.keys(subjectsByExam).sort() };
+});
+
+export const startSoloPractice = https.onCall(async (data: any, context: any) => {
+  if (!context.auth) throw new https.HttpsError("unauthenticated", "Sign in to practise.");
+  const exam = typeof data?.exam === "string" ? data.exam.trim() : "";
+  const subject = typeof data?.subject === "string" ? data.subject.trim() : "";
+  const topic = typeof data?.topic === "string" ? data.topic.trim() : "";
+  const difficulty = typeof data?.difficulty === "string" ? data.difficulty.trim() : "";
+  const count = Number(data?.questionCount);
+  const durationSeconds = Number(data?.durationSeconds || 0);
+  if (!exam || !subject || !Number.isInteger(count) || count < 1 || count > 100) {
+    throw new https.HttpsError("invalid-argument", "Choose an exam, subject and between 1 and 100 questions.");
+  }
+  if (durationSeconds !== 0 && (!Number.isInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 7200)) {
+    throw new https.HttpsError("invalid-argument", "Choose a valid practice duration.");
+  }
+
+  let questionQuery: any = db.collection("question_bank")
+    .where("status", "==", "published")
+    .where("exam", "==", exam)
+    .where("subject", "==", subject);
+  if (topic) questionQuery = questionQuery.where("topic", "==", topic);
+  if (difficulty) questionQuery = questionQuery.where("difficulty", "==", difficulty);
+  const snapshot = await questionQuery.limit(1000).get();
+  const candidates = snapshot.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }))
+    .filter((item: any) => typeof item.questionText === "string"
+      && Array.isArray(item.options) && item.options.length >= 2
+      && Number.isInteger(item.answerIndex) && item.answerIndex >= 0 && item.answerIndex < item.options.length);
+  if (!candidates.length) throw new https.HttpsError("failed-precondition", "There are no published questions for this selection yet.");
+
+  // Fisher-Yates chooses distinct question records for this session.
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+  const selected = candidates.slice(0, Math.min(count, candidates.length));
+  const startedAt = admin.firestore.Timestamp.now();
+  const deadlineAt = durationSeconds ? admin.firestore.Timestamp.fromMillis(startedAt.toMillis() + durationSeconds * 1000) : null;
+  const sessionRef = db.collection("practice_sessions").doc();
+  const sessionQuestions = selected.map((question: any) => ({
+    id: question.id,
+    question: question.questionText,
+    options: question.options,
+    answerIndex: question.answerIndex,
+    explanation: question.explanation || "",
+    topic: question.topic || "",
+  }));
+  await sessionRef.set({
+    userId: context.auth.uid,
+    exam,
+    subject,
+    questionIds: selected.map((question: any) => question.id),
+    questions: sessionQuestions,
+    questionCount: selected.length,
+    durationSeconds,
+    startedAt,
+    deadlineAt,
+    status: "in_progress",
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
+  return {
+    sessionId: sessionRef.id,
+    exam,
+    subject,
+    questionCount: selected.length,
+    durationSeconds,
+    deadlineMillis: deadlineAt ? deadlineAt.toMillis() : null,
+    questions: sessionQuestions.map(practiceQuestionPublic),
+  };
+});
+
+export const submitSoloPractice = https.onCall(async (data: any, context: any) => {
+  if (!context.auth) throw new https.HttpsError("unauthenticated", "Sign in to submit your practice.");
+  const sessionId = typeof data?.sessionId === "string" ? data.sessionId : "";
+  const submittedAnswers = data?.answers;
+  if (!sessionId || !submittedAnswers || typeof submittedAnswers !== "object" || Array.isArray(submittedAnswers)) {
+    throw new https.HttpsError("invalid-argument", "Practice answers are missing.");
+  }
+  const sessionRef = db.collection("practice_sessions").doc(sessionId);
+  const now = admin.firestore.Timestamp.now();
+  return db.runTransaction(async (transaction: any) => {
+    const sessionSnapshot = await transaction.get(sessionRef);
+    if (!sessionSnapshot.exists) throw new https.HttpsError("not-found", "This practice session has expired.");
+    const session = sessionSnapshot.data();
+    if (session.userId !== context.auth.uid) throw new https.HttpsError("permission-denied", "This practice session belongs to another user.");
+    if (session.status !== "in_progress") throw new https.HttpsError("failed-precondition", "This practice session was already submitted.");
+    const deadlineMillis = session.deadlineAt?.toMillis?.() || null;
+    if (deadlineMillis && now.toMillis() > deadlineMillis + 20000) {
+      throw new https.HttpsError("deadline-exceeded", "The practice time expired before your answers reached Writha. Start another session to try again.");
+    }
+
+    const questions = Array.isArray(session.questions) ? session.questions : [];
+    const allowedIds = new Set(questions.map((question: any) => question.id));
+    const answers = Object.keys(submittedAnswers);
+    if (answers.some((id) => !allowedIds.has(id))) throw new https.HttpsError("invalid-argument", "The submitted answers do not match this session.");
+    let correctCount = 0;
+    const review = questions.map((question: any) => {
+      const value = submittedAnswers[question.id];
+      const selectedIndex = Number.isInteger(value) && value >= 0 && value < question.options.length ? value : null;
+      const correct = selectedIndex === question.answerIndex;
+      if (correct) correctCount++;
+      return {
+        questionId: question.id,
+        question: question.question,
+        options: question.options,
+        selectedIndex,
+        answerIndex: question.answerIndex,
+        explanation: question.explanation,
+        topic: question.topic,
+        correct,
+      };
+    });
+    const total = questions.length;
+    const unanswered = review.filter((item: any) => item.selectedIndex === null).length;
+    const elapsedSeconds = Math.max(0, Math.floor((now.toMillis() - session.startedAt.toMillis()) / 1000));
+    const resultRef = db.collection("practice_results").doc();
+    const result = {
+      userId: context.auth.uid,
+      sessionId,
+      exam: session.exam,
+      subject: session.subject,
+      totalQuestions: total,
+      correctAnswers: correctCount,
+      incorrectAnswers: total - correctCount - unanswered,
+      unanswered,
+      percentage: total ? Math.round((correctCount / total) * 100) : 0,
+      timeTakenSeconds: session.durationSeconds ? Math.min(elapsedSeconds, session.durationSeconds) : elapsedSeconds,
+      timedOut: !!deadlineMillis && now.toMillis() > deadlineMillis,
+      review,
+      createdAt: now,
+    };
+    transaction.create(resultRef, result);
+    transaction.update(sessionRef, { status: "submitted", resultId: resultRef.id, submittedAt: now });
+    return { resultId: resultRef.id, ...result };
+  });
+});
+
 // ── HELPERS ───────────────────────────────────────────────────────────────
 const cleanText = (raw: string): string =>
   raw

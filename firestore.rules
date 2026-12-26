@@ -854,5 +854,18 @@ service cloud.firestore {
         && request.resource.data.status == resource.data.status);
       allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
+
+    // Education question keys and active test snapshots stay server-only.
+    // Callable Functions use the Admin SDK; clients cannot read or alter them.
+    match /question_bank/{questionId} {
+      allow read, write: if isAdmin();
+    }
+    match /practice_sessions/{sessionId} {
+      allow read, write: if isAdmin();
+    }
+    match /practice_results/{resultId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
   }
 }
