@@ -270,6 +270,57 @@ service cloud.firestore {
       }
     }
 
+    // Education library entries reference an existing published book rather
+    // than copying its content. Only admins can curate them, and learners can
+    // read only published free entries.
+    match /educational_materials/{materialId} {
+      function hasValidBookReference() {
+        return request.resource.data.bookId is string
+          && exists(/databases/$(database)/documents/books/$(request.resource.data.bookId))
+          && get(/databases/$(database)/documents/books/$(request.resource.data.bookId)).data.status == 'published'
+          && get(/databases/$(database)/documents/books/$(request.resource.data.bookId)).data.get('price', 0) == 0;
+      }
+      function hasValidMaterialShape() {
+        return request.resource.data.keys().hasOnly([
+            'bookId', 'title', 'authorName', 'coverUrl', 'subject', 'level',
+            'examination', 'topic', 'publicationType', 'isFree', 'status',
+            'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'bookId', 'title', 'authorName', 'coverUrl', 'subject', 'level',
+            'examination', 'topic', 'publicationType', 'isFree', 'status',
+            'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 300
+          && request.resource.data.subject is string
+          && request.resource.data.level is string
+          && request.resource.data.examination is string
+          && request.resource.data.topic is string
+          && request.resource.data.publicationType == 'book'
+          && request.resource.data.isFree == true
+          && request.resource.data.status in ['published', 'archived']
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+      }
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.status == 'published' && resource.data.isFree == true);
+      allow create: if isAdmin()
+        && hasValidMaterialShape()
+        && hasValidBookReference()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow update: if isAdmin()
+        && hasValidMaterialShape()
+        && hasValidBookReference()
+        && request.resource.data.bookId == resource.data.bookId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
     match /publications/{pubId} {
       allow read: if true;
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.authorId == request.auth.uid);
