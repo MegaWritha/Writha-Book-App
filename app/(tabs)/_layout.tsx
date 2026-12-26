@@ -57,7 +57,7 @@ export default function TabLayout() {
         name="profile"
         options={{
           href: null,
-          tabBarIcon: ({ color }) => <Ionicons name="person-sharp" size={22} color={color as string} />,
+          tabBarButton: () => null,
         }}
       />
       
