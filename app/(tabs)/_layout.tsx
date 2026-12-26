@@ -56,8 +56,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: "Profile",
-          tabBarLabel: "Profile",
+          href: null,
           tabBarIcon: ({ color }) => <Ionicons name="person-sharp" size={22} color={color as string} />,
         }}
       />
