@@ -19,7 +19,7 @@ import {
   RefreshControl,
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth, db } from "@/lib/firebase";
@@ -135,6 +135,7 @@ export default function SocialScreen() {
   const s = useMemo(() => createStyles(THEME), [isDark]);
   const NOTIF_ICONS = getNotifIcons(THEME);
   const router = useRouter();
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const insets = useSafeAreaInsets();
   const userId = auth.currentUser?.uid;
 
@@ -162,10 +163,11 @@ export default function SocialScreen() {
     markNotificationsAsRead,
   } = useSocialData(userId);
 
-  const [activeTab, setActiveTab] = useState<TabType>("Chats");
+  const [activeTab, setActiveTab] = useState<TabType>(section === "groups" ? "Groups" : "Chats");
   const [searchQuery, setSearchQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [searching, setSearching] = useState(false);
+
 
   // Modals
   const [showNotifs, setShowNotifs] = useState(false);

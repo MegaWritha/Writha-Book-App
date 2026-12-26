@@ -11,12 +11,12 @@ export default function TabLayout() {
   const [userId, setUserId] = useState(auth.currentUser?.uid || '');
   const [unreadNotifications, setUnreadNotifications] = useState(0);
 
-  useEffect(() => onAuthStateChanged(auth, (user) => setUserId(user?.uid || '')), []);
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    setUserId(user?.uid || '');
+    if (!user) setUnreadNotifications(0);
+  }), []);
   useEffect(() => {
-    if (!userId) {
-      setUnreadNotifications(0);
-      return;
-    }
+    if (!userId) return;
     const unreadQuery = query(
       collection(db, 'users', userId, 'notifications'),
       where('read', '==', false)
@@ -33,7 +33,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.tabIconDefault,
         headerShown: false,
-        tabBarShowLabel: false,
+          tabBarShowLabel: true,
         tabBarStyle: { 
           backgroundColor: colors.surface,
           borderTopWidth: 0,
@@ -47,6 +47,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          title: "Home",
+          tabBarLabel: "Home",
           tabBarIcon: ({ color }) => <Ionicons name="home-sharp" size={22} color={color as string} />,
         }}
       />
@@ -54,6 +56,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="library"
         options={{
+          title: "Library",
+          tabBarLabel: "Library",
           tabBarIcon: ({ color }) => <Ionicons name="book-sharp" size={22} color={color as string} />,
         }}
       />
@@ -61,6 +65,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="explore"
         options={{
+          title: "Discover",
+          tabBarLabel: "Discover",
           tabBarIcon: ({ color }) => <Ionicons name="compass-sharp" size={23} color={color as string} />,
         }}
       />
@@ -68,6 +74,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="friends"
         options={{
+          title: "Community",
+          tabBarLabel: "Community",
           tabBarIcon: ({ color }) => <Ionicons name="people-sharp" size={24} color={color as string} />,
           ...(unreadNotifications > 0 ? {
             tabBarBadge: unreadNotifications > 9 ? '9+' : unreadNotifications,
@@ -79,7 +87,17 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
+          href: null,
           tabBarIcon: ({ color }) => <Ionicons name="person-sharp" size={22} color={color as string} />,
+        }}
+      />
+
+      <Tabs.Screen
+        name="education"
+        options={{
+          title: "Education",
+          tabBarLabel: "Education",
+          tabBarIcon: ({ color }) => <Ionicons name="school" size={22} color={color as string} />,
         }}
       />
 

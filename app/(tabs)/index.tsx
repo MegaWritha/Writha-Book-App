@@ -916,6 +916,29 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.section}>
+              <SectionHeader
+                title="Education"
+                subtitle="Read, learn and study together."
+                icon="school"
+              />
+              <TouchableOpacity
+                style={{ marginHorizontal: 16, padding: 18, borderRadius: 18, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.purpleLight + "35", flexDirection: "row", alignItems: "center", gap: 12 }}
+                onPress={() => router.push("/(tabs)/education" as any)}
+                accessibilityRole="button"
+                accessibilityLabel="Explore Writha Education"
+              >
+                <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: THEME.accentDim, alignItems: "center", justifyContent: "center" }}>
+                  <MaterialCommunityIcons name="school-outline" size={22} color={THEME.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: THEME.text, fontSize: 14, fontWeight: "800" }}>Make room to learn</Text>
+                  <Text style={{ color: THEME.textMuted, fontSize: 11, lineHeight: 16, marginTop: 3 }}>Explore learning resources and study communities.</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={THEME.purpleLight} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.section}>
               <SectionHeader title="Trending Books" icon="fire" onSeeAll={() => router.push("/(tabs)/library" as any)} />
               {trendingBooks.length === 0 ? (
                 <EmptyCard emoji="📚" text="Our editors are choosing the next books to feature." />
