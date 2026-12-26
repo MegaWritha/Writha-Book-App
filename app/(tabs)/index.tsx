@@ -688,7 +688,7 @@ export default function HomeScreen() {
         </View>
 
         <TouchableOpacity
-          onPress={() => router.push("/(tabs)/profile" as any)}
+          onPress={() => router.navigate("/(tabs)/profile" as any)}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Open your profile"

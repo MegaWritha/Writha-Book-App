@@ -52,6 +52,15 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <Ionicons name="home-sharp" size={22} color={color as string} />,
         }}
       />
+
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: "Profile",
+          tabBarLabel: "Profile",
+          tabBarIcon: ({ color }) => <Ionicons name="person-sharp" size={22} color={color as string} />,
+        }}
+      />
       
       <Tabs.Screen
         name="library"
@@ -81,14 +90,6 @@ export default function TabLayout() {
             tabBarBadge: unreadNotifications > 9 ? '9+' : unreadNotifications,
             tabBarBadgeStyle: { backgroundColor: colors.primary, color: '#FFFFFF', fontSize: 9 },
           } : { tabBarBadge: undefined }),
-        }}
-      />
-
-      <Tabs.Screen
-        name="profile"
-        options={{
-          href: null,
-          tabBarIcon: ({ color }) => <Ionicons name="person-sharp" size={22} color={color as string} />,
         }}
       />
 
