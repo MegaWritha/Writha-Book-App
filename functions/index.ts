@@ -251,6 +251,7 @@ const practiceQuestionPublic = (question: any) => ({
   options: question.options,
   topic: question.topic || "",
   difficulty: question.difficulty || "",
+  imageUrl: question.imageUrl || "",
 });
 
 export const getSoloPracticeOptions = https.onCall(async (_data: any, context: any) => {
@@ -328,6 +329,7 @@ export const startSoloPractice = https.onCall(async (data: any, context: any) =>
     answerIndex: question.answerIndex,
     explanation: question.explanation || "",
     topic: question.topic || "",
+    imageUrl: question.imageUrl || "",
   }));
   await sessionRef.set({
     userId: context.auth.uid,
@@ -416,6 +418,168 @@ export const submitSoloPractice = https.onCall(async (data: any, context: any) =
     transaction.create(resultRef, result);
     transaction.update(sessionRef, { status: "submitted", resultId: resultRef.id, submittedAt: now });
     return { resultId: resultRef.id, ...result };
+  });
+});
+
+// Education challenges reuse Writha's follows and groups. Challenge questions
+// and answer keys are never directly readable by clients; these callables own
+// invitations, the shared question set, timing and score calculation.
+const challengeSummary = (id: string, data: any) => ({
+  id, type: data.type, createdBy: data.createdBy, invitedUserId: data.invitedUserId || "",
+  groupId: data.groupId || "", groupName: data.groupName || "", exam: data.exam, subject: data.subject,
+  questionCount: data.questionCount, durationSeconds: data.durationSeconds, status: data.status,
+  startsAtMillis: data.startsAt?.toMillis?.() || 0, participantIds: data.participantIds || [],
+  createdAtMillis: data.createdAt?.toMillis?.() || 0,
+});
+const challengeNotice = (uid: string, challengeId: string, message: string) => db.collection("users").doc(uid).collection("notifications").add({
+  type: "education_challenge", title: "Writha Education challenge", message, relatedId: challengeId, read: false,
+  createdAt: admin.firestore.FieldValue.serverTimestamp(),
+});
+
+export const listEducationChallenges = https.onCall(async (_data: any, context: any) => {
+  if (!context.auth) throw new https.HttpsError("unauthenticated", "Sign in to view challenges.");
+  const uid = context.auth.uid;
+  const [direct, groups] = await Promise.all([
+    db.collection("education_challenges").where("participantIds", "array-contains", uid).limit(50).get(),
+    db.collection("groups").where("members", "array-contains", uid).limit(100).get(),
+  ]);
+  const found = new Map<string, any>();
+  direct.docs.forEach((item: any) => found.set(item.id, item));
+  const groupIds = groups.docs.map((item: any) => item.id);
+  for (let offset = 0; offset < groupIds.length; offset += 10) {
+    const snapshot = await db.collection("education_challenges").where("groupId", "in", groupIds.slice(offset, offset + 10)).limit(50).get();
+    snapshot.docs.forEach((item: any) => found.set(item.id, item));
+  }
+  return { challenges: Array.from(found.values()).map((item: any) => challengeSummary(item.id, item.data())).sort((a: any, b: any) => b.createdAtMillis - a.createdAtMillis).slice(0, 80) };
+});
+
+export const createEducationChallenge = https.onCall(async (data: any, context: any) => {
+  if (!context.auth) throw new https.HttpsError("unauthenticated", "Sign in to create a challenge.");
+  const uid = context.auth.uid;
+  const type = data?.type === "friend" || data?.type === "group" ? data.type : "";
+  const exam = typeof data?.exam === "string" ? data.exam.trim() : "";
+  const subject = typeof data?.subject === "string" ? data.subject.trim() : "";
+  const count = Number(data?.questionCount);
+  const durationSeconds = Number(data?.durationSeconds || 0);
+  const targetUserId = typeof data?.targetUserId === "string" ? data.targetUserId : "";
+  const groupId = typeof data?.groupId === "string" ? data.groupId : "";
+  const topic = typeof data?.topic === "string" ? data.topic.trim() : "";
+  const difficulty = typeof data?.difficulty === "string" ? data.difficulty.trim() : "";
+  if (!type || !exam || !subject || !Number.isInteger(count) || count < 5 || count > 30) throw new https.HttpsError("invalid-argument", "Choose an exam, subject and 5 to 30 questions.");
+  if (durationSeconds && (!Number.isInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 7200)) throw new https.HttpsError("invalid-argument", "Choose a valid duration.");
+  let groupName = "";
+  if (type === "friend") {
+    if (!targetUserId || targetUserId === uid) throw new https.HttpsError("invalid-argument", "Choose a friend.");
+    const followLinks = await Promise.all([db.doc(`users/${uid}/following/${targetUserId}`).get(), db.doc(`users/${targetUserId}/following/${uid}`).get()]);
+    if (!followLinks[0].exists || !followLinks[1].exists) throw new https.HttpsError("permission-denied", "Friend challenges require a mutual follow.");
+  } else {
+    if (!groupId) throw new https.HttpsError("invalid-argument", "Choose a study group.");
+    const group = await db.collection("groups").doc(groupId).get();
+    if (!group.exists || !(group.data()?.members || []).includes(uid)) throw new https.HttpsError("permission-denied", "Join the group before creating a challenge.");
+    groupName = group.data()?.name || "Study group";
+  }
+  let q = db.collection("question_bank").where("status", "==", "published").where("exam", "==", exam).where("subject", "==", subject);
+  if (topic) q = q.where("topic", "==", topic);
+  if (difficulty) q = q.where("difficulty", "==", difficulty);
+  const candidates = (await q.limit(1000).get()).docs.map((item: any) => ({ id: item.id, ...item.data() })).filter((item: any) => typeof item.questionText === "string" && Array.isArray(item.options) && item.options.length >= 2 && Number.isInteger(item.answerIndex) && item.answerIndex >= 0 && item.answerIndex < item.options.length);
+  if (candidates.length < count) throw new https.HttpsError("failed-precondition", `Only ${candidates.length} questions are available for this selection.`);
+  for (let i = candidates.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [candidates[i], candidates[j]] = [candidates[j], candidates[i]]; }
+  const questions = candidates.slice(0, count).map((item: any) => ({ id: item.id, question: item.questionText, options: item.options, answerIndex: item.answerIndex, explanation: item.explanation || "", topic: item.topic || "", imageUrl: item.imageUrl || "" }));
+  const now = admin.firestore.Timestamp.now();
+  const startsAt = admin.firestore.Timestamp.fromMillis(now.toMillis() + (type === "group" ? 120000 : 30000));
+  const ref = db.collection("education_challenges").doc();
+  const record = { type, createdBy: uid, invitedUserId: type === "friend" ? targetUserId : "", groupId: type === "group" ? groupId : "", groupName, exam, subject, topic, difficulty, questionCount: count, durationSeconds, startsAt, status: type === "friend" ? "pending" : "open", participantIds: type === "friend" ? [uid, targetUserId] : [uid], questions, createdAt: now, updatedAt: now };
+  await ref.set(record);
+  if (type === "friend") await challengeNotice(targetUserId, ref.id, "You have a new practice challenge.");
+  else {
+    const members = (await db.collection("groups").doc(groupId).get()).data()?.members || [];
+    await Promise.all(members.filter((member: string) => member !== uid).slice(0, 100).map((member: string) => challengeNotice(member, ref.id, `${groupName} started a group practice challenge.`)));
+  }
+  return { challenge: challengeSummary(ref.id, record) };
+});
+
+export const respondEducationChallenge = https.onCall(async (data: any, context: any) => {
+  if (!context.auth) throw new https.HttpsError("unauthenticated", "Sign in to respond.");
+  const uid = context.auth.uid;
+  const ref = db.collection("education_challenges").doc(String(data?.challengeId || ""));
+  const accept = data?.accept === true;
+  const result = await db.runTransaction(async (transaction: any) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists) throw new https.HttpsError("not-found", "Challenge not found.");
+    const challenge = snapshot.data();
+    if (challenge.type !== "friend" || challenge.invitedUserId !== uid || challenge.status !== "pending") throw new https.HttpsError("permission-denied", "This invitation is no longer available.");
+    transaction.update(ref, { status: accept ? "open" : "declined", startsAt: accept ? admin.firestore.Timestamp.fromMillis(Date.now() + 30000) : challenge.startsAt, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    return challenge.createdBy;
+  });
+  await challengeNotice(result, ref.id, accept ? "Your friend accepted the practice challenge." : "Your friend declined the practice challenge.");
+  return { accepted: accept };
+});
+
+export const joinEducationGroupChallenge = https.onCall(async (data: any, context: any) => {
+  if (!context.auth) throw new https.HttpsError("unauthenticated", "Sign in to join.");
+  const uid = context.auth.uid;
+  const ref = db.collection("education_challenges").doc(String(data?.challengeId || ""));
+  return db.runTransaction(async (transaction: any) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists) throw new https.HttpsError("not-found", "Challenge not found.");
+    const challenge = snapshot.data();
+    if (challenge.type !== "group" || challenge.status !== "open" || Date.now() >= challenge.startsAt.toMillis()) throw new https.HttpsError("failed-precondition", "This group challenge is closed or has started.");
+    const group = await transaction.get(db.collection("groups").doc(challenge.groupId));
+    if (!group.exists || !(group.data()?.members || []).includes(uid)) throw new https.HttpsError("permission-denied", "Only group members can join.");
+    transaction.update(ref, { participantIds: admin.firestore.FieldValue.arrayUnion(uid), updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    return { startsAtMillis: challenge.startsAt.toMillis() };
+  });
+});
+
+export const getEducationChallenge = https.onCall(async (data: any, context: any) => {
+  if (!context.auth) throw new https.HttpsError("unauthenticated", "Sign in to open this challenge.");
+  const uid = context.auth.uid;
+  const snapshot = await db.collection("education_challenges").doc(String(data?.challengeId || "")).get();
+  if (!snapshot.exists) throw new https.HttpsError("not-found", "Challenge not found.");
+  const challenge = snapshot.data()!;
+  if (!(challenge.participantIds || []).includes(uid)) throw new https.HttpsError("permission-denied", "Join or accept this challenge first.");
+  const participants = await snapshot.ref.collection("participants").get();
+  const leaderboard = participants.docs.map((item: any) => ({ userId: item.id, score: item.data().score, percentage: item.data().percentage, timeTakenSeconds: item.data().timeTakenSeconds })).sort((a: any, b: any) => b.score - a.score || a.timeTakenSeconds - b.timeTakenSeconds);
+  const own = participants.docs.find((item: any) => item.id === uid)?.data();
+  const expired = challenge.status === "open" && !!challenge.durationSeconds && Date.now() > challenge.startsAt.toMillis() + challenge.durationSeconds * 1000 + 20000;
+  return { challenge: challengeSummary(snapshot.id, challenge), questions: !expired && challenge.status === "open" && Date.now() >= challenge.startsAt.toMillis() ? (challenge.questions || []).map(practiceQuestionPublic) : [], expired, ownResult: own ? { score: own.score, percentage: own.percentage, timeTakenSeconds: own.timeTakenSeconds, review: own.review } : null, leaderboard };
+});
+
+export const submitEducationChallenge = https.onCall(async (data: any, context: any) => {
+  if (!context.auth) throw new https.HttpsError("unauthenticated", "Sign in to submit.");
+  const uid = context.auth.uid;
+  const answers = data?.answers;
+  if (!answers || typeof answers !== "object" || Array.isArray(answers)) throw new https.HttpsError("invalid-argument", "Answers are missing.");
+  const ref = db.collection("education_challenges").doc(String(data?.challengeId || ""));
+  const snapshot = await ref.get();
+  if (!snapshot.exists) throw new https.HttpsError("not-found", "Challenge not found.");
+  const challenge = snapshot.data()!;
+  if (challenge.status !== "open" || !(challenge.participantIds || []).includes(uid)) throw new https.HttpsError("permission-denied", "You are not a participant in this challenge.");
+  const now = admin.firestore.Timestamp.now();
+  const startMillis = challenge.startsAt.toMillis();
+  if (now.toMillis() < startMillis) throw new https.HttpsError("failed-precondition", "This challenge has not started yet.");
+  if (challenge.durationSeconds && now.toMillis() > startMillis + challenge.durationSeconds * 1000 + 20000) throw new https.HttpsError("deadline-exceeded", "The challenge time has expired.");
+  const questions = challenge.questions || [];
+  const ids = new Set(questions.map((item: any) => item.id));
+  if (Object.keys(answers).some((id) => !ids.has(id))) throw new https.HttpsError("invalid-argument", "Answers do not match this challenge.");
+  let score = 0;
+  const review = questions.map((question: any) => {
+    const value = answers[question.id];
+    const selectedIndex = Number.isInteger(value) && value >= 0 && value < question.options.length ? value : null;
+    const correct = selectedIndex === question.answerIndex;
+    if (correct) score++;
+    return { question: question.question, options: question.options, selectedIndex, answerIndex: question.answerIndex, explanation: question.explanation, topic: question.topic, imageUrl: question.imageUrl || "", correct };
+  });
+  const unanswered = review.filter((item: any) => item.selectedIndex === null).length;
+  const result = { userId: uid, score, percentage: questions.length ? Math.round(score / questions.length * 100) : 0, totalQuestions: questions.length, correctAnswers: score, incorrectAnswers: questions.length - score - unanswered, unanswered, timeTakenSeconds: Math.max(0, Math.floor((now.toMillis() - startMillis) / 1000)), review, submittedAt: now };
+  const participantRef = ref.collection("participants").doc(uid);
+  const historyRef = db.collection("practice_results").doc();
+  return db.runTransaction(async (transaction: any) => {
+    const alreadySubmitted = await transaction.get(participantRef);
+    if (alreadySubmitted.exists) throw new https.HttpsError("failed-precondition", "Your answers have already been submitted.");
+    transaction.create(participantRef, result);
+    transaction.create(historyRef, { ...result, type: "challenge", challengeId: ref.id, exam: challenge.exam, subject: challenge.subject, createdAt: now });
+    return result;
   });
 });
 

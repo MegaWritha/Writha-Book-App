@@ -11,7 +11,7 @@ import { getScreenTheme } from "@/constants/colors";
 import { auth, db } from "@/lib/firebase";
 import {
   collection, query, onSnapshot, where,
-  orderBy, limit, doc, getDoc,
+  doc, getDoc,
 } from "firebase/firestore";
 
 const { width } = Dimensions.get("window");
@@ -20,7 +20,7 @@ const { width } = Dimensions.get("window");
 export default function AdminDashboard() {
   const { isDark } = useTheme();
   const THEME = getScreenTheme(isDark);
-  const styles = useMemo(() => createStyles(THEME), [isDark]);
+  const styles = useMemo(() => createStyles(getScreenTheme(isDark)), [isDark]);
   const router = useRouter();
   const user = auth.currentUser;
 
@@ -29,7 +29,6 @@ export default function AdminDashboard() {
     totalUsers: 0, totalBooks: 0, publishedBooks: 0, pendingBooks: 0,
     totalDiscussions: 0, totalReports: 0, totalRevenue: 0,
   });
-  const [loading, setLoading] = useState(true);
 
   // ── VERIFY ADMIN ─────────────────────────────────────────────────
   useEffect(() => {
@@ -44,7 +43,7 @@ export default function AdminDashboard() {
       }
     };
     checkAdmin();
-  }, [user]);
+  }, [router, user]);
 
   // ── LOAD STATS ────────────────────────────────────────────────────
   useEffect(() => {
@@ -79,15 +78,13 @@ export default function AdminDashboard() {
       (snap) => setStats((s) => ({ ...s, totalReports: snap.size }))
     );
 
-    setLoading(false);
-
     return () => {
       unsubUsers(); unsubBooks(); unsubPublished(); unsubPending();
       unsubFeed(); unsubReports();
     };
   }, [isAdmin]);
 
-  if (isAdmin === null || loading) return (
+  if (isAdmin === null) return (
     <View style={styles.loader}>
       <ActivityIndicator size="large" color={THEME.accent} />
       <Text style={{ color: THEME.textMuted, marginTop: 12 }}>Verifying access...</Text>
@@ -117,6 +114,8 @@ export default function AdminDashboard() {
     { label: "Featured Books",   icon: "star",             color: "#F59E0B",     route: "/admin/featured" },
     { label: "Education Materials", icon: "school", color: THEME.blue, route: "/admin/education" },
     { label: "Question Bank", icon: "help-circle", color: THEME.purple, route: "/admin/questions" },
+    { label: "Courses & Lessons", icon: "reader", color: THEME.green, route: "/admin/courses" },
+    { label: "Study Groups", icon: "people-circle", color: THEME.blue, route: "/admin/study-groups" },
     { label: "Analytics",        icon: "bar-chart",        color: THEME.purple,  route: "/admin/analytics" },
     { label: "Content Mod",      icon: "shield-checkmark", color: THEME.purpleLight, route: "/admin/moderation" },
     { label: "Announcements",    icon: "notifications",    color: THEME.blue,    route: "/admin/announcements" },

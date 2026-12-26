@@ -9,15 +9,12 @@ import {
   limit,
   serverTimestamp,
   updateDoc,
-  addDoc,
   getDocs,
   getDoc,
   arrayUnion,
   arrayRemove,
   runTransaction,
   writeBatch,
-  Query,
-  CollectionReference,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { setFollowStatus } from "@/lib/follow";
@@ -167,7 +164,7 @@ export const friendsService = {
 
   listenToFollowRequestsReceived(
     userId: string,
-    onUpdate: (requests: Array<Record<string, any> & { id: string }>) => void,
+    onUpdate: (requests: (Record<string, any> & { id: string })[]) => void,
     onError?: (error: Error) => void
   ) {
     return onSnapshot(
@@ -373,7 +370,9 @@ export const groupsService = {
     userId: string,
     name: string,
     topic: string,
-    isPrivate: boolean
+    isPrivate: boolean,
+    educationEnabled = false,
+    description = ""
   ): Promise<string> {
     try {
       const groupRef = doc(collection(db, "groups"));
@@ -381,8 +380,9 @@ export const groupsService = {
       const batch = writeBatch(db);
       batch.set(groupRef, {
         name: name.trim(),
-        type: "discussion",
+        type: educationEnabled ? "study" : "discussion",
         topic: topic.trim(),
+        ...(educationEnabled ? { educationEnabled: true, educationOfficial: false, description: description.trim() } : {}),
         privacy: isPrivate ? "private" : "public",
         inviteCode,
         createdBy: userId,

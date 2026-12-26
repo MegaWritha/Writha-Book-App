@@ -140,6 +140,25 @@ service cloud.firestore {
                     && get(/databases/$(database)/documents/learningEvents/$(request.resource.data.eventId)).data.hostId == request.auth.uid)))
             ));
       }
+      match /learningProgress/{courseId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['courseId', 'completedLessonIds', 'updatedAt'])
+          && request.resource.data.courseId == courseId
+          && request.resource.data.completedLessonIds is list
+          && request.resource.data.completedLessonIds.size() <= 500
+          && request.resource.data.updatedAt is timestamp
+          && exists(/databases/$(database)/documents/courses/$(courseId))
+          && get(/databases/$(database)/documents/courses/$(courseId)).data.status == 'published';
+        allow update: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['courseId', 'completedLessonIds', 'updatedAt'])
+          && request.resource.data.courseId == courseId
+          && request.resource.data.completedLessonIds is list
+          && request.resource.data.completedLessonIds.hasAll(resource.data.completedLessonIds)
+          && request.resource.data.completedLessonIds.size() <= 500
+          && request.resource.data.updatedAt is timestamp;
+        allow delete: if isOwner(userId);
+      }
     }
 
     // Deliberately limited profile projection. Never copy email, phone, birth
@@ -318,6 +337,13 @@ service cloud.firestore {
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    match /courses/{courseId} {
+      allow read: if isAdmin() || resource.data.status == 'published';
+      allow create: if isAdmin();
+      allow update: if isAdmin();
       allow delete: if isAdmin();
     }
 
@@ -524,8 +550,10 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.resource.data.createdBy == request.auth.uid
         && request.auth.uid in request.resource.data.members
-        && request.resource.data.privacy in ['public', 'private'];
+        && request.resource.data.privacy in ['public', 'private']
+        && (request.resource.data.get('educationOfficial', false) != true || isAdmin());
       allow update: if isGroupOwner()
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['educationOfficial']) || isAdmin())
         || (isGroupMember()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastActivity']))
         || (isSignedIn()
@@ -866,6 +894,12 @@ service cloud.firestore {
     match /practice_results/{resultId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create, update, delete: if isAdmin();
+    }
+    match /education_challenges/{challengeId} {
+      allow read, write: if isAdmin();
+      match /participants/{userId} {
+        allow read, write: if isAdmin();
+      }
     }
   }
 }

@@ -113,7 +113,7 @@ export default function EducationScreen() {
 
         <TouchableOpacity
           style={styles.actionCard}
-          onPress={() => router.push("/(tabs)/friends?section=groups" as any)}
+          onPress={() => router.push("/education/communities" as any)}
           accessibilityRole="button"
           accessibilityLabel="Open study communities"
         >
@@ -123,6 +123,51 @@ export default function EducationScreen() {
           <View style={styles.actionCopy}>
             <Text style={styles.actionTitle}>Study communities</Text>
             <Text style={styles.actionText}>Find a group, share resources and learn together.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={19} color={theme.textMuted} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.actionCard}
+          onPress={() => router.push("/education/challenges" as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open study challenges"
+        >
+          <View style={[styles.iconBox, { backgroundColor: theme.purpleDim }]}>
+            <Ionicons name="trophy-outline" size={23} color={theme.purple} />
+          </View>
+          <View style={styles.actionCopy}>
+            <Text style={styles.actionTitle}>Study challenges</Text>
+            <Text style={styles.actionText}>Challenge a mutual friend or schedule practice with your group.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={19} color={theme.textMuted} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.actionCard}
+          onPress={() => router.push("/education/progress" as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open learning progress"
+        >
+          <View style={[styles.iconBox, { backgroundColor: theme.purpleDim }]}>
+            <Ionicons name="stats-chart-outline" size={23} color={theme.purple} />
+          </View>
+          <View style={styles.actionCopy}>
+            <Text style={styles.actionTitle}>My learning progress</Text>
+            <Text style={styles.actionText}>Review practice results and see how you’re improving by subject.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={19} color={theme.textMuted} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.actionCard}
+          onPress={() => router.push("/education/courses" as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open courses and lessons"
+        >
+          <View style={[styles.iconBox, { backgroundColor: theme.ui2 }]}>
+            <Ionicons name="book-outline" size={23} color={theme.accent} />
+          </View>
+          <View style={styles.actionCopy}>
+            <Text style={styles.actionTitle}>Courses & lessons</Text>
+            <Text style={styles.actionText}>Follow structured learning programmes and track completed lessons.</Text>
           </View>
           <Ionicons name="chevron-forward" size={19} color={theme.textMuted} />
         </TouchableOpacity>
