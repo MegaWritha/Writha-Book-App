@@ -3,8 +3,7 @@ import { ActivityIndicator, Alert, Image, Platform, ScrollView, StatusBar, Style
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { httpsCallable } from "firebase/functions";
-import { auth, functions } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 import { safeBack } from "@/lib/navigation";
@@ -15,10 +14,24 @@ type Result = { resultId: string; exam: string; subject: string; createdAt?: any
 type OptionsResponse = { exams: string[]; subjectsByExam: Record<string, string[]>; topicsByExamSubject: Record<string, string[]>; difficultiesByExamSubject: Record<string, string[]>; questionCounts?: number[]; durationOptionsSeconds?: number[] };
 const activePracticeStorageKey = () => `writha.activePracticeSession.${auth.currentUser?.uid || "signed-out"}`;
 
+async function practiceCall<T = any>(action: string, data?: Record<string, any>): Promise<{ data: T }> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in to use practice.");
+  const token = await user.getIdToken();
+  const endpoint = process.env.EXPO_PUBLIC_PRACTICE_API_URL || (Platform.OS === "web" ? "/api/practice" : "https://writha-book-app.vercel.app/api/practice");
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ action, data: data || {} }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload?.error || `Practice request failed (${response.status}).`);
+  return { data: payload.data as T };
+}
+
 const errorMessage = (error: any) => {
   const code = String(error?.code || "");
-  if (code === "functions/not-found" || code === "functions/unavailable") return "Writha’s practice service is not available in Firebase yet. The latest Education functions must be deployed to project writhabookapp before questions can load.";
-  if (code === "functions/permission-denied") return "Writha could not access the question bank. Check that this account is signed in and the question is published.";
+  if (code === "functions/permission-denied" || error?.status === 403) return "Writha could not access this practice data. Check that you are signed in.";
   return error?.message?.replace(/^FirebaseError:\s*/, "") || "Something went wrong. Check your connection and try again.";
 };
 
@@ -57,13 +70,13 @@ export default function SoloPracticeScreen() {
 
   useEffect(() => {
     let active = true;
-    httpsCallable<undefined, OptionsResponse>(functions, "getSoloPracticeOptions")()
+    practiceCall<OptionsResponse>("getSoloPracticeOptions")
       .then(({ data }) => { if (active) { setOptions(data); setExam(data.exams[0] || ""); setSubject(data.subjectsByExam[data.exams[0]]?.[0] || ""); setCount(data.questionCounts?.[0] || 10); setDurationSeconds(data.durationOptionsSeconds?.[0] ?? 0); setError(""); } })
       .catch((reason) => { if (active) setError(errorMessage(reason)); })
       .finally(() => { if (active) setLoading(false); });
     const restore = async () => {
       if (params.resultId) {
-        try { const { data } = await httpsCallable(functions, "getSoloPracticeResult")({ resultId: params.resultId }); if (active) setResult({ ...(data as Result), review: Array.isArray((data as any)?.review) ? (data as any).review : [] }); }
+        try { const { data } = await practiceCall<Result>("getSoloPracticeResult", { resultId: params.resultId }); if (active) setResult({ ...data, review: Array.isArray(data?.review) ? data.review : [] }); }
         catch (reason: any) { if (active) setError(errorMessage(reason)); }
         return;
       }
@@ -71,7 +84,7 @@ export default function SoloPracticeScreen() {
         const raw = await AsyncStorage.getItem(activePracticeStorageKey());
         if (!raw || !active) return;
         const cached = JSON.parse(raw);
-        const response = await httpsCallable(functions, "resumeSoloPractice")({ sessionId: cached.sessionId });
+        const response = await practiceCall<PracticeSession>("resumeSoloPractice", { sessionId: cached.sessionId });
         const restored = response.data as PracticeSession;
         if (!active) return;
         setSession(restored);
@@ -100,8 +113,7 @@ export default function SoloPracticeScreen() {
     submitLock.current = true;
     setBusy(true); setError("");
     try {
-      const call = httpsCallable(functions, "submitSoloPractice");
-      const response = await call({ sessionId: activeSession.sessionId, answers: currentAnswers });
+      const response = await practiceCall<Result>("submitSoloPractice", { sessionId: activeSession.sessionId, answers: currentAnswers });
       setResult({ ...(response.data as Result), review: Array.isArray((response.data as any)?.review) ? (response.data as any).review : [] });
       setSession(null);
       await AsyncStorage.removeItem(activePracticeStorageKey());
@@ -126,8 +138,7 @@ export default function SoloPracticeScreen() {
     if (!exam || !subject) { setError("Choose an examination and subject first."); return; }
     setBusy(true); setError(""); setResult(null); submitLock.current = false;
     try {
-      const call = httpsCallable(functions, "startSoloPractice");
-      const response = await call({ exam, subject, topic, difficulty, questionCount: count, durationSeconds });
+      const response = await practiceCall<PracticeSession>("startSoloPractice", { exam, subject, topic, difficulty, questionCount: count, durationSeconds });
       const started = response.data as PracticeSession;
       setSession(started); setAnswers({}); answersRef.current = {}; setMarkedForReview([]); markedRef.current = []; setIndex(0);
       await AsyncStorage.setItem(activePracticeStorageKey(), JSON.stringify({ sessionId: started.sessionId, session: started, answers: {}, markedForReview: [], index: 0 }));
@@ -154,7 +165,7 @@ export default function SoloPracticeScreen() {
     const snapshot = { sessionId: session.sessionId, session, answers, markedForReview, index };
     const timer = setTimeout(() => {
       void AsyncStorage.setItem(activePracticeStorageKey(), JSON.stringify(snapshot));
-      saveChain.current = saveChain.current.catch(() => undefined).then(() => httpsCallable(functions, "saveSoloPracticeProgress")({ sessionId: session.sessionId, answers, markedForReview }))
+      saveChain.current = saveChain.current.catch(() => undefined).then(() => practiceCall("saveSoloPracticeProgress", { sessionId: session.sessionId, answers, markedForReview }))
         .then(() => setSaveStatus("saved")).catch(() => setSaveStatus("offline"));
     }, 650);
     return () => clearTimeout(timer);
@@ -163,7 +174,7 @@ export default function SoloPracticeScreen() {
   useEffect(() => {
     if (!session || saveStatus !== "offline") return;
     const retry = setInterval(() => {
-      saveChain.current = saveChain.current.catch(() => undefined).then(() => httpsCallable(functions, "saveSoloPracticeProgress")({ sessionId: session.sessionId, answers: answersRef.current, markedForReview: markedRef.current }))
+      saveChain.current = saveChain.current.catch(() => undefined).then(() => practiceCall("saveSoloPracticeProgress", { sessionId: session.sessionId, answers: answersRef.current, markedForReview: markedRef.current }))
         .then(() => setSaveStatus("saved")).catch(() => setSaveStatus("offline"));
     }, 8000);
     return () => clearInterval(retry);
@@ -176,7 +187,7 @@ export default function SoloPracticeScreen() {
     const nextCount = options.questionCounts?.filter((value) => value <= missed).at(-1) || Math.min(missed, options.questionCounts?.[0] || missed);
     setBusy(true); setError(""); setResult(null); submitLock.current = false;
     try {
-      const { data } = await httpsCallable(functions, "startSoloPractice")({ exam: result.exam, subject: result.subject, questionCount: nextCount, durationSeconds: 0, sourceResultId: result.resultId });
+      const { data } = await practiceCall<PracticeSession>("startSoloPractice", { exam: result.exam, subject: result.subject, questionCount: nextCount, durationSeconds: 0, sourceResultId: result.resultId });
       const started = data as PracticeSession;
       setSession(started); setIndex(0); answersRef.current = {}; setAnswers({}); markedRef.current = []; setMarkedForReview([]);
       await AsyncStorage.setItem(activePracticeStorageKey(), JSON.stringify({ sessionId: started.sessionId, session: started, answers: {}, markedForReview: [], index: 0 }));
