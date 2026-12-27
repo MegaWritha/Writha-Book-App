@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { addDoc, collection, doc, documentId, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where, writeBatch } from "firebase/firestore";
+import { addDoc, collection, doc, documentId, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
@@ -34,6 +34,9 @@ export default function QuestionBankAdminScreen() {
   const [checkingCsv, setCheckingCsv] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [questionCountOptions, setQuestionCountOptions] = useState("5, 10, 20");
+  const [durationMinuteOptions, setDurationMinuteOptions] = useState("0, 15, 30");
+  const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
     if (access !== "allowed") return;
@@ -41,6 +44,34 @@ export default function QuestionBankAdminScreen() {
       (snapshot) => setRows(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as Question))),
       (reason) => setError(reason.message));
   }, [access]);
+
+  useEffect(() => {
+    if (access !== "allowed") return;
+    getDoc(doc(db, "education_config", "practice")).then((snapshot) => {
+      if (!snapshot.exists()) return;
+      const data = snapshot.data();
+      if (Array.isArray(data.questionCounts)) setQuestionCountOptions(data.questionCounts.join(", "));
+      if (Array.isArray(data.durationOptionsSeconds)) setDurationMinuteOptions(data.durationOptionsSeconds.map((seconds: number) => seconds / 60).join(", "));
+    }).catch((reason: any) => setError(reason?.message || "Could not load practice settings."));
+  }, [access]);
+
+  const savePracticeSettings = async () => {
+    const counts = questionCountOptions.split(",").map((part) => Number(part.trim()));
+    const minutes = durationMinuteOptions.split(",").map((part) => Number(part.trim()));
+    if (!counts.length || counts.some((value) => !Number.isInteger(value) || value < 1 || value > 100)) { setError("Question counts must be whole numbers from 1 to 100, separated by commas."); return; }
+    if (!minutes.length || minutes.some((value) => !Number.isInteger(value) || value < 0 || value > 120)) { setError("Durations must be whole minutes from 0 to 120. Use 0 for untimed."); return; }
+    setSavingSettings(true); setError(""); setNotice("");
+    try {
+      await setDoc(doc(db, "education_config", "practice"), {
+        questionCounts: Array.from(new Set(counts)).sort((a, b) => a - b),
+        durationOptionsSeconds: Array.from(new Set(minutes.map((value) => value * 60))).sort((a, b) => a - b),
+        updatedBy: auth.currentUser?.uid || "",
+        updatedAt: serverTimestamp(),
+      });
+      setNotice("Practice choices saved. New solo practices and challenges will use these settings.");
+    } catch (reason: any) { setError(reason?.message || "Could not save practice settings."); }
+    finally { setSavingSettings(false); }
+  };
 
   const setOption = (index: number, value: string) => setDraft((old) => ({ ...old, options: old.options.map((option, i) => i === index ? value : option) }));
   const resetForm = () => { setDraft(blank); setEditing(""); setError(""); setNotice(""); };
@@ -207,6 +238,11 @@ export default function QuestionBankAdminScreen() {
     {!!error && <Text style={styles.error}>{error}</Text>}
     {!!notice && <Text style={styles.success}>{notice}</Text>}
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Text style={styles.section}>PRACTICE SESSION SETTINGS</Text>
+      <Text style={styles.disclaimer}>Examination and subject choices come from published questions below. Set the question counts and durations students can choose. Enter comma-separated values; 0 minutes means untimed.</Text>
+      <TextInput value={questionCountOptions} onChangeText={setQuestionCountOptions} keyboardType="numbers-and-punctuation" placeholder="Question counts, e.g. 5, 10, 20" placeholderTextColor={t.textMuted} style={styles.input} />
+      <TextInput value={durationMinuteOptions} onChangeText={setDurationMinuteOptions} keyboardType="numbers-and-punctuation" placeholder="Durations in minutes, e.g. 0, 15, 30" placeholderTextColor={t.textMuted} style={styles.input} />
+      <TouchableOpacity disabled={savingSettings} onPress={() => void savePracticeSettings()} style={[styles.button, { alignSelf: "flex-start", paddingHorizontal: 18, marginBottom: 22 }]}>{savingSettings ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Save practice settings</Text>}</TouchableOpacity>
       <Text style={styles.section}>{editing ? "EDIT QUESTION" : "ADD A QUESTION"}</Text>
       <Text style={styles.disclaimer}>Use original or properly licensed material. Correct answers stay private from learners until submission.</Text>
       <TextInput value={draft.exam} onChangeText={(exam) => setDraft((old) => ({ ...old, exam }))} placeholder="Examination (e.g. WAEC)" placeholderTextColor={t.textMuted} style={styles.input} />

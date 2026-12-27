@@ -14,7 +14,7 @@ type Group = { id: string; name: string; members?: string[] };
 type Challenge = { id: string; type: "friend" | "group"; createdBy: string; invitedUserId: string; groupId: string; groupName: string; exam: string; subject: string; questionCount: number; durationSeconds: number; status: string; startsAtMillis: number; participantIds: string[]; createdAtMillis: number };
 type Question = { id: string; question: string; options: string[]; topic?: string; imageUrl?: string };
 type ChallengeData = { challenge: Challenge; questions: Question[]; expired?: boolean; ownResult?: { score: number; percentage: number; timeTakenSeconds: number; review: any[] } | null; leaderboard: { userId: string; score: number; percentage: number; timeTakenSeconds: number }[] };
-type PracticeOptions = { exams: string[]; subjectsByExam: Record<string, string[]> };
+type PracticeOptions = { exams: string[]; subjectsByExam: Record<string, string[]>; questionCounts?: number[]; durationOptionsSeconds?: number[] };
 const messageFor = (e: any) => e?.message?.replace(/^FirebaseError:\s*/, "") || "Could not complete that action. Check your connection and try again.";
 
 export default function EducationChallengesScreen() {
@@ -25,7 +25,7 @@ export default function EducationChallengesScreen() {
   const styles = useMemo(() => makeStyles(t), [t]);
   const [friends, setFriends] = useState<Peer[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
-  const [options, setOptions] = useState<PracticeOptions>({ exams: [], subjectsByExam: {} });
+  const [options, setOptions] = useState<PracticeOptions>({ exams: [], subjectsByExam: {}, questionCounts: [5, 10, 20], durationOptionsSeconds: [0, 900, 1800] });
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [mode, setMode] = useState<"friend" | "group">("friend");
   const [target, setTarget] = useState("");
@@ -61,7 +61,7 @@ export default function EducationChallengesScreen() {
       .then(({ data }) => { if (mounted) setChallenges(data.challenges || []); })
       .catch((reason: any) => { if (mounted) setError(messageFor(reason)); });
     Promise.all([
-      httpsCallable<undefined, PracticeOptions>(functions, "getSoloPracticeOptions")().then(({ data }) => { if (mounted) { setOptions(data); setExam(data.exams[0] || ""); setSubject(data.subjectsByExam[data.exams[0]]?.[0] || ""); } }),
+      httpsCallable<undefined, PracticeOptions>(functions, "getSoloPracticeOptions")().then(({ data }) => { if (mounted) { setOptions(data); setExam(data.exams[0] || ""); setSubject(data.subjectsByExam[data.exams[0]]?.[0] || ""); setCount(data.questionCounts?.[0] || 10); setDurationSeconds(data.durationOptionsSeconds?.[0] ?? 0); } }),
       (async () => {
         if (!userId) return;
         const [following, followers, groupSnapshot] = await Promise.all([
@@ -182,7 +182,7 @@ export default function EducationChallengesScreen() {
         <Text style={styles.label}>{mode === "friend" ? "MUTUAL FRIEND" : "YOUR GROUP"}</Text><View style={styles.chips}>{(mode === "friend" ? friends : groups).map((item: any) => <TouchableOpacity key={item.id} onPress={() => setTarget(item.id)} style={[styles.chip, target === item.id && styles.chipActive]}><Text style={[styles.chipText, target === item.id && { color: t.bg }]}>{item.displayName || item.username || item.name || "Group"}</Text></TouchableOpacity>)}</View>{(mode === "friend" ? friends : groups).length === 0 && <Text style={styles.muted}>{mode === "friend" ? "No mutual follows available. Follow each other to challenge." : "Join a Writha group before creating a group challenge."}</Text>}
         <Text style={styles.label}>EXAMINATION</Text><View style={styles.chips}>{options.exams.map((item) => <TouchableOpacity key={item} onPress={() => { setExam(item); setSubject(options.subjectsByExam[item]?.[0] || ""); }} style={[styles.chip, exam === item && styles.chipActive]}><Text style={[styles.chipText, exam === item && { color: t.bg }]}>{item}</Text></TouchableOpacity>)}</View>
         <Text style={styles.label}>SUBJECT</Text><View style={styles.chips}>{subjects.map((item) => <TouchableOpacity key={item} onPress={() => setSubject(item)} style={[styles.chip, subject === item && styles.chipActive]}><Text style={[styles.chipText, subject === item && { color: t.bg }]}>{item}</Text></TouchableOpacity>)}</View>
-        <Text style={styles.label}>QUESTIONS · DURATION</Text><View style={styles.chips}>{[5, 10, 20].map((value) => <TouchableOpacity key={value} onPress={() => setCount(value)} style={[styles.chip, count === value && styles.chipActive]}><Text style={[styles.chipText, count === value && { color: t.bg }]}>{value} questions</Text></TouchableOpacity>)}{[{ label: "Untimed", seconds: 0 }, { label: "15 min", seconds: 900 }, { label: "30 min", seconds: 1800 }].map((item) => <TouchableOpacity key={item.label} onPress={() => setDurationSeconds(item.seconds)} style={[styles.chip, durationSeconds === item.seconds && styles.chipActive]}><Text style={[styles.chipText, durationSeconds === item.seconds && { color: t.bg }]}>{item.label}</Text></TouchableOpacity>)}</View>
+        <Text style={styles.label}>QUESTIONS · DURATION</Text><View style={styles.chips}>{(options.questionCounts?.length ? options.questionCounts : [5, 10, 20]).map((value) => <TouchableOpacity key={value} onPress={() => setCount(value)} style={[styles.chip, count === value && styles.chipActive]}><Text style={[styles.chipText, count === value && { color: t.bg }]}>{value} questions</Text></TouchableOpacity>)}{(options.durationOptionsSeconds?.length ? options.durationOptionsSeconds : [0, 900, 1800]).map((seconds) => <TouchableOpacity key={seconds} onPress={() => setDurationSeconds(seconds)} style={[styles.chip, durationSeconds === seconds && styles.chipActive]}><Text style={[styles.chipText, durationSeconds === seconds && { color: t.bg }]}>{seconds === 0 ? "Untimed" : `${seconds / 60} min`}</Text></TouchableOpacity>)}</View>
         <TouchableOpacity disabled={busy} style={[styles.primary, { marginTop: 16 }]} onPress={() => void createChallenge()}>{busy ? <ActivityIndicator color={t.bg} /> : <Text style={styles.primaryText}>{mode === "friend" ? "Send challenge" : "Schedule group challenge"}</Text>}</TouchableOpacity>
       </View>
       <View style={styles.listHeader}><Text style={styles.section}>YOUR CHALLENGES</Text><TouchableOpacity onPress={() => void refresh()}><Ionicons name="refresh" size={18} color={t.accent} /></TouchableOpacity></View>

@@ -885,6 +885,9 @@ service cloud.firestore {
 
     // Education question keys and active test snapshots stay server-only.
     // Callable Functions use the Admin SDK; clients cannot read or alter them.
+    match /education_config/{configId} {
+      allow read, write: if isAdmin();
+    }
     match /question_bank/{questionId} {
       allow read, write: if isAdmin();
     }
