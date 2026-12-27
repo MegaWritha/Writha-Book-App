@@ -24,6 +24,7 @@ export default function QuestionBankAdminScreen() {
   const t = getScreenTheme(isDark);
   const styles = useMemo(() => makeStyles(t), [t]);
   const [rows, setRows] = useState<Question[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [draft, setDraft] = useState(blank);
   const [editing, setEditing] = useState("");
   const [saving, setSaving] = useState(false);
@@ -101,6 +102,29 @@ export default function QuestionBankAdminScreen() {
     const run = () => void archive(item);
     if (Platform.OS === "web") { if (window.confirm(`${item.status === "archived" ? "Restore" : "Archive"} this question?`)) run(); }
     else Alert.alert(item.status === "archived" ? "Restore question?" : "Archive question?", item.questionText || "", [{ text: "Cancel", style: "cancel" }, { text: item.status === "archived" ? "Restore" : "Archive", onPress: run }]);
+  };
+  const toggleSelected = (id: string) => setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  const deleteSelected = async () => {
+    const selected = rows.filter((item) => selectedIds.includes(item.id));
+    if (!selected.length) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const batch = writeBatch(db);
+      selected.forEach((item) => batch.delete(doc(db, "question_bank", item.id)));
+      await batch.commit();
+      if (editing && selectedIds.includes(editing)) resetForm();
+      setSelectedIds([]);
+      setNotice(`Deleted ${selected.length} selected question${selected.length === 1 ? "" : "s"}.`);
+    } catch (reason: any) { setError(reason?.message || "Could not delete the selected questions."); }
+    finally { setSaving(false); }
+  };
+  const confirmDeleteSelected = () => {
+    const count = rows.filter((item) => selectedIds.includes(item.id)).length;
+    if (!count) return;
+    const run = () => void deleteSelected();
+    const message = `Permanently delete ${count} selected question${count === 1 ? "" : "s"}? This cannot be undone.`;
+    if (Platform.OS === "web") { if (window.confirm(message)) run(); }
+    else Alert.alert("Delete selected questions?", message, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: run }]);
   };
   const reviewQuestionRows = async (parsed: CsvImportPreview, label: string, allowDraftPromotion = false): Promise<QuestionImportReview> => {
     const rowKey = (item: { exam?: string; subject?: string; questionText?: string }) => `${item.exam || ""}|${item.subject || ""}|${item.questionText || ""}`.trim().toLowerCase();
@@ -258,8 +282,9 @@ export default function QuestionBankAdminScreen() {
         </TouchableOpacity>
         {renderImportPreview(pastePreview, () => setPastePreview(null), publishPasted)}
       </View>}
-      <Text style={[styles.section, { marginTop: 28 }]}>QUESTIONS · {rows.length}</Text>
-      {rows.length === 0 ? <Text style={styles.muted}>No questions have been added yet.</Text> : rows.map((item) => <View key={item.id} style={styles.card}><View style={{ flex: 1 }}><Text style={styles.cardTitle} numberOfLines={3}>{item.questionText || "Untitled question"}</Text><Text style={styles.muted}>{item.exam || "Exam"} · {item.subject || "Subject"} · {item.status || "draft"}</Text></View><TouchableOpacity onPress={() => editQuestion(item)} style={styles.smallAction} accessibilityLabel="Edit question"><Ionicons name="create-outline" size={19} color={t.blue} /></TouchableOpacity><TouchableOpacity onPress={() => confirmArchive(item)} style={styles.smallAction} accessibilityLabel={item.status === "archived" ? "Restore question" : "Archive question"}><Ionicons name={item.status === "archived" ? "refresh" : "archive-outline"} size={19} color={t.red} /></TouchableOpacity></View>)}
+      <View style={[styles.actions, { alignItems: "center", marginTop: 28 }]}><Text style={[styles.section, { flex: 1, marginBottom: 0 }]}>QUESTIONS · {rows.length}</Text><TouchableOpacity disabled={saving || !selectedIds.length} onPress={confirmDeleteSelected} style={[styles.button, styles.secondary, { flex: 0, minWidth: 118, opacity: selectedIds.length ? 1 : 0.45 }]}><Text style={styles.secondaryText}>Delete selected ({selectedIds.length})</Text></TouchableOpacity></View>
+      <Text style={styles.disclaimer}>Select old or unwanted questions below, then delete them together. Deleted questions cannot be restored.</Text>
+      {rows.length === 0 ? <Text style={styles.muted}>No questions have been added yet.</Text> : rows.map((item) => <View key={item.id} style={styles.card}><TouchableOpacity onPress={() => toggleSelected(item.id)} accessibilityRole="checkbox" accessibilityState={{ checked: selectedIds.includes(item.id) }} accessibilityLabel="Select question for deletion" style={styles.smallAction}><Ionicons name={selectedIds.includes(item.id) ? "checkbox" : "square-outline"} size={20} color={selectedIds.includes(item.id) ? t.red : t.textMuted} /></TouchableOpacity><View style={{ flex: 1 }}><Text style={styles.cardTitle} numberOfLines={3}>{item.questionText || "Untitled question"}</Text><Text style={styles.muted}>{item.exam || "Exam"} · {item.subject || "Subject"} · {item.status || "draft"}</Text></View><TouchableOpacity onPress={() => editQuestion(item)} style={styles.smallAction} accessibilityLabel="Edit question"><Ionicons name="create-outline" size={19} color={t.blue} /></TouchableOpacity><TouchableOpacity onPress={() => confirmArchive(item)} style={styles.smallAction} accessibilityLabel={item.status === "archived" ? "Restore question" : "Archive question"}><Ionicons name={item.status === "archived" ? "refresh" : "archive-outline"} size={19} color={t.red} /></TouchableOpacity></View>)}
     </ScrollView>
   </View>;
 }
