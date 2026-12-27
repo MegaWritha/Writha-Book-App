@@ -159,7 +159,7 @@ export default function QuestionBankAdminScreen() {
     } finally { setCheckingCsv(false); }
   };
 
-  const importQuestions = async (preview: QuestionImportReview): Promise<{ imported: number; rejected: number } | null> => {
+  const importQuestions = async (preview: QuestionImportReview, status: "draft" | "published" = "draft"): Promise<{ imported: number; rejected: number } | null> => {
     setSaving(true); setError(""); setNotice("");
     try {
       const stillNew: ReadyCsvRow[] = [];
@@ -175,7 +175,7 @@ export default function QuestionBankAdminScreen() {
         const uid = auth.currentUser?.uid || "";
         stillNew.forEach(({ documentId: questionId, question }) => batch.set(doc(db, "question_bank", questionId), {
           ...question,
-          status: "draft",
+          status,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
           createdBy: uid,
@@ -197,16 +197,16 @@ export default function QuestionBankAdminScreen() {
     }
   };
 
-  const importPasted = async () => {
+  const importPasted = async (publish = false) => {
     if (!pastePreview?.valid.length) return;
-    const result = await importQuestions(pastePreview);
+    const result = await importQuestions(pastePreview, publish ? "published" : "draft");
     if (result) {
-      setNotice(`Imported ${result.imported} question${result.imported === 1 ? "" : "s"} as drafts; ${result.rejected} row${result.rejected === 1 ? " was" : "s were"} rejected or skipped.`);
+      setNotice(`${publish ? "Published" : "Imported as drafts"} ${result.imported} question${result.imported === 1 ? "" : "s"}; ${result.rejected} row${result.rejected === 1 ? " was" : "s were"} rejected or skipped.`);
       setPastePreview(null);
     }
   };
 
-  const renderImportPreview = (preview: QuestionImportReview | null, onCancel: () => void, onImport: () => Promise<void>) => preview && <View style={styles.preview}>
+  const renderImportPreview = (preview: QuestionImportReview | null, onCancel: () => void, onImport: () => Promise<void>, publishPasted = false) => preview && <View style={styles.preview}>
     <Text style={styles.cardTitle}>Preview · {preview.label}</Text>
     <Text style={styles.muted}>{preview.valid.length} ready to import · {preview.rejected.length} rejected</Text>
     {!!preview.valid.length && <>
@@ -226,9 +226,10 @@ export default function QuestionBankAdminScreen() {
       {preview.rejected.length > 12 && <Text style={styles.muted}>…and {preview.rejected.length - 12} more rejected rows.</Text>}
       <Text style={styles.muted}>Correct the text above and preview again.</Text>
     </>}
-    <View style={[styles.actions, { marginTop: 12 }]}>
+    <View style={[styles.actions, { marginTop: 12, flexWrap: "wrap" }]}>
       <TouchableOpacity disabled={saving} onPress={onCancel} style={[styles.button, styles.secondary]}><Text style={styles.secondaryText}>Cancel</Text></TouchableOpacity>
-      <TouchableOpacity disabled={saving || !preview.valid.length} onPress={() => void onImport()} style={styles.button}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Import {preview.valid.length} drafts</Text>}</TouchableOpacity>
+      <TouchableOpacity disabled={saving || !preview.valid.length} onPress={() => void onImport()} style={styles.button}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>{publishPasted ? `Save ${preview.valid.length} as drafts` : `Import ${preview.valid.length} drafts`}</Text>}</TouchableOpacity>
+      {publishPasted && <TouchableOpacity disabled={saving || !preview.valid.length} onPress={() => void importPasted(true)} style={[styles.button, styles.publishButton]}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Publish {preview.valid.length} questions</Text>}</TouchableOpacity>}
     </View>
   </View>;
 
@@ -258,7 +259,7 @@ export default function QuestionBankAdminScreen() {
       <View style={styles.actions}><TouchableOpacity disabled={saving} onPress={() => void saveQuestion(false)} style={[styles.button, styles.secondary]}><Text style={styles.secondaryText}>Save draft</Text></TouchableOpacity><TouchableOpacity disabled={saving} onPress={() => void saveQuestion(true)} style={styles.button}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Publish question</Text>}</TouchableOpacity></View>
       {!!editing && <TouchableOpacity onPress={resetForm} style={styles.cancel}><Text style={styles.muted}>Cancel editing</Text></TouchableOpacity>}
       <Text style={[styles.section, { marginTop: 24 }]}>BULK QUESTION IMPORT</Text>
-      <Text style={styles.disclaimer}>Import up to 450 questions at once. Both methods save directly to Firestore; every imported question remains a draft.</Text>
+      <Text style={styles.disclaimer}>Import up to 450 questions at once. CSV imports are saved as drafts. After reviewing pasted questions, you can save them as drafts or publish all valid questions together.</Text>
       <View style={styles.importActions}>
         <TouchableOpacity disabled={saving || checkingCsv} onPress={openCsvPicker} style={[styles.button, styles.importButton]}>{checkingCsv && !showPaste ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Choose CSV file</Text>}</TouchableOpacity>
         <TouchableOpacity disabled={saving || checkingCsv} onPress={() => { setShowPaste((open) => !open); setPastePreview(null); setError(""); }} style={[styles.button, styles.secondary, styles.importButton]}><Text style={styles.secondaryText}>{showPaste ? "Close paste" : "Paste Questions"}</Text></TouchableOpacity>
@@ -280,7 +281,7 @@ export default function QuestionBankAdminScreen() {
         <TouchableOpacity disabled={saving || checkingCsv || !pasteText.trim()} onPress={() => void reviewPastedText()} style={[styles.button, { alignSelf: "flex-start", paddingHorizontal: 18 }]}>
           {checkingCsv ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Preview pasted questions</Text>}
         </TouchableOpacity>
-        {renderImportPreview(pastePreview, () => setPastePreview(null), importPasted)}
+        {renderImportPreview(pastePreview, () => setPastePreview(null), () => importPasted(false), true)}
       </View>}
       {renderImportPreview(csvPreview, () => setCsvPreview(null), importCsv)}
       <Text style={[styles.section, { marginTop: 28 }]}>QUESTIONS · {rows.length}</Text>
@@ -290,6 +291,6 @@ export default function QuestionBankAdminScreen() {
 }
 
 const makeStyles = (t: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
-  importActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 }, importButton: { flex: 0, minWidth: 140, alignSelf: "flex-start", paddingHorizontal: 16 }, pasteCard: { marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, pasteInput: { minHeight: 220, fontFamily: "monospace", lineHeight: 18 },
+  importActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 }, importButton: { flex: 0, minWidth: 140, alignSelf: "flex-start", paddingHorizontal: 16 }, publishButton: { flexBasis: "100%" }, pasteCard: { marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, pasteInput: { minHeight: 220, fontFamily: "monospace", lineHeight: 18 },
   screen: { flex: 1, backgroundColor: t.bg }, header: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, paddingTop: 54, paddingBottom: 15, borderBottomWidth: 1, borderColor: t.border }, back: { width: 40, height: 40, borderRadius: 12, backgroundColor: t.ui, alignItems: "center", justifyContent: "center" }, title: { color: t.accent, fontSize: 13, fontWeight: "900", letterSpacing: 1.1 }, content: { padding: 16, paddingBottom: 45 }, section: { color: t.accent, fontSize: 11, fontWeight: "900", letterSpacing: 1.2, marginBottom: 8 }, disclaimer: { color: t.textMuted, fontSize: 11, lineHeight: 17, marginBottom: 12 }, input: { minHeight: 43, borderRadius: 11, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui, color: t.text, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 9, fontSize: 13 }, multiline: { minHeight: 76, textAlignVertical: "top" }, label: { color: t.text, fontSize: 12, fontWeight: "700", marginVertical: 7 }, optionRow: { flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 8 }, actions: { flexDirection: "row", gap: 9, marginTop: 4 }, button: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: t.accent, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 }, buttonText: { color: t.bg, fontWeight: "900", fontSize: 12 }, secondary: { backgroundColor: t.ui, borderWidth: 1, borderColor: t.border }, secondaryText: { color: t.text, fontWeight: "800", fontSize: 12 }, cancel: { alignSelf: "center", padding: 12 }, card: { flexDirection: "row", alignItems: "center", gap: 7, padding: 11, marginBottom: 8, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, preview: { marginTop: 12, padding: 13, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, previewRow: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }, previewTitle: { color: t.text, fontSize: 11, lineHeight: 16, fontWeight: "700" }, rejected: { color: t.red, fontSize: 10, lineHeight: 15, marginTop: 5 }, cardTitle: { color: t.text, fontSize: 12, lineHeight: 17, fontWeight: "700", marginBottom: 4 }, smallAction: { padding: 8 }, muted: { color: t.textMuted, fontSize: 10, marginTop: 4 }, error: { color: t.red, fontSize: 12, paddingHorizontal: 16, paddingTop: 10 }, success: { color: t.green, fontSize: 12, paddingHorizontal: 16, paddingTop: 10 },
 });
