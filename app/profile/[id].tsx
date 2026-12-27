@@ -87,10 +87,9 @@ export default function ScholarProfileScreen() {
   // ✅ FIX: All three conditions must be true — never show Edit button by accident
   const isMe = authReady && !!currentUser && !!id && id === currentUser.uid;
 
-  // The signed-in user's own page belongs in the Profile tab so the bottom
-  // navigation, original settings button, and admin shortcut remain available.
+  // Route the signed-in user's public profile link to the standalone account page.
   useEffect(() => {
-    if (isMe) router.replace("/(tabs)/profile" as any);
+    if (isMe) router.replace("/profile" as any);
   }, [isMe, router]);
 
   const [profile, setProfile] = useState<any>(null);
