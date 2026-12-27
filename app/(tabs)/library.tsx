@@ -30,7 +30,7 @@ const getTheme = (isDark: boolean) => {
   };
 };
 
-type TabType = "reading" | "notStarted" | "completed" | "purchased" | "saved" | "drafts" | "published" | "submissions" | "stats";
+type TabType = "reading" | "purchased" | "saved" | "drafts" | "published" | "submissions" | "stats";
 
 interface BookItem {
   id: string;
@@ -64,8 +64,6 @@ interface BookItem {
 
 const TABS: { id: TabType; icon: string; label: string }[] = [
   { id: "reading",     icon: "book-open-variant",          label: "Reading"    },
-  { id: "notStarted",  icon: "book-plus-outline",          label: "Not Started" },
-  { id: "completed",   icon: "check-circle-outline",       label: "Completed"  },
   { id: "purchased",   icon: "shopping",                   label: "Purchased"  },
   { id: "saved",       icon: "bookmark-outline",           label: "Saved"      },
   { id: "drafts",      icon: "file-document-edit-outline", label: "Drafts"     },
@@ -109,7 +107,8 @@ const BookCard = ({
   const THEME = getTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const displayStatus = tab === "notStarted" ? "not_started" : tab === "completed" ? "completed" : item.status || "";
+  const isNotStarted = item.status === "not_started" || (item.status === "reading" && !Number(item.progress || 0) && !item.lastRead);
+  const displayStatus = isNotStarted ? "not_started" : item.status || "";
   const statusCfg = getStatusConfig(THEME)[displayStatus] || null;
 
   const handlePressIn = () =>
@@ -148,7 +147,7 @@ const BookCard = ({
               <Ionicons name="cloud-done" size={12} color={THEME.green} />
             </View>
           )}
-          {statusCfg && tab !== "reading" && tab !== "purchased" && (
+          {statusCfg && tab !== "purchased" && (
             <View style={[styles.statusBadge, { backgroundColor: statusCfg.color + "DD" }]}>
               <Text style={styles.statusBadgeTxt}>{statusCfg.label}</Text>
             </View>
@@ -165,7 +164,9 @@ const BookCard = ({
         </Text>
         <Text style={styles.bookMeta} numberOfLines={1}>
           {tab === "reading"
-            ? `${item.progress || 0}% read`
+            ? (item.status === "completed" || Number(item.progress || 0) >= 100
+              ? "Completed"
+              : isNotStarted ? "Not started" : `${item.progress || 0}% read`)
             : tab === "purchased"
             ? item.genre || "Book"
             : `${(item.views || 0).toLocaleString()} reads`}
@@ -183,8 +184,6 @@ export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<TabType>("reading");
   const [readingList, setReadingList] = useState<BookItem[]>([]);
-  const [notStartedList, setNotStartedList] = useState<BookItem[]>([]);
-  const [completedList, setCompletedList] = useState<BookItem[]>([]);
   const [purchasedList, setPurchasedList] = useState<BookItem[]>([]);
   const [savedActivities, setSavedActivities] = useState<BookItem[]>([]);
   const [myWorks, setMyWorks] = useState<BookItem[]>([]);
@@ -225,9 +224,7 @@ export default function LibraryScreen() {
           return Number.isFinite(parsed) ? parsed : 0;
         };
         all.sort((a, b) => timestamp(b.lastRead || b.updatedAt || b.addedAt) - timestamp(a.lastRead || a.updatedAt || a.addedAt));
-        setReadingList(all.filter((b) => b.status !== "completed" && Number(b.progress || 0) < 100 && (Number(b.progress || 0) > 0 || (b.status === "reading" && !!b.lastRead))));
-        setCompletedList(all.filter((b) => b.status === "completed" || Number(b.progress || 0) >= 100));
-        setNotStartedList(all.filter((b) => b.status !== "completed" && Number(b.progress || 0) < 100 && Number(b.progress || 0) <= 0 && !(b.status === "reading" && !!b.lastRead)));
+        setReadingList(all);
         setPurchasedList(all.filter((b) => b.price && b.price > 0));
         setLoading(false);
       },
@@ -292,8 +289,6 @@ export default function LibraryScreen() {
   const getCurrentData = (): BookItem[] => {
     switch (activeTab) {
       case "reading":     return readingList;
-      case "notStarted":  return notStartedList;
-      case "completed":   return completedList;
       case "purchased":   return purchasedList;
       case "saved":       return savedActivities;
       case "drafts":      return drafts;
@@ -374,8 +369,6 @@ export default function LibraryScreen() {
           const isActive = activeTab === tab.id;
           const badgeCount =
             tab.id === "reading"     ? readingList.length :
-            tab.id === "notStarted"  ? notStartedList.length :
-            tab.id === "completed"   ? completedList.length :
             tab.id === "purchased"   ? purchasedList.length :
             tab.id === "saved"       ? savedActivities.length :
             tab.id === "drafts"      ? drafts.length :
@@ -494,8 +487,6 @@ export default function LibraryScreen() {
                 </View>
                 <Text style={styles.emptyTitle}>
                   {activeTab === "reading"     ? "No books in progress"   :
-                   activeTab === "notStarted"  ? "No books waiting to read" :
-                   activeTab === "completed"   ? "No completed books yet" :
                    activeTab === "purchased"   ? "No purchased books yet" :
                    activeTab === "saved"       ? "Nothing saved yet"      :
                    activeTab === "drafts"      ? "No drafts yet"          :
@@ -505,10 +496,6 @@ export default function LibraryScreen() {
                 <Text style={styles.emptySub}>
                   {activeTab === "reading"
                     ? "Start reading a book and it'll appear here automatically"
-                    : activeTab === "notStarted"
-                    ? "Books you add to your library will be ready here until you begin reading"
-                    : activeTab === "completed"
-                    ? "Books move here when you reach the end"
                     : activeTab === "purchased"
                     ? "Purchase paid books and find them all here"
                     : activeTab === "saved"
