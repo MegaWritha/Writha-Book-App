@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { addDoc, collection, doc, documentId, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, documentId, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
@@ -12,6 +12,7 @@ import { CsvImportPreview, CsvQuestionRow, questionCsvDocumentId } from "@/lib/q
 import { previewPastedQuestions } from "@/lib/questionPasteImport";
 
 type Question = { id: string; exam?: string; subject?: string; topic?: string; difficulty?: string; questionText?: string; options?: string[]; answerIndex?: number; explanation?: string; source?: string; imageUrl?: string; status?: string };
+type QuestionTab = "all" | "published" | "draft" | "archived";
 const blank = { exam: "", subject: "", topic: "", difficulty: "", questionText: "", options: ["", "", "", ""], answerIndex: 0, explanation: "", source: "", imageUrl: "" };
 
 type ReadyCsvRow = CsvQuestionRow & { documentId: string; existingDocumentId?: string; existingStatus?: string };
@@ -24,6 +25,8 @@ export default function QuestionBankAdminScreen() {
   const t = getScreenTheme(isDark);
   const styles = useMemo(() => makeStyles(t), [t]);
   const [rows, setRows] = useState<Question[]>([]);
+  const [questionTab, setQuestionTab] = useState<QuestionTab>("all");
+  const [questionSearch, setQuestionSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [draft, setDraft] = useState(blank);
   const [editing, setEditing] = useState("");
@@ -37,6 +40,20 @@ export default function QuestionBankAdminScreen() {
   const [questionCountOptions, setQuestionCountOptions] = useState("5, 10, 20");
   const [durationMinuteOptions, setDurationMinuteOptions] = useState("0, 15, 30");
   const [savingSettings, setSavingSettings] = useState(false);
+
+  const visibleRows = useMemo(() => {
+    const needle = questionSearch.trim().toLocaleLowerCase();
+    return rows.filter((item) => {
+      if (questionTab !== "all" && (item.status || "draft") !== questionTab) return false;
+      return !needle || [item.questionText, item.exam, item.subject, item.topic].some((value) => value?.toLocaleLowerCase().includes(needle));
+    });
+  }, [questionSearch, questionTab, rows]);
+  const questionCounts = useMemo(() => ({
+    all: rows.length,
+    published: rows.filter((item) => item.status === "published").length,
+    draft: rows.filter((item) => !item.status || item.status === "draft").length,
+    archived: rows.filter((item) => item.status === "archived").length,
+  }), [rows]);
 
   useEffect(() => {
     if (access !== "allowed") return;
@@ -131,12 +148,10 @@ export default function QuestionBankAdminScreen() {
     const existingByKey = new Map(rows.map((item) => [rowKey(item), item]));
     const withIds = await Promise.all(parsed.valid.map(async (entry) => ({ ...entry, documentId: await questionCsvDocumentId(entry.question) })));
     const existingById = new Map<string, Question>();
-    for (let offset = 0; offset < withIds.length; offset += 30) {
-      const ids = withIds.slice(offset, offset + 30).map((entry) => entry.documentId);
-      if (!ids.length) continue;
-      const existing = await getDocs(query(collection(db, "question_bank"), where(documentId(), "in", ids)));
-      existing.docs.forEach((item) => existingById.set(item.id, { id: item.id, ...item.data() } as Question));
-    }
+    const idChunks: string[][] = [];
+    for (let offset = 0; offset < withIds.length; offset += 30) idChunks.push(withIds.slice(offset, offset + 30).map((entry) => entry.documentId));
+    const matches = await Promise.all(idChunks.map((ids) => getDocs(query(collection(db, "question_bank"), where(documentId(), "in", ids)))));
+    matches.forEach((existing) => existing.docs.forEach((item) => existingById.set(item.id, { id: item.id, ...item.data() } as Question)));
     const rejected = [...parsed.rejected];
     const valid: ReadyCsvRow[] = [];
     for (const entry of withIds) {
@@ -150,12 +165,33 @@ export default function QuestionBankAdminScreen() {
 
   const reviewPastedText = async () => {
     setCheckingPaste(true); setPastePreview(null); setError(""); setNotice("");
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const parsed = previewPastedQuestions(pasteText);
-      setPastePreview(await reviewQuestionRows(parsed, "Pasted questions", true));
+      const timeoutGuard = new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("Checking the question bank is taking too long. Check your connection and try again.")), 20000);
+      });
+      setPastePreview(await Promise.race([reviewQuestionRows(parsed, "Pasted questions", true), timeoutGuard]));
     } catch (reason: any) {
-      setError(reason?.message || "Could not validate the pasted questions.");
-    } finally { setCheckingPaste(false); }
+      setError(reason?.message || "Could not validate these questions. Check your connection and try again.");
+    } finally { if (timeout) clearTimeout(timeout); setCheckingPaste(false); }
+  };
+
+  const deleteQuestion = async (item: Question) => {
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await deleteDoc(doc(db, "question_bank", item.id));
+      setSelectedIds((current) => current.filter((id) => id !== item.id));
+      if (editing === item.id) resetForm();
+      setNotice("Question deleted.");
+    } catch (reason: any) { setError(reason?.message || "Could not delete this question."); }
+    finally { setSaving(false); }
+  };
+  const confirmDeleteQuestion = (item: Question) => {
+    const run = () => void deleteQuestion(item);
+    const message = `Permanently delete “${item.questionText || "this question"}”? This cannot be undone.`;
+    if (Platform.OS === "web") { if (window.confirm(message)) run(); }
+    else Alert.alert("Delete question?", message, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: run }]);
   };
 
   const importQuestions = async (preview: QuestionImportReview, status: "draft" | "published" = "draft"): Promise<{ imported: number; rejected: number } | null> => {
@@ -282,14 +318,16 @@ export default function QuestionBankAdminScreen() {
         </TouchableOpacity>
         {renderImportPreview(pastePreview, () => setPastePreview(null), publishPasted)}
       </View>}
-      <View style={[styles.actions, { alignItems: "center", marginTop: 28 }]}><Text style={[styles.section, { flex: 1, marginBottom: 0 }]}>QUESTIONS · {rows.length}</Text><TouchableOpacity disabled={saving || !selectedIds.length} onPress={confirmDeleteSelected} style={[styles.button, styles.secondary, { flex: 0, minWidth: 118, opacity: selectedIds.length ? 1 : 0.45 }]}><Text style={styles.secondaryText}>Delete selected ({selectedIds.length})</Text></TouchableOpacity></View>
-      <Text style={styles.disclaimer}>Select old or unwanted questions below, then delete them together. Deleted questions cannot be restored.</Text>
-      {rows.length === 0 ? <Text style={styles.muted}>No questions have been added yet.</Text> : rows.map((item) => <View key={item.id} style={styles.card}><TouchableOpacity onPress={() => toggleSelected(item.id)} accessibilityRole="checkbox" accessibilityState={{ checked: selectedIds.includes(item.id) }} accessibilityLabel="Select question for deletion" style={styles.smallAction}><Ionicons name={selectedIds.includes(item.id) ? "checkbox" : "square-outline"} size={20} color={selectedIds.includes(item.id) ? t.red : t.textMuted} /></TouchableOpacity><View style={{ flex: 1 }}><Text style={styles.cardTitle} numberOfLines={3}>{item.questionText || "Untitled question"}</Text><Text style={styles.muted}>{item.exam || "Exam"} · {item.subject || "Subject"} · {item.status || "draft"}</Text></View><TouchableOpacity onPress={() => editQuestion(item)} style={styles.smallAction} accessibilityLabel="Edit question"><Ionicons name="create-outline" size={19} color={t.blue} /></TouchableOpacity><TouchableOpacity onPress={() => confirmArchive(item)} style={styles.smallAction} accessibilityLabel={item.status === "archived" ? "Restore question" : "Archive question"}><Ionicons name={item.status === "archived" ? "refresh" : "archive-outline"} size={19} color={t.red} /></TouchableOpacity></View>)}
+      <View style={[styles.actions, { alignItems: "center", marginTop: 28 }]}><Text style={[styles.section, { flex: 1, marginBottom: 0 }]}>QUESTION LIBRARY · {rows.length}</Text><TouchableOpacity disabled={saving || !selectedIds.length} onPress={confirmDeleteSelected} style={[styles.button, styles.secondary, { flex: 0, minWidth: 118, opacity: selectedIds.length ? 1 : 0.45 }]}><Text style={styles.secondaryText}>Delete selected ({selectedIds.length})</Text></TouchableOpacity></View>
+      <Text style={styles.disclaimer}>Published questions appear in practice. Drafts stay here until published. Select questions to delete them together.</Text>
+      <View style={styles.tabs}>{(["all", "published", "draft", "archived"] as QuestionTab[]).map((tab) => <TouchableOpacity key={tab} onPress={() => { setQuestionTab(tab); setSelectedIds([]); }} style={[styles.tab, questionTab === tab && styles.tabActive]}><Text style={[styles.tabText, questionTab === tab && styles.tabTextActive]}>{tab === "all" ? "All" : tab === "published" ? "Posted" : tab === "draft" ? "Drafts" : "Archived"} · {questionCounts[tab]}</Text></TouchableOpacity>)}</View>
+      <TextInput value={questionSearch} onChangeText={setQuestionSearch} placeholder="Search questions, exam or subject" placeholderTextColor={t.textMuted} style={styles.input} />
+      {visibleRows.length === 0 ? <Text style={styles.muted}>{questionCounts[questionTab] === 0 ? `No ${questionTab === "all" ? "" : questionTab + " "}questions yet.` : "No questions match this search."}</Text> : visibleRows.map((item) => <View key={item.id} style={styles.card}><TouchableOpacity onPress={() => toggleSelected(item.id)} accessibilityRole="checkbox" accessibilityState={{ checked: selectedIds.includes(item.id) }} accessibilityLabel="Select question for deletion" style={styles.smallAction}><Ionicons name={selectedIds.includes(item.id) ? "checkbox" : "square-outline"} size={20} color={selectedIds.includes(item.id) ? t.red : t.textMuted} /></TouchableOpacity><View style={{ flex: 1 }}><Text style={styles.cardTitle} numberOfLines={3}>{item.questionText || "Untitled question"}</Text><Text style={styles.muted}>{item.exam || "Exam"} · {item.subject || "Subject"} · {item.status || "draft"}</Text></View><TouchableOpacity onPress={() => editQuestion(item)} style={styles.smallAction} accessibilityLabel="Edit question"><Ionicons name="create-outline" size={19} color={t.blue} /></TouchableOpacity><TouchableOpacity onPress={() => confirmArchive(item)} style={styles.smallAction} accessibilityLabel={item.status === "archived" ? "Restore question" : "Archive question"}><Ionicons name={item.status === "archived" ? "refresh" : "archive-outline"} size={19} color={t.textMuted} /></TouchableOpacity><TouchableOpacity onPress={() => confirmDeleteQuestion(item)} style={styles.smallAction} accessibilityLabel="Delete question"><Ionicons name="trash-outline" size={19} color={t.red} /></TouchableOpacity></View>)}
     </ScrollView>
   </View>;
 }
 
 const makeStyles = (t: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
-  importButton: { flex: 0, minWidth: 140, alignSelf: "flex-start", paddingHorizontal: 16 }, publishButton: { flexBasis: "100%" }, pasteCard: { marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, pasteInput: { minHeight: 220, fontFamily: "monospace", lineHeight: 18 },
+  importButton: { flex: 0, minWidth: 140, alignSelf: "flex-start", paddingHorizontal: 16 }, publishButton: { flexBasis: "100%" }, pasteCard: { marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, pasteInput: { minHeight: 220, fontFamily: "monospace", lineHeight: 18 }, tabs: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 10 }, tab: { paddingHorizontal: 10, paddingVertical: 9, borderRadius: 10, backgroundColor: t.ui, borderWidth: 1, borderColor: t.border }, tabActive: { backgroundColor: t.accent, borderColor: t.accent }, tabText: { color: t.text, fontSize: 10, fontWeight: "800" }, tabTextActive: { color: t.bg },
   screen: { flex: 1, backgroundColor: t.bg }, header: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, paddingTop: 54, paddingBottom: 15, borderBottomWidth: 1, borderColor: t.border }, back: { width: 40, height: 40, borderRadius: 12, backgroundColor: t.ui, alignItems: "center", justifyContent: "center" }, title: { color: t.accent, fontSize: 13, fontWeight: "900", letterSpacing: 1.1 }, content: { padding: 16, paddingBottom: 45 }, section: { color: t.accent, fontSize: 11, fontWeight: "900", letterSpacing: 1.2, marginBottom: 8 }, disclaimer: { color: t.textMuted, fontSize: 11, lineHeight: 17, marginBottom: 12 }, input: { minHeight: 43, borderRadius: 11, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui, color: t.text, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 9, fontSize: 13 }, multiline: { minHeight: 76, textAlignVertical: "top" }, label: { color: t.text, fontSize: 12, fontWeight: "700", marginVertical: 7 }, optionRow: { flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 8 }, actions: { flexDirection: "row", gap: 9, marginTop: 4 }, button: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: t.accent, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 }, buttonText: { color: t.bg, fontWeight: "900", fontSize: 12 }, secondary: { backgroundColor: t.ui, borderWidth: 1, borderColor: t.border }, secondaryText: { color: t.text, fontWeight: "800", fontSize: 12 }, cancel: { alignSelf: "center", padding: 12 }, card: { flexDirection: "row", alignItems: "center", gap: 7, padding: 11, marginBottom: 8, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, preview: { marginTop: 12, padding: 13, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, previewRow: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }, previewTitle: { color: t.text, fontSize: 11, lineHeight: 16, fontWeight: "700" }, rejected: { color: t.red, fontSize: 10, lineHeight: 15, marginTop: 5 }, cardTitle: { color: t.text, fontSize: 12, lineHeight: 17, fontWeight: "700", marginBottom: 4 }, smallAction: { padding: 8 }, muted: { color: t.textMuted, fontSize: 10, marginTop: 4 }, error: { color: t.red, fontSize: 12, paddingHorizontal: 16, paddingTop: 10 }, success: { color: t.green, fontSize: 12, paddingHorizontal: 16, paddingTop: 10 },
 });
