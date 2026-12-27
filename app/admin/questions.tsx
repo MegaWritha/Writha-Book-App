@@ -14,7 +14,7 @@ import { previewPastedQuestions } from "@/lib/questionPasteImport";
 type Question = { id: string; exam?: string; subject?: string; topic?: string; difficulty?: string; questionText?: string; options?: string[]; answerIndex?: number; explanation?: string; source?: string; imageUrl?: string; status?: string };
 const blank = { exam: "", subject: "", topic: "", difficulty: "", questionText: "", options: ["", "", "", ""], answerIndex: 0, explanation: "", source: "", imageUrl: "" };
 
-type ReadyCsvRow = CsvQuestionRow & { documentId: string };
+type ReadyCsvRow = CsvQuestionRow & { documentId: string; existingDocumentId?: string; existingStatus?: string };
 type QuestionImportReview = { label: string; valid: ReadyCsvRow[]; rejected: CsvImportPreview["rejected"] };
 
 export default function QuestionBankAdminScreen() {
@@ -129,21 +129,23 @@ export default function QuestionBankAdminScreen() {
     } finally { setCheckingCsv(false); }
   };
 
-  const reviewQuestionRows = async (parsed: CsvImportPreview, label: string): Promise<QuestionImportReview> => {
-    const recentKeys = new Set(rows.map((item) => `${item.exam || ""}|${item.subject || ""}|${item.questionText || ""}`.trim().toLowerCase()));
+  const reviewQuestionRows = async (parsed: CsvImportPreview, label: string, allowDraftPromotion = false): Promise<QuestionImportReview> => {
+    const rowKey = (item: { exam?: string; subject?: string; questionText?: string }) => `${item.exam || ""}|${item.subject || ""}|${item.questionText || ""}`.trim().toLowerCase();
+    const existingByKey = new Map(rows.map((item) => [rowKey(item), item]));
     const withIds = await Promise.all(parsed.valid.map(async (entry) => ({ ...entry, documentId: await questionCsvDocumentId(entry.question) })));
-    const existingIds = new Set<string>();
+    const existingById = new Map<string, Question>();
     for (let offset = 0; offset < withIds.length; offset += 30) {
       const ids = withIds.slice(offset, offset + 30).map((entry) => entry.documentId);
       if (!ids.length) continue;
       const existing = await getDocs(query(collection(db, "question_bank"), where(documentId(), "in", ids)));
-      existing.docs.forEach((item) => existingIds.add(item.id));
+      existing.docs.forEach((item) => existingById.set(item.id, { id: item.id, ...item.data() } as Question));
     }
     const rejected = [...parsed.rejected];
     const valid: ReadyCsvRow[] = [];
     for (const entry of withIds) {
-      const key = `${entry.question.exam}|${entry.question.subject}|${entry.question.questionText}`.trim().toLowerCase();
-      if (recentKeys.has(key) || existingIds.has(entry.documentId)) rejected.push({ line: entry.line, reason: "This question is already in the question bank." });
+      const current = existingById.get(entry.documentId) || existingByKey.get(rowKey(entry.question));
+      if (current && allowDraftPromotion && current.status === "draft") valid.push({ ...entry, existingDocumentId: current.id, existingStatus: current.status });
+      else if (current) rejected.push({ line: entry.line, reason: current.status === "published" ? "This question is already published." : "This question is already in the question bank." });
       else valid.push(entry);
     }
     return { label, valid, rejected };
@@ -153,7 +155,7 @@ export default function QuestionBankAdminScreen() {
     setCheckingCsv(true); setPastePreview(null); setError(""); setNotice("");
     try {
       const parsed = previewPastedQuestions(pasteText);
-      setPastePreview(await reviewQuestionRows(parsed, "Pasted questions"));
+      setPastePreview(await reviewQuestionRows(parsed, "Pasted questions", true));
     } catch (reason: any) {
       setError(reason?.message || "Could not validate the pasted questions.");
     } finally { setCheckingCsv(false); }
@@ -163,14 +165,24 @@ export default function QuestionBankAdminScreen() {
     setSaving(true); setError(""); setNotice("");
     try {
       const stillNew: ReadyCsvRow[] = [];
-      const newlyDuplicated = new Set<string>();
+      const draftsToPublish: string[] = [];
+      const existingDocuments = new Map<string, { status?: string }>();
       for (let offset = 0; offset < preview.valid.length; offset += 30) {
         const chunk = preview.valid.slice(offset, offset + 30);
-        const existing = await getDocs(query(collection(db, "question_bank"), where(documentId(), "in", chunk.map((entry) => entry.documentId))));
-        existing.docs.forEach((item) => newlyDuplicated.add(item.id));
+        const ids = Array.from(new Set(chunk.flatMap((entry) => [entry.documentId, entry.existingDocumentId].filter((id): id is string => !!id))));
+        if (!ids.length) continue;
+        const existing = await getDocs(query(collection(db, "question_bank"), where(documentId(), "in", ids)));
+        existing.docs.forEach((item) => existingDocuments.set(item.id, { status: item.data().status }));
       }
-      preview.valid.forEach((entry) => { if (!newlyDuplicated.has(entry.documentId)) stillNew.push(entry); });
-      if (stillNew.length) {
+      let skippedDuplicates = 0;
+      preview.valid.forEach((entry) => {
+        const existingId = entry.existingDocumentId || entry.documentId;
+        const current = existingDocuments.get(existingId);
+        if (!current) stillNew.push(entry);
+        else if (status === "published" && current.status === "draft") draftsToPublish.push(existingId);
+        else skippedDuplicates++;
+      });
+      if (stillNew.length || draftsToPublish.length) {
         const batch = writeBatch(db);
         const uid = auth.currentUser?.uid || "";
         stillNew.forEach(({ documentId: questionId, question }) => batch.set(doc(db, "question_bank", questionId), {
@@ -181,9 +193,10 @@ export default function QuestionBankAdminScreen() {
           createdBy: uid,
           updatedBy: uid,
         }));
+        draftsToPublish.forEach((questionId) => batch.update(doc(db, "question_bank", questionId), { status: "published", updatedAt: serverTimestamp(), updatedBy: uid }));
         await batch.commit();
       }
-      return { imported: stillNew.length, rejected: preview.rejected.length + (preview.valid.length - stillNew.length) };
+      return { imported: stillNew.length + draftsToPublish.length, rejected: preview.rejected.length + skippedDuplicates };
     } catch (reason: any) { setError(reason?.message || "Could not import these questions to Firestore."); return null; }
     finally { setSaving(false); }
   };
@@ -197,18 +210,20 @@ export default function QuestionBankAdminScreen() {
     }
   };
 
-  const importPasted = async (publish = false) => {
+  const publishPasted = async () => {
     if (!pastePreview?.valid.length) return;
-    const result = await importQuestions(pastePreview, publish ? "published" : "draft");
+    const result = await importQuestions(pastePreview, "published");
     if (result) {
-      setNotice(`${publish ? "Published" : "Imported as drafts"} ${result.imported} question${result.imported === 1 ? "" : "s"}; ${result.rejected} row${result.rejected === 1 ? " was" : "s were"} rejected or skipped.`);
+      setNotice(result.imported
+        ? `Published ${result.imported} question${result.imported === 1 ? "" : "s"}. They are now available to students in practice. ${result.rejected} row${result.rejected === 1 ? " was" : "s were"} already published, duplicated or rejected.`
+        : `Nothing new was published. ${result.rejected} row${result.rejected === 1 ? " was" : "s were"} already published, duplicated or rejected.`);
       setPastePreview(null);
     }
   };
 
   const renderImportPreview = (preview: QuestionImportReview | null, onCancel: () => void, onImport: () => Promise<void>, publishPasted = false) => preview && <View style={styles.preview}>
     <Text style={styles.cardTitle}>Preview · {preview.label}</Text>
-    <Text style={styles.muted}>{preview.valid.length} ready to import · {preview.rejected.length} rejected</Text>
+    <Text style={styles.muted}>{publishPasted ? `${preview.valid.length} ready to publish` : `${preview.valid.length} ready to import`} · {preview.rejected.length} rejected</Text>
     {!!preview.valid.length && <>
       <Text style={styles.label}>VALID QUESTIONS (first 12)</Text>
       {preview.valid.slice(0, 12).map((entry) => <View key={`${entry.line}-${entry.documentId}`} style={styles.previewRow}>
@@ -228,8 +243,7 @@ export default function QuestionBankAdminScreen() {
     </>}
     <View style={[styles.actions, { marginTop: 12, flexWrap: "wrap" }]}>
       <TouchableOpacity disabled={saving} onPress={onCancel} style={[styles.button, styles.secondary]}><Text style={styles.secondaryText}>Cancel</Text></TouchableOpacity>
-      <TouchableOpacity disabled={saving || !preview.valid.length} onPress={() => void onImport()} style={styles.button}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>{publishPasted ? `Save ${preview.valid.length} as drafts` : `Import ${preview.valid.length} drafts`}</Text>}</TouchableOpacity>
-      {publishPasted && <TouchableOpacity disabled={saving || !preview.valid.length} onPress={() => void importPasted(true)} style={[styles.button, styles.publishButton]}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Publish {preview.valid.length} questions</Text>}</TouchableOpacity>}
+      <TouchableOpacity disabled={saving || !preview.valid.length} onPress={() => void onImport()} style={[styles.button, publishPasted && styles.publishButton]}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>{publishPasted ? `Publish ${preview.valid.length} questions for students` : `Import ${preview.valid.length} drafts`}</Text>}</TouchableOpacity>
     </View>
   </View>;
 
@@ -259,7 +273,7 @@ export default function QuestionBankAdminScreen() {
       <View style={styles.actions}><TouchableOpacity disabled={saving} onPress={() => void saveQuestion(false)} style={[styles.button, styles.secondary]}><Text style={styles.secondaryText}>Save draft</Text></TouchableOpacity><TouchableOpacity disabled={saving} onPress={() => void saveQuestion(true)} style={styles.button}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Publish question</Text>}</TouchableOpacity></View>
       {!!editing && <TouchableOpacity onPress={resetForm} style={styles.cancel}><Text style={styles.muted}>Cancel editing</Text></TouchableOpacity>}
       <Text style={[styles.section, { marginTop: 24 }]}>BULK QUESTION IMPORT</Text>
-      <Text style={styles.disclaimer}>Import up to 450 questions at once. CSV imports are saved as drafts. After reviewing pasted questions, you can save them as drafts or publish all valid questions together.</Text>
+      <Text style={styles.disclaimer}>Paste up to 450 questions, review the preview, then publish all valid questions together for students. CSV imports remain drafts.</Text>
       <View style={styles.importActions}>
         <TouchableOpacity disabled={saving || checkingCsv} onPress={openCsvPicker} style={[styles.button, styles.importButton]}>{checkingCsv && !showPaste ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Choose CSV file</Text>}</TouchableOpacity>
         <TouchableOpacity disabled={saving || checkingCsv} onPress={() => { setShowPaste((open) => !open); setPastePreview(null); setError(""); }} style={[styles.button, styles.secondary, styles.importButton]}><Text style={styles.secondaryText}>{showPaste ? "Close paste" : "Paste Questions"}</Text></TouchableOpacity>
@@ -281,7 +295,7 @@ export default function QuestionBankAdminScreen() {
         <TouchableOpacity disabled={saving || checkingCsv || !pasteText.trim()} onPress={() => void reviewPastedText()} style={[styles.button, { alignSelf: "flex-start", paddingHorizontal: 18 }]}>
           {checkingCsv ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Preview pasted questions</Text>}
         </TouchableOpacity>
-        {renderImportPreview(pastePreview, () => setPastePreview(null), () => importPasted(false), true)}
+        {renderImportPreview(pastePreview, () => setPastePreview(null), publishPasted, true)}
       </View>}
       {renderImportPreview(csvPreview, () => setCsvPreview(null), importCsv)}
       <Text style={[styles.section, { marginTop: 28 }]}>QUESTIONS · {rows.length}</Text>
