@@ -15,7 +15,12 @@ type Challenge = { id: string; type: "friend" | "group"; createdBy: string; invi
 type Question = { id: string; question: string; options: string[]; topic?: string; imageUrl?: string };
 type ChallengeData = { challenge: Challenge; questions: Question[]; expired?: boolean; ownResult?: { score: number; percentage: number; timeTakenSeconds: number; review: any[] } | null; leaderboard: { userId: string; score: number; percentage: number; timeTakenSeconds: number }[] };
 type PracticeOptions = { exams: string[]; subjectsByExam: Record<string, string[]>; questionCounts?: number[]; durationOptionsSeconds?: number[] };
-const messageFor = (e: any) => e?.message?.replace(/^FirebaseError:\s*/, "") || "Could not complete that action. Check your connection and try again.";
+const messageFor = (e: any) => {
+  const code = String(e?.code || "");
+  if (code === "functions/not-found" || code === "functions/unavailable") return "Writha’s challenge service is not available in Firebase yet. Deploy the latest Education functions to project writhabookapp.";
+  if (code === "functions/permission-denied") return "You need a mutual follow to challenge that person, or membership in the selected study group.";
+  return e?.message?.replace(/^FirebaseError:\s*/, "") || "Could not complete that action. Check your connection and try again.";
+};
 
 export default function EducationChallengesScreen() {
   const router = useRouter();

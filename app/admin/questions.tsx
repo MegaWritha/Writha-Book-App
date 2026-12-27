@@ -8,7 +8,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { getScreenTheme } from "@/constants/colors";
 import { safeBack } from "@/lib/navigation";
 import { useAdminAccess } from "@/lib/useAdminAccess";
-import { CsvImportPreview, CsvQuestionRow, previewQuestionCsv, questionCsvDocumentId } from "@/lib/questionCsvImport";
+import { CsvImportPreview, CsvQuestionRow, questionCsvDocumentId } from "@/lib/questionCsvImport";
 import { previewPastedQuestions } from "@/lib/questionPasteImport";
 
 type Question = { id: string; exam?: string; subject?: string; topic?: string; difficulty?: string; questionText?: string; options?: string[]; answerIndex?: number; explanation?: string; source?: string; imageUrl?: string; status?: string };
@@ -27,11 +27,10 @@ export default function QuestionBankAdminScreen() {
   const [draft, setDraft] = useState(blank);
   const [editing, setEditing] = useState("");
   const [saving, setSaving] = useState(false);
-  const [csvPreview, setCsvPreview] = useState<QuestionImportReview | null>(null);
   const [pastePreview, setPastePreview] = useState<QuestionImportReview | null>(null);
   const [pasteText, setPasteText] = useState("");
   const [showPaste, setShowPaste] = useState(false);
-  const [checkingCsv, setCheckingCsv] = useState(false);
+  const [checkingPaste, setCheckingPaste] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [questionCountOptions, setQuestionCountOptions] = useState("5, 10, 20");
@@ -103,32 +102,6 @@ export default function QuestionBankAdminScreen() {
     if (Platform.OS === "web") { if (window.confirm(`${item.status === "archived" ? "Restore" : "Archive"} this question?`)) run(); }
     else Alert.alert(item.status === "archived" ? "Restore question?" : "Archive question?", item.questionText || "", [{ text: "Cancel", style: "cancel" }, { text: item.status === "archived" ? "Restore" : "Archive", onPress: run }]);
   };
-  const openCsvPicker = () => {
-    if (Platform.OS !== "web") { setError("CSV file import is available in the Writha web admin page."); return; }
-    setError(""); setNotice("");
-    const picker = document.createElement("input");
-    picker.type = "file";
-    picker.accept = ".csv,text/csv,application/vnd.ms-excel";
-    picker.onchange = () => {
-      const file = picker.files?.[0];
-      if (!file) return;
-      if (!file.name.toLowerCase().endsWith(".csv")) { setError("Choose a .csv file."); return; }
-      if (file.size > 5 * 1024 * 1024) { setError("This CSV is larger than 5 MB. Split it into smaller files and try again."); return; }
-      void reviewCsvFile(file);
-    };
-    picker.click();
-  };
-
-  const reviewCsvFile = async (file: File) => {
-    setCheckingCsv(true); setCsvPreview(null); setError(""); setNotice("");
-    try {
-      const parsed = previewQuestionCsv(await file.text());
-      setCsvPreview(await reviewQuestionRows(parsed, file.name));
-    } catch (reason: any) {
-      setError(reason?.message || "Could not read or validate this CSV file.");
-    } finally { setCheckingCsv(false); }
-  };
-
   const reviewQuestionRows = async (parsed: CsvImportPreview, label: string, allowDraftPromotion = false): Promise<QuestionImportReview> => {
     const rowKey = (item: { exam?: string; subject?: string; questionText?: string }) => `${item.exam || ""}|${item.subject || ""}|${item.questionText || ""}`.trim().toLowerCase();
     const existingByKey = new Map(rows.map((item) => [rowKey(item), item]));
@@ -152,13 +125,13 @@ export default function QuestionBankAdminScreen() {
   };
 
   const reviewPastedText = async () => {
-    setCheckingCsv(true); setPastePreview(null); setError(""); setNotice("");
+    setCheckingPaste(true); setPastePreview(null); setError(""); setNotice("");
     try {
       const parsed = previewPastedQuestions(pasteText);
       setPastePreview(await reviewQuestionRows(parsed, "Pasted questions", true));
     } catch (reason: any) {
       setError(reason?.message || "Could not validate the pasted questions.");
-    } finally { setCheckingCsv(false); }
+    } finally { setCheckingPaste(false); }
   };
 
   const importQuestions = async (preview: QuestionImportReview, status: "draft" | "published" = "draft"): Promise<{ imported: number; rejected: number } | null> => {
@@ -201,15 +174,6 @@ export default function QuestionBankAdminScreen() {
     finally { setSaving(false); }
   };
 
-  const importCsv = async () => {
-    if (!csvPreview?.valid.length) return;
-    const result = await importQuestions(csvPreview);
-    if (result) {
-      setNotice(`Imported ${result.imported} question${result.imported === 1 ? "" : "s"} as drafts; ${result.rejected} row${result.rejected === 1 ? " was" : "s were"} rejected or skipped.`);
-      setCsvPreview(null);
-    }
-  };
-
   const publishPasted = async () => {
     if (!pastePreview?.valid.length) return;
     const result = await importQuestions(pastePreview, "published");
@@ -217,13 +181,15 @@ export default function QuestionBankAdminScreen() {
       setNotice(result.imported
         ? `Published ${result.imported} question${result.imported === 1 ? "" : "s"}. They are now available to students in practice. ${result.rejected} row${result.rejected === 1 ? " was" : "s were"} already published, duplicated or rejected.`
         : `Nothing new was published. ${result.rejected} row${result.rejected === 1 ? " was" : "s were"} already published, duplicated or rejected.`);
+      setPasteText("");
+      setShowPaste(false);
       setPastePreview(null);
     }
   };
 
-  const renderImportPreview = (preview: QuestionImportReview | null, onCancel: () => void, onImport: () => Promise<void>, publishPasted = false) => preview && <View style={styles.preview}>
+  const renderImportPreview = (preview: QuestionImportReview | null, onCancel: () => void, onImport: () => Promise<void>) => preview && <View style={styles.preview}>
     <Text style={styles.cardTitle}>Preview · {preview.label}</Text>
-    <Text style={styles.muted}>{publishPasted ? `${preview.valid.length} ready to publish` : `${preview.valid.length} ready to import`} · {preview.rejected.length} rejected</Text>
+    <Text style={styles.muted}>{preview.valid.length} ready to publish · {preview.rejected.length} rejected</Text>
     {!!preview.valid.length && <>
       <Text style={styles.label}>VALID QUESTIONS (first 12)</Text>
       {preview.valid.slice(0, 12).map((entry) => <View key={`${entry.line}-${entry.documentId}`} style={styles.previewRow}>
@@ -243,7 +209,7 @@ export default function QuestionBankAdminScreen() {
     </>}
     <View style={[styles.actions, { marginTop: 12, flexWrap: "wrap" }]}>
       <TouchableOpacity disabled={saving} onPress={onCancel} style={[styles.button, styles.secondary]}><Text style={styles.secondaryText}>Cancel</Text></TouchableOpacity>
-      <TouchableOpacity disabled={saving || !preview.valid.length} onPress={() => void onImport()} style={[styles.button, publishPasted && styles.publishButton]}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>{publishPasted ? `Publish ${preview.valid.length} questions for students` : `Import ${preview.valid.length} drafts`}</Text>}</TouchableOpacity>
+      <TouchableOpacity disabled={saving || !preview.valid.length} onPress={() => void onImport()} style={[styles.button, styles.publishButton]}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>{`Publish ${preview.valid.length} questions for students`}</Text>}</TouchableOpacity>
     </View>
   </View>;
 
@@ -272,14 +238,9 @@ export default function QuestionBankAdminScreen() {
       <TextInput value={draft.source} onChangeText={(source) => setDraft((old) => ({ ...old, source }))} placeholder="Source / attribution (optional)" placeholderTextColor={t.textMuted} style={styles.input} />
       <View style={styles.actions}><TouchableOpacity disabled={saving} onPress={() => void saveQuestion(false)} style={[styles.button, styles.secondary]}><Text style={styles.secondaryText}>Save draft</Text></TouchableOpacity><TouchableOpacity disabled={saving} onPress={() => void saveQuestion(true)} style={styles.button}>{saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Publish question</Text>}</TouchableOpacity></View>
       {!!editing && <TouchableOpacity onPress={resetForm} style={styles.cancel}><Text style={styles.muted}>Cancel editing</Text></TouchableOpacity>}
-      <Text style={[styles.section, { marginTop: 24 }]}>BULK QUESTION IMPORT</Text>
-      <Text style={styles.disclaimer}>Paste up to 450 questions, review the preview, then publish all valid questions together for students. CSV imports remain drafts.</Text>
-      <View style={styles.importActions}>
-        <TouchableOpacity disabled={saving || checkingCsv} onPress={openCsvPicker} style={[styles.button, styles.importButton]}>{checkingCsv && !showPaste ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Choose CSV file</Text>}</TouchableOpacity>
-        <TouchableOpacity disabled={saving || checkingCsv} onPress={() => { setShowPaste((open) => !open); setPastePreview(null); setError(""); }} style={[styles.button, styles.secondary, styles.importButton]}><Text style={styles.secondaryText}>{showPaste ? "Close paste" : "Paste Questions"}</Text></TouchableOpacity>
-      </View>
-      <Text style={styles.muted}>CSV columns: exam, subject, question, optionA, optionB, optionC, optionD, answerIndex. Optional: topic, difficulty, explanation, source, imageUrl. Answer may be A–D or 0–3.</Text>
-      <Text style={styles.muted}>The browser reads the CSV and writes questions to Firestore. No Firebase Storage is used.</Text>
+      <Text style={[styles.section, { marginTop: 24 }]}>PASTE QUESTIONS</Text>
+      <Text style={styles.disclaimer}>Paste up to 450 question blocks, review them, then publish the valid questions for students in one step.</Text>
+      <TouchableOpacity disabled={saving || checkingPaste} onPress={() => { setShowPaste((open) => !open); setPastePreview(null); setError(""); }} style={[styles.button, styles.secondary, styles.importButton]}><Text style={styles.secondaryText}>{showPaste ? "Close question paste" : "Paste Questions"}</Text></TouchableOpacity>
       {showPaste && <View style={styles.pasteCard}>
         <Text style={styles.label}>Paste up to 450 questions. Start each question with EXAM: and separate blocks with a blank line.</Text>
         <TextInput
@@ -292,12 +253,11 @@ export default function QuestionBankAdminScreen() {
           textAlignVertical="top"
           style={[styles.input, styles.pasteInput]}
         />
-        <TouchableOpacity disabled={saving || checkingCsv || !pasteText.trim()} onPress={() => void reviewPastedText()} style={[styles.button, { alignSelf: "flex-start", paddingHorizontal: 18 }]}>
-          {checkingCsv ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Preview pasted questions</Text>}
+        <TouchableOpacity disabled={saving || checkingPaste || !pasteText.trim()} onPress={() => void reviewPastedText()} style={[styles.button, { alignSelf: "flex-start", paddingHorizontal: 18 }]}>
+          {checkingPaste ? <ActivityIndicator color={t.bg} /> : <Text style={styles.buttonText}>Review questions</Text>}
         </TouchableOpacity>
-        {renderImportPreview(pastePreview, () => setPastePreview(null), publishPasted, true)}
+        {renderImportPreview(pastePreview, () => setPastePreview(null), publishPasted)}
       </View>}
-      {renderImportPreview(csvPreview, () => setCsvPreview(null), importCsv)}
       <Text style={[styles.section, { marginTop: 28 }]}>QUESTIONS · {rows.length}</Text>
       {rows.length === 0 ? <Text style={styles.muted}>No questions have been added yet.</Text> : rows.map((item) => <View key={item.id} style={styles.card}><View style={{ flex: 1 }}><Text style={styles.cardTitle} numberOfLines={3}>{item.questionText || "Untitled question"}</Text><Text style={styles.muted}>{item.exam || "Exam"} · {item.subject || "Subject"} · {item.status || "draft"}</Text></View><TouchableOpacity onPress={() => editQuestion(item)} style={styles.smallAction} accessibilityLabel="Edit question"><Ionicons name="create-outline" size={19} color={t.blue} /></TouchableOpacity><TouchableOpacity onPress={() => confirmArchive(item)} style={styles.smallAction} accessibilityLabel={item.status === "archived" ? "Restore question" : "Archive question"}><Ionicons name={item.status === "archived" ? "refresh" : "archive-outline"} size={19} color={t.red} /></TouchableOpacity></View>)}
     </ScrollView>
@@ -305,6 +265,6 @@ export default function QuestionBankAdminScreen() {
 }
 
 const makeStyles = (t: ReturnType<typeof getScreenTheme>) => StyleSheet.create({
-  importActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 }, importButton: { flex: 0, minWidth: 140, alignSelf: "flex-start", paddingHorizontal: 16 }, publishButton: { flexBasis: "100%" }, pasteCard: { marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, pasteInput: { minHeight: 220, fontFamily: "monospace", lineHeight: 18 },
+  importButton: { flex: 0, minWidth: 140, alignSelf: "flex-start", paddingHorizontal: 16 }, publishButton: { flexBasis: "100%" }, pasteCard: { marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, pasteInput: { minHeight: 220, fontFamily: "monospace", lineHeight: 18 },
   screen: { flex: 1, backgroundColor: t.bg }, header: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, paddingTop: 54, paddingBottom: 15, borderBottomWidth: 1, borderColor: t.border }, back: { width: 40, height: 40, borderRadius: 12, backgroundColor: t.ui, alignItems: "center", justifyContent: "center" }, title: { color: t.accent, fontSize: 13, fontWeight: "900", letterSpacing: 1.1 }, content: { padding: 16, paddingBottom: 45 }, section: { color: t.accent, fontSize: 11, fontWeight: "900", letterSpacing: 1.2, marginBottom: 8 }, disclaimer: { color: t.textMuted, fontSize: 11, lineHeight: 17, marginBottom: 12 }, input: { minHeight: 43, borderRadius: 11, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui, color: t.text, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 9, fontSize: 13 }, multiline: { minHeight: 76, textAlignVertical: "top" }, label: { color: t.text, fontSize: 12, fontWeight: "700", marginVertical: 7 }, optionRow: { flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 8 }, actions: { flexDirection: "row", gap: 9, marginTop: 4 }, button: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: t.accent, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 }, buttonText: { color: t.bg, fontWeight: "900", fontSize: 12 }, secondary: { backgroundColor: t.ui, borderWidth: 1, borderColor: t.border }, secondaryText: { color: t.text, fontWeight: "800", fontSize: 12 }, cancel: { alignSelf: "center", padding: 12 }, card: { flexDirection: "row", alignItems: "center", gap: 7, padding: 11, marginBottom: 8, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, preview: { marginTop: 12, padding: 13, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.ui }, previewRow: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }, previewTitle: { color: t.text, fontSize: 11, lineHeight: 16, fontWeight: "700" }, rejected: { color: t.red, fontSize: 10, lineHeight: 15, marginTop: 5 }, cardTitle: { color: t.text, fontSize: 12, lineHeight: 17, fontWeight: "700", marginBottom: 4 }, smallAction: { padding: 8 }, muted: { color: t.textMuted, fontSize: 10, marginTop: 4 }, error: { color: t.red, fontSize: 12, paddingHorizontal: 16, paddingTop: 10 }, success: { color: t.green, fontSize: 12, paddingHorizontal: 16, paddingTop: 10 },
 });
