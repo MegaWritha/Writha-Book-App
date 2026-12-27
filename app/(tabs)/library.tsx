@@ -9,7 +9,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { auth, db } from "@/lib/firebase";
 import {
-  collection, query, where, onSnapshot, orderBy, doc, getDoc,
+  collection, query, where, onSnapshot, doc, getDoc,
   setDoc, serverTimestamp, deleteDoc,
 } from "firebase/firestore";
 import { LinearGradient } from "expo-linear-gradient";
@@ -22,13 +22,15 @@ const getTheme = (isDark: boolean) => {
   const app = getScreenTheme(isDark);
   return {
     bg: app.bg, ui: app.ui, ui2: app.ui2, ui3: app.ui3,
-    accent: app.accent, accentButton: app.accent, accentDim: app.accentDim, buttonText: app.accentText,
-    purple: app.purple, purpleLight: app.purpleLight, text: app.text,
+    accent: app.blue, accentButton: app.blue,
+    accentDim: isDark ? "rgba(125,211,252,0.14)" : "rgba(7,89,133,0.10)",
+    buttonText: isDark ? "#072236" : "#FFFFFF",
+    text: app.text,
     textMuted: app.textMuted, green: app.green, red: app.red, blue: app.blue,
   };
 };
 
-type TabType = "reading" | "purchased" | "saved" | "drafts" | "published" | "submissions" | "stats";
+type TabType = "reading" | "notStarted" | "completed" | "purchased" | "saved" | "drafts" | "published" | "submissions" | "stats";
 
 interface BookItem {
   id: string;
@@ -37,6 +39,9 @@ interface BookItem {
   cover?: string;
   coverUrl?: string;
   progress?: number;
+  lastPage?: number;
+  lastParagraphIndex?: number;
+  totalPages?: number;
   isOffline?: boolean;
   type?: string;
   status?: string;
@@ -48,6 +53,8 @@ interface BookItem {
   eventCategory?: string;
   bookOrTopic?: string;
   lastRead?: any;
+  addedAt?: any;
+  updatedAt?: any;
   price?: number;
   purchasedAt?: any;
   genre?: string;
@@ -57,6 +64,8 @@ interface BookItem {
 
 const TABS: { id: TabType; icon: string; label: string }[] = [
   { id: "reading",     icon: "book-open-variant",          label: "Reading"    },
+  { id: "notStarted",  icon: "book-plus-outline",          label: "Not Started" },
+  { id: "completed",   icon: "check-circle-outline",       label: "Completed"  },
   { id: "purchased",   icon: "shopping",                   label: "Purchased"  },
   { id: "saved",       icon: "bookmark-outline",           label: "Saved"      },
   { id: "drafts",      icon: "file-document-edit-outline", label: "Drafts"     },
@@ -68,7 +77,10 @@ const TABS: { id: TabType; icon: string; label: string }[] = [
 const getStatusConfig = (THEME: ReturnType<typeof getTheme>): Record<string, { color: string; label: string }> => ({
   draft:        { color: THEME.textMuted, label: "DRAFT"         },
   submitted:    { color: THEME.accent,    label: "IN REVIEW"     },
-  under_review: { color: THEME.purple,    label: "REVIEWING"     },
+  under_review: { color: THEME.blue,     label: "REVIEWING"     },
+  not_started:  { color: THEME.blue,     label: "NOT STARTED"   },
+  reading:      { color: THEME.blue,     label: "READING"       },
+  completed:    { color: THEME.green,    label: "COMPLETED"     },
   rejected:     { color: THEME.red,       label: "NEEDS CHANGES" },
   published:    { color: THEME.green,     label: "LIVE"          },
 });
@@ -97,7 +109,8 @@ const BookCard = ({
   const THEME = getTheme(isDark);
   const styles = useMemo(() => createStyles(THEME), [isDark]);
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const statusCfg = getStatusConfig(THEME)[item.status || ""] || null;
+  const displayStatus = tab === "notStarted" ? "not_started" : tab === "completed" ? "completed" : item.status || "";
+  const statusCfg = getStatusConfig(THEME)[displayStatus] || null;
 
   const handlePressIn = () =>
     Animated.spring(scaleAnim, { toValue: 0.96, useNativeDriver: true, friction: 8 }).start();
@@ -170,6 +183,8 @@ export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<TabType>("reading");
   const [readingList, setReadingList] = useState<BookItem[]>([]);
+  const [notStartedList, setNotStartedList] = useState<BookItem[]>([]);
+  const [completedList, setCompletedList] = useState<BookItem[]>([]);
   const [purchasedList, setPurchasedList] = useState<BookItem[]>([]);
   const [savedActivities, setSavedActivities] = useState<BookItem[]>([]);
   const [myWorks, setMyWorks] = useState<BookItem[]>([]);
@@ -185,10 +200,7 @@ export default function LibraryScreen() {
     if (!user) return;
 
     const unsubRead = onSnapshot(
-      query(
-        collection(db, "users", user.uid, "library"),
-        orderBy("lastRead", "desc")
-      ),
+      collection(db, "users", user.uid, "library"),
       async (snap) => {
         const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as BookItem));
         setSavedActivities(items.filter((item) => item.type === "learning_event"));
@@ -198,7 +210,7 @@ export default function LibraryScreen() {
             try {
               const bookSnap = await getDoc(doc(db, "books", item.bookId || item.id));
               if (bookSnap.exists()) {
-                return { ...item, ...bookSnap.data(), id: item.id, bookId: item.bookId || item.id };
+                return { ...bookSnap.data(), ...item, id: item.id, bookId: item.bookId || item.id };
               }
               return item;
             } catch { return item; }
@@ -207,7 +219,15 @@ export default function LibraryScreen() {
         const all = enriched
           .filter((r) => r.status === "fulfilled")
           .map((r) => (r as any).value as BookItem);
-        setReadingList(all.filter((b) => (b.progress || 0) > 0));
+        const timestamp = (value: any) => {
+          if (typeof value?.toMillis === "function") return value.toMillis();
+          const parsed = typeof value === "number" ? value : Date.parse(value || "");
+          return Number.isFinite(parsed) ? parsed : 0;
+        };
+        all.sort((a, b) => timestamp(b.lastRead || b.updatedAt || b.addedAt) - timestamp(a.lastRead || a.updatedAt || a.addedAt));
+        setReadingList(all.filter((b) => b.status !== "completed" && Number(b.progress || 0) < 100 && (Number(b.progress || 0) > 0 || (b.status === "reading" && !!b.lastRead))));
+        setCompletedList(all.filter((b) => b.status === "completed" || Number(b.progress || 0) >= 100));
+        setNotStartedList(all.filter((b) => b.status !== "completed" && Number(b.progress || 0) < 100 && Number(b.progress || 0) <= 0 && !(b.status === "reading" && !!b.lastRead)));
         setPurchasedList(all.filter((b) => b.price && b.price > 0));
         setLoading(false);
       },
@@ -272,6 +292,8 @@ export default function LibraryScreen() {
   const getCurrentData = (): BookItem[] => {
     switch (activeTab) {
       case "reading":     return readingList;
+      case "notStarted":  return notStartedList;
+      case "completed":   return completedList;
       case "purchased":   return purchasedList;
       case "saved":       return savedActivities;
       case "drafts":      return drafts;
@@ -352,6 +374,8 @@ export default function LibraryScreen() {
           const isActive = activeTab === tab.id;
           const badgeCount =
             tab.id === "reading"     ? readingList.length :
+            tab.id === "notStarted"  ? notStartedList.length :
+            tab.id === "completed"   ? completedList.length :
             tab.id === "purchased"   ? purchasedList.length :
             tab.id === "saved"       ? savedActivities.length :
             tab.id === "drafts"      ? drafts.length :
@@ -386,6 +410,7 @@ export default function LibraryScreen() {
 
       {/* MAIN CONTENT */}
       <ScrollView
+        style={styles.mainScroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -469,6 +494,8 @@ export default function LibraryScreen() {
                 </View>
                 <Text style={styles.emptyTitle}>
                   {activeTab === "reading"     ? "No books in progress"   :
+                   activeTab === "notStarted"  ? "No books waiting to read" :
+                   activeTab === "completed"   ? "No completed books yet" :
                    activeTab === "purchased"   ? "No purchased books yet" :
                    activeTab === "saved"       ? "Nothing saved yet"      :
                    activeTab === "drafts"      ? "No drafts yet"          :
@@ -478,6 +505,10 @@ export default function LibraryScreen() {
                 <Text style={styles.emptySub}>
                   {activeTab === "reading"
                     ? "Start reading a book and it'll appear here automatically"
+                    : activeTab === "notStarted"
+                    ? "Books you add to your library will be ready here until you begin reading"
+                    : activeTab === "completed"
+                    ? "Books move here when you reach the end"
                     : activeTab === "purchased"
                     ? "Purchase paid books and find them all here"
                     : activeTab === "saved"
@@ -688,9 +719,10 @@ const createStyles = (THEME: ReturnType<typeof getTheme>) => StyleSheet.create({
   quickStatVal: { color: THEME.text, fontSize: 18, fontWeight: "900" },
   quickStatLbl: { color: THEME.textMuted, fontSize: 9, fontWeight: "700", marginTop: 3, letterSpacing: 0.5 },
   quickStatDivider: { width: 1, backgroundColor: THEME.ui2 },
-  tabScroll: { maxHeight: 60 },
+  tabScroll: { height: 56, flexGrow: 0, flexShrink: 0 },
+  mainScroll: { flex: 1, minHeight: 0 },
   tabScrollContent: { paddingHorizontal: 16, gap: 8, paddingBottom: 8 },
-  tabItem: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.ui2 },
+  tabItem: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, backgroundColor: THEME.ui, borderWidth: 1, borderColor: THEME.ui2 },
   tabItemActive: { backgroundColor: THEME.accentButton, borderColor: THEME.accentButton },
   tabLabel: { color: THEME.textMuted, fontSize: 11, fontWeight: "800" },
   tabLabelActive: { color: THEME.buttonText },

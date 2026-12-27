@@ -22,7 +22,7 @@ export const addToLibrary = async (itemId: string, itemTitle: string, authorName
     itemId: itemId,
     title: itemTitle,
     authorName: authorName,
-    status: "reading", // "reading" | "completed"
+    status: "not_started", // "not_started" | "reading" | "completed"
     progress: 0,
     addedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -44,15 +44,18 @@ export const updateReadingProgress = async (itemId: string, progressPercentage: 
 
   if (!librarySnap.exists()) throw new Error("Item not found in library.");
   const currentData = librarySnap.data();
+  const progress = Math.max(0, Math.min(100, progressPercentage));
+  const completed = isCompleted || progress >= 100;
 
   const updates: any = {
-    progress: progressPercentage,
+    progress,
+    status: completed ? "completed" : progress > 0 ? "reading" : "not_started",
+    lastRead: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
   // If newly completed, update status and increment profile counter
-  if (isCompleted && currentData.status !== "completed") {
-    updates.status = "completed";
+  if (completed && currentData.status !== "completed") {
     updates.completedAt = serverTimestamp();
     
     const userRef = doc(db, "users", user.uid);
